@@ -272,6 +272,12 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div class="hint">À utiliser seulement si le technicien ne peut pas ouvrir le fichier avec Chrome : il devra envoyer le PDF avant de fermer la page.</div>
   </div>
 
+  <div class="sec" id="moiCard">
+    <div class="h">Technicien de ce téléphone</div>
+    <div id="moiLine" style="font-size:15px; line-height:1.35; margin-bottom:10px"></div>
+    <button class="btn sm" id="btnMoiChange" style="justify-content:center">Entrer mon code</button>
+  </div>
+
   <div class="sec" id="secNew">
     <div class="h">Poste de travail</div>
     <button class="btn primary" id="btnNew">Nouvelle fiche de poste</button>
@@ -506,6 +512,20 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <button class="btn primary" id="btnDiagCopy">Copier le diagnostic</button>
     <div class="hint">Collez-le dans WhatsApp à Jamal si les photos ou le PDF ne marchent pas.</div>
     <button class="btn" id="btnDiagReload" style="margin-top:8px">Refaire le test</button>
+  </div>
+</section>
+
+<!-- ============ TECHNICIEN DE CE TELEPHONE ============ -->
+<section class="screen" id="s-moi">
+  <div class="sec">
+    <div class="h">Technicien de ce téléphone</div>
+    <div class="hint" id="moiIntro" style="margin-bottom:14px"></div>
+    <label class="lb" for="moiCode">Code personnel</label>
+    <input type="text" id="moiCode" inputmode="numeric" autocomplete="off" maxlength="8">
+    <button class="btn primary" id="btnMoiOk" style="margin-top:12px">Valider</button>
+    <div class="hint" id="moiErr" style="color:var(--rouge); margin-top:10px"></div>
+    <div class="hint" id="moiFoot" style="margin-top:18px"></div>
+    <button class="btn sm" id="btnMoiLater" style="margin-top:18px; justify-content:center">Plus tard</button>
   </div>
 </section>
 
@@ -1029,6 +1049,8 @@ function fTechs(o){ return (o && Array.isArray(o.techs) && o.techs.length) ? o.t
    ============================================================ */
 const K_F = "ojo.fp.v4", K_CUST = "ojo.faults.v1", K_SET = "ojo.set.v1", K_DRAFT = "ojo.fp.draft.v4";
 let storeOK = true;
+const K_MOI = "ojo.moi.v1", K_MOI_LOG = "ojo.moi.log.v1";
+let MOI = lsGet(K_MOI, null);   /* { nom, at } : technicien de ce téléphone */
 let DEGRADE = false;       /* fiche remplie sans enregistrement (stockage bloqué) */
 let RESP = false;          /* mode responsable déverrouillé pour la session */
 let CODE = null;           /* {s:salt, a:algo, h:hash} — jamais le code en clair */
@@ -1212,7 +1234,8 @@ const TITLES = {
   home:"Fiche de poste", start:"Nouvelle fiche", fiche:"Fiche en cours",
   machine:"Arrêt : machine", fault:"Arrêt : panne", entry:"Arrêt",
   taches:"Travaux CIP / Ligne OFF", travail:"Travail CIP / Ligne OFF",
-  close:"Clôture", preview:"Fiche de poste", list:"Registre", code:"Mode responsable", aide:"Aide et diagnostic"
+  close:"Clôture", preview:"Fiche de poste", list:"Registre", code:"Mode responsable", aide:"Aide et diagnostic",
+  moi:"Technicien de ce téléphone"
 };
 function go(s, push){
   if(push !== false && stack[stack.length-1] !== s) stack.push(s);
@@ -1266,7 +1289,19 @@ function totalTrav(f){ return (f.travaux || []).reduce((a, t) => a + (+t.duree |
 /* ============================================================
    ACCUEIL
    ============================================================ */
+function renderMoiLine(){
+  const l = $("moiLine"), b = $("btnMoiChange");
+  if(!l) return;
+  if(MOI && MOI.nom){
+    l.innerHTML = "Bonjour <b>" + esc(MOI.nom) + "</b>.<br><span class=\"hint\" style=\"display:inline\">Les fiches et les arrêts portent votre nom ; vous pouvez ajouter un collègue.</span>";
+    b.textContent = "Changer de technicien";
+  } else {
+    l.innerHTML = "Aucun code entré.<br><span class=\"hint\" style=\"display:inline\">Sans code, il faut choisir les noms à chaque fiche.</span>";
+    b.textContent = "Entrer mon code";
+  }
+}
 function renderHome(){
+  renderMoiLine();
   if($("storageBlock")){
     $("storageBlock").hidden = storeOK || DEGRADE;
     $("secNew").hidden = !storeOK && !DEGRADE;
@@ -1310,7 +1345,7 @@ function openStart(){
   $("fDate").value = todayISO();
   selPoste = SET.poste || "";
   markPoste();
-  pickFiche.set(SET.techs && SET.techs.length ? SET.techs : (SET.tech ? [SET.tech] : []));
+  pickFiche.set(MOI && MOI.nom ? [MOI.nom] : (SET.techs && SET.techs.length ? SET.techs : (SET.tech ? [SET.tech] : [])));
   go("start");
 }
 function markPoste(){
@@ -2772,6 +2807,85 @@ $("btnAddTrav").onclick = () => addTravail();
 
 
 /* ============================================================
+   CODE PERSONNEL DU TECHNICIEN
+   Codes donnés par le responsable maintenance (22/12/2026).
+   Ils identifient, ils n'autorisent rien : le code du responsable
+   reste séparé et seul lui ouvre les suppressions.
+   ============================================================ */
+const CODES = {
+  "0102": "Hicham",
+  "0103": "Abdsamed",    /* écrit « Abdsamad » par le responsable */
+  "0104": "Mouhssine",   /* écrit « Mouhsine » */
+  "0105": "Zakaria",
+  "0106": "Yahya",
+  "0107": "Mohati",
+  "0108": "Ayoub",
+  "0109": "Jaouad",
+  "1111": "Soufiane",    /* écrit « Soufaine » */
+  "2222": "Anas"
+};
+let moiFrom = "home";
+
+function renderMoi(){
+  const intro = $("moiIntro"), foot = $("moiFoot");
+  intro.textContent = MOI && MOI.nom
+    ? "Ce téléphone est au nom de " + MOI.nom + ". Entrez le code du technicien qui va l'utiliser pour changer de nom."
+    : "Entrez votre code personnel. Il vous est donné par le responsable maintenance. Il reste dans ce téléphone et il écrit votre nom sur les fiches.";
+  foot.innerHTML = MOI && MOI.nom
+    ? "Le changement est enregistré dans le diagnostic."
+    : "Code perdu : demandez-le au responsable maintenance.";
+  $("moiErr").textContent = "";
+  $("moiCode").value = "";
+}
+function openMoi(from){
+  moiFrom = (screen === "moi") ? moiFrom : (from || screen || "home");
+  renderMoi();
+  if(stack[stack.length - 1] !== "moi") stack.push("moi");
+  go("moi", false);
+}
+function applyMoi(nom){
+  const avant = MOI && MOI.nom ? MOI.nom : "";
+  MOI = { nom: nom, at: Date.now() };
+  lsSet(K_MOI, MOI);
+  if(avant !== nom){
+    lsSet(K_MOI_LOG, { at: Date.now(), from: avant || "aucun", to: nom });
+  }
+  SET.techs = [nom]; SET.tech = nom; lsSet(K_SET, SET);
+  renderHome();
+  toast("Bonjour " + nom + ".");
+  const dest = moiFrom || "home";
+  moiFrom = "home";
+  if(stack[stack.length - 1] === "moi") stack.pop();
+  if(screen === "moi"){
+    if(stack[stack.length - 1] !== dest) stack = [dest];
+    go(dest, false);
+  }
+}
+$("btnMoiChange").onclick = () => openMoi("home");
+$("btnMoiLater").onclick = () => {
+  const dest = moiFrom || "home";
+  moiFrom = "home";
+  if(stack[stack.length - 1] === "moi") stack.pop();
+  if(screen === "moi"){
+    if(stack[stack.length - 1] !== dest) stack = [dest];
+    go(dest, false);
+  }
+};
+$("btnMoiOk").onclick = () => {
+  const v = $("moiCode").value.trim();
+  if(!v){ $("moiErr").textContent = "Entrez votre code."; return; }
+  const nom = CODES[v];
+  if(!nom){
+    $("moiErr").textContent = "Code inconnu. Vérifiez auprès du responsable maintenance.";
+    $("moiCode").value = "";
+    $("moiCode").focus();
+    return;
+  }
+  applyMoi(nom);
+};
+$("moiCode").addEventListener("keydown", e => { if(e.key === "Enter") $("btnMoiOk").click(); });
+
+/* ============================================================
    AIDE / DIAGNOSTIC — pour ce téléphone
    ============================================================ */
 const K_DIAG = "ojo.diag.v1";
@@ -2824,6 +2938,12 @@ function diagInfo(){
   }catch(e){ shareFiles = false; }
   return { browser, origin, wv:env.wv, opaque:env.opaque, store:storeOK, camInput, multi, shareTxt, shareFiles };
 }
+function moiLogTxt(){
+  const l = lsGet(K_MOI_LOG, null);
+  if(!l) return "aucun";
+  const d = new Date(l.at || Date.now());
+  return (l.from || "aucun") + " → " + l.to + " (" + pad2(d.getDate()) + "/" + pad2(d.getMonth() + 1) + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ")";
+}
 let DIAG_EST = null;
 async function diagEstimate(){
   try{
@@ -2852,6 +2972,8 @@ async function renderDiag(){
     ["Photos stockées", NO_IDB ? "en mémoire + fiches (IndexedDB refusé)" : "IndexedDB (quota large)", NO_IDB ? "ko" : "ok"],
     ["Espace utilisé", DIAG_EST ? mo(DIAG_EST.usage) + " sur " + mo(DIAG_EST.quota) : "non mesurable", ""],
     ["Poids des fiches en mémoire", Math.round(JSON.stringify(FICHES).length / 1024) + " Ko", ""],
+    ["Technicien de ce téléphone", MOI && MOI.nom ? MOI.nom : "non défini", MOI && MOI.nom ? "ok" : ""],
+    ["Dernier changement de technicien", moiLogTxt(), ""],
     ["Fiches enregistrées", String(FICHES.length), ""],
     ["Version de l'application", "5 — 22/12/2026", ""]
   ];
@@ -2899,6 +3021,8 @@ function diagText(){
     "Photos : " + (NO_IDB ? "repli mémoire + fiches" : "IndexedDB"),
     "Espace utilisé : " + (DIAG_EST ? mo(DIAG_EST.usage) + " sur " + mo(DIAG_EST.quota) : "non mesurable"),
     "Poids des fiches en mémoire : " + Math.round(JSON.stringify(FICHES).length / 1024) + " Ko",
+    "Technicien de ce téléphone : " + (MOI && MOI.nom ? MOI.nom : "non défini"),
+    "Dernier changement : " + moiLogTxt(),
     "Fiches enregistrées : " + FICHES.length
   ].join("\n");
 }
@@ -2915,6 +3039,11 @@ $("btnDiagCopy").onclick = () => copyText(diagText());
    MODE RESPONSABLE — code local, stocké en hash, jamais en clair
    ============================================================ */
 const K_CODE = "ojo.code.v1";
+const K_CODE_OFF = "ojo.code.off.v1";
+/* Code du responsable choisi par Jamal le 22/12/2026.
+   Seule son empreinte salée est ici : le code lui-même n'est écrit nulle part,
+   ni à l'écran, ni dans le diagnostic. */
+const CODE_SEED = { s:"9f3a71c2d84b5e06", a:"sha256", h:"0c5f4f370dfaa64c0df6fee00d9bafa9f227316e6c387d64d4ab86f833d0641c" };
 const CODE_RESET = "EFFACER CODE RESPONSABLE OJO";
 let codeFrom = "home";
 
@@ -3009,7 +3138,7 @@ $("btnCodeOk").onclick = async () => {
   if(!v) return;
   if(v.toUpperCase().replace(/\s+/g, " ") === CODE_RESET){
     if(!confirm("Effacer le code du responsable ?\nLes fiches, les photos et la liste des tâches sont conservées.")) return;
-    CODE = null; lsDel(K_CODE); RESP = false;
+    CODE = null; lsDel(K_CODE); lsSet(K_CODE_OFF, true); RESP = false;
     renderCode();
     toast("Code effacé. Créez un nouveau code.");
     return;
@@ -3058,11 +3187,15 @@ function envBanner(){
   $("fDate").value = todayISO();
   initSig();
   CODE = lsGet(K_CODE, null);
+  if(!CODE && !lsGet(K_CODE_OFF, false)){
+    CODE = { s:CODE_SEED.s, a:CODE_SEED.a, h:CODE_SEED.h };
+    lsSet(K_CODE, CODE);
+  }
   updateRespChip();
   renderHome();
   $("homeFoot").textContent = "Version 5 — 22/12/2026 · fonctionne sans Internet";
   envBanner();
-  go("home");
+  if(!MOI || !MOI.nom){ openMoi("home"); } else { go("home"); }
   window.addEventListener("resize", () => { if(screen === "close" && F) resetSig(F.visa); });
 })();
 
