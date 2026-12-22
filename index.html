@@ -1,0 +1,3071 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f4d33">
+<title>Fiche de poste maintenance — OJO Industriel Settat</title>
+<style>
+:root{
+  --vert:#0f4d33; --vert2:#14603f; --vert3:#e9efe9;
+  --bord:#c9d2cb; --bord2:#e4e8e5;
+  --txt:#1a211c; --txt2:#5a675f; --gris:#f2f4f2;
+  --rouge:#9b2318; --rouge2:#f7ecea; --ocre:#a35a10;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+[hidden]{display:none !important}
+html,body{margin:0;padding:0}
+body{
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  font-size:16px; line-height:1.4; color:var(--txt); background:var(--gris);
+  padding-bottom:calc(84px + env(safe-area-inset-bottom));
+  -webkit-text-size-adjust:100%;
+}
+/* ---------- bandeau ---------- */
+.top{
+  position:sticky; top:0; z-index:30; display:flex; align-items:center; gap:10px;
+  background:var(--vert); color:#fff;
+  padding:calc(9px + env(safe-area-inset-top)) 12px 9px;
+  border-bottom:3px solid #093422;
+}
+.top .back{
+  width:42px;height:42px;flex:0 0 42px;border:1px solid rgba(255,255,255,.35);
+  background:transparent;color:#fff;font-size:24px;line-height:1;border-radius:3px;
+  display:flex;align-items:center;justify-content:center;padding:0
+}
+.top .back[disabled]{opacity:.25}
+.top .blk{flex:1 1 auto; min-width:0}
+.top .site{font-size:11px; letter-spacing:1.1px; font-weight:600; opacity:.85}
+.top .ttl{font-size:16px; font-weight:700; letter-spacing:.3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+main{max-width:660px; margin:0 auto; padding:14px 12px 10px}
+.screen{display:none}
+.screen.on{display:block}
+/* ---------- blocs ---------- */
+.sec{margin:0 0 14px}
+.sec > .h{
+  font-size:11px; letter-spacing:1px; font-weight:700; color:var(--vert);
+  text-transform:uppercase; padding:0 0 6px; border-bottom:1px solid var(--bord); margin-bottom:8px;
+  display:flex; justify-content:space-between; align-items:baseline
+}
+.sec > .h span{color:var(--txt2); font-weight:600; letter-spacing:0; text-transform:none; font-size:12px; flex:0 0 auto; text-align:right}
+.card{background:#fff; border:1px solid var(--bord); border-radius:3px; padding:12px}
+.card + .card{margin-top:8px}
+.hint{font-size:13.5px; color:var(--txt2); margin:6px 0 0}
+.note{font-size:12.5px; color:var(--txt2)}
+/* ---------- boutons ---------- */
+button{font-family:inherit}
+.btn{
+  display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%;
+  min-height:56px; padding:10px 14px; border:1px solid var(--bord); border-radius:3px;
+  background:#fff; color:var(--txt); font-size:16.5px; font-weight:600; text-align:left;
+}
+.btn:active{background:#eef2ef}
+.btn:disabled{opacity:.45}
+.btn .arw{color:var(--txt2); font-size:20px; line-height:1; font-weight:400}
+.btn.primary{background:var(--vert); border-color:var(--vert); color:#fff; justify-content:center}
+.btn.primary:active{background:var(--vert2)}
+.btn.primary .arw{color:#fff}
+.btn.line{justify-content:center}
+.btn.sm{min-height:46px; font-size:15px}
+.btn.wide{justify-content:center}
+.grid2{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+.grid2 .btn{justify-content:center; min-height:64px; font-size:18px}
+.sel{border-color:var(--vert); background:var(--vert3); box-shadow:inset 0 0 0 1px var(--vert)}
+.mach{justify-content:flex-start}
+.mach .code{
+  flex:0 0 34px; width:34px; height:34px; border:1px solid var(--bord); border-radius:2px;
+  display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; color:var(--vert);
+  background:var(--vert3)
+}
+.mach .nm{flex:1 1 auto; padding-left:2px}
+.panne .lb{flex:1 1 auto; font-size:16px; line-height:1.3}
+.panne .ct{flex:0 0 auto; font-size:11.5px; font-weight:700; color:var(--txt2); border:1px solid var(--bord); border-radius:2px; padding:2px 6px}
+.panne .nw{flex:0 0 auto; font-size:10.5px; font-weight:700; letter-spacing:.5px; color:var(--ocre); border:1px solid #e0c9ad; background:#fbf3e9; border-radius:2px; padding:2px 6px}
+/* ---------- champs ---------- */
+label.lb{display:block; font-size:11.5px; letter-spacing:.9px; text-transform:uppercase; font-weight:700; color:var(--vert); margin:14px 0 5px}
+input[type=text], input[type=date], input[type=time], textarea, select{
+  width:100%; font-family:inherit; font-size:17px; color:var(--txt); background:#fff;
+  border:1px solid var(--bord); border-radius:3px; padding:11px 10px; min-height:52px; appearance:none
+}
+textarea{min-height:88px; line-height:1.35; resize:vertical}
+input:focus, textarea:focus, select:focus{outline:2px solid #9dc0a9; outline-offset:0; border-color:var(--vert)}
+.row{display:flex; gap:8px}
+.row > input{flex:1 1 auto; min-width:0; width:auto}
+.row > .fix{flex:0 0 auto; width:auto}
+.dur{
+  display:flex; align-items:baseline; gap:8px; border:1px solid var(--bord); background:#fff;
+  padding:10px 12px; margin-top:8px; border-radius:3px; font-size:14px; color:var(--txt2)
+}
+.dur b{font-size:20px; color:var(--vert); font-variant-numeric:tabular-nums}
+.dur.warn{border-color:#e0c9ad; background:#fbf3e9}
+.dur.warn b{color:var(--ocre)}
+/* ---------- fiche ---------- */
+.fh{background:#fff; border:1px solid var(--bord); border-top:3px solid var(--vert); border-radius:3px; padding:10px 12px}
+.fh .r{display:flex; justify-content:space-between; gap:10px; padding:3px 0; font-size:14.5px}
+.fh .r + .r{border-top:1px solid var(--bord2)}
+.fh .k{color:var(--txt2); font-size:12px; text-transform:uppercase; letter-spacing:.7px; font-weight:600}
+.fh .v{font-weight:600; text-align:right}
+.tot{display:flex; border:1px solid var(--bord); border-radius:3px; margin-top:8px; background:#fff}
+.tot > div{flex:1 1 0; padding:10px 12px; text-align:center}
+.tot > div + div{border-left:1px solid var(--bord)}
+.tot .n{font-size:22px; font-weight:700; color:var(--vert); font-variant-numeric:tabular-nums; line-height:1.1}
+.tot .l{font-size:11px; text-transform:uppercase; letter-spacing:.8px; color:var(--txt2); font-weight:600; margin-top:2px}
+.ent{background:#fff; border:1px solid var(--bord); border-radius:3px; padding:10px 12px; margin-bottom:8px; width:100%; text-align:left; display:block; color:var(--txt)}
+.ent:active{background:#f6f8f6}
+.ent .l1{display:flex; justify-content:space-between; gap:8px; font-size:14.5px; font-weight:700; align-items:flex-start}
+.ent .tk{flex:1 1 auto; min-width:0; overflow-wrap:anywhere}
+.ent .tm{font-variant-numeric:tabular-nums; color:var(--vert); white-space:nowrap}
+.ent .l2{font-size:13.5px; color:var(--txt2); margin-top:2px}
+.ent .l3{font-size:13.5px; margin-top:4px; color:var(--txt)}
+.ent .bad{margin-top:5px; font-size:11px; letter-spacing:.5px; color:var(--ocre); font-weight:700}
+/* ---------- photo / signature ---------- */
+#respChip{background:#fff; color:var(--vert); border:1px solid #fff; font-size:10.5px; font-weight:700;
+  letter-spacing:.7px; text-transform:uppercase; padding:6px 8px; border-radius:2px; align-self:center; margin-left:auto}
+.tgrid{display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin-top:2px}
+.tname{position:relative; background:#fff; border:1px solid var(--bord); border-radius:2px; color:var(--txt);
+  font-size:13.5px; padding:10px 6px; text-align:center; font-family:inherit}
+.tname.sel{background:var(--vert); border-color:var(--vert); color:#fff; font-weight:700}
+.tname .ord{position:absolute; top:2px; right:3px; font-size:9.5px; font-weight:700; opacity:.85}
+.drow{display:flex; justify-content:space-between; gap:12px; padding:9px 0; border-bottom:1px solid var(--bord2); font-size:14px; line-height:1.3}
+.drow:last-child{border-bottom:0}
+.drow .dk{color:var(--txt2); flex:0 0 auto}
+.drow .dv{font-weight:700; text-align:right}
+.drow .dv.ok{color:var(--vert)}
+.drow .dv.ko{color:var(--rouge)}
+.adv{border-left:3px solid var(--vert); background:#f4f6f4; padding:9px 11px; margin-bottom:8px; font-size:13.5px; line-height:1.35; border-radius:2px; overflow-wrap:anywhere}
+.adv.bad{border-left-color:var(--rouge); background:#fbf1ef}
+.adv b{color:var(--vert)}
+.adv.bad b{color:var(--rouge)}
+.pdfsteps{margin:8px 0 0; padding-left:20px; font-size:13.5px; line-height:1.45}
+.pdfsteps li{margin-bottom:4px}
+.phgrid{display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin-top:2px}
+.phgrid:empty{display:none}
+.ph{position:relative; border:1px solid var(--bord); border-radius:2px; background:#fff; overflow:hidden}
+.ph img{width:100%; height:82px; object-fit:cover; display:block}
+.ph button{
+  position:absolute; top:2px; right:2px; width:28px; height:28px; border:0; border-radius:2px;
+  background:rgba(20,25,22,.78); color:#fff; font-size:16px; line-height:1; padding:0
+}
+.phcount{color:var(--txt2); font-weight:400; letter-spacing:0; text-transform:none}
+.pdfdone{margin-top:10px; border:1px solid var(--vert); border-left:4px solid var(--vert); background:#f2f7f3;
+  padding:10px 12px; font-size:13.5px; line-height:1.35; border-radius:2px}
+.sigwrap{position:relative; margin-top:8px}
+#sigCanvas{width:100%; height:150px; background:#fff; border:1px solid var(--bord); border-radius:2px; touch-action:none; display:block}
+.sigph{position:absolute; left:12px; top:10px; color:#9aa69f; font-size:14px; pointer-events:none}
+/* ---------- barre basse ---------- */
+.bar{
+  position:fixed; left:0; right:0; bottom:0; z-index:25; background:#fff; border-top:1px solid var(--bord);
+  padding:9px 12px calc(9px + env(safe-area-inset-bottom)); max-width:660px; margin:0 auto
+}
+/* ---------- avertissements ---------- */
+.envwarn{background:var(--rouge2); border-bottom:3px solid var(--rouge); color:#3f110c; padding:12px 14px; font-size:14.5px; line-height:1.35}
+.envwarn .et{font-size:16px; font-weight:700; color:var(--rouge); margin-bottom:4px}
+.envwarn .ec{margin-bottom:9px}
+.envwarn button{min-height:44px; padding:8px 16px; border-radius:3px; border:1px solid var(--rouge); background:#fff; color:var(--rouge); font-weight:700; font-size:14px}
+.warnbar{background:var(--rouge); color:#fff; padding:9px 14px; font-size:13.5px; line-height:1.3; font-weight:600}
+/* ---------- document ---------- */
+.doc{background:#fff; border:1px solid var(--bord); padding:16px; font-size:14px; color:#111; border-radius:2px}
+.d-head{border-bottom:2px solid var(--vert); padding-bottom:8px; margin-bottom:10px; display:flex; justify-content:space-between; gap:12px}
+.d-site{font-size:11px; letter-spacing:1.1px; font-weight:700; color:var(--vert)}
+.d-ttl{font-size:17px; font-weight:700; margin-top:2px; letter-spacing:.2px}
+.d-meta{font-size:12px; text-align:right; line-height:1.45; color:#333; white-space:nowrap}
+.d-meta b{color:#111}
+table.d-tab{width:100%; border-collapse:collapse; margin:0 0 8px}
+table.d-tab th, table.d-tab td{border:1px solid #c9d2cb; padding:4px 6px; text-align:left; font-size:12px; vertical-align:top}
+table.d-tab th{background:#eef2ef; font-weight:700; color:#0f4d33; font-size:11px; letter-spacing:.4px; text-transform:uppercase}
+table.d-tab td.num{font-variant-numeric:tabular-nums; white-space:nowrap}
+table.d-tab td.work{font-size:11.5px; line-height:1.3}
+table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
+.d-thumb{max-width:74px; max-height:56px; display:block; border:1px solid #c9d2cb}
+.d-sign{display:flex; gap:10px; margin-top:10px; break-inside:avoid}
+.d-sign > div{flex:1 1 0; border:1px solid #c9d2cb; padding:6px 8px; min-height:74px; font-size:10.5px; color:#444}
+.d-sign img{max-height:48px; max-width:100%; display:block; margin-top:4px}
+.d-foot{margin-top:10px; border-top:1px solid #c9d2cb; padding-top:5px; font-size:9.5px; color:#666}
+/* ---------- liste ---------- */
+.rec{background:#fff; border:1px solid var(--bord); border-radius:3px; padding:10px 12px; margin-bottom:8px}
+.rec .l1{display:flex; justify-content:space-between; font-size:15px; font-weight:700}
+.rec .l2{font-size:13.5px; color:var(--txt2); margin-top:2px}
+.rec .l3{display:flex; gap:6px; margin-top:8px}
+.rec .l3 button{flex:1 1 0; min-height:42px; font-size:14px; border:1px solid var(--bord); background:#f7f9f7; border-radius:3px; font-weight:600; color:var(--txt)}
+.rec .l3 .del{color:var(--rouge); border-color:#e2c4c0; background:#fdf4f3}
+.empty{text-align:center; color:var(--txt2); padding:34px 10px; font-size:15px}
+/* ---------- toast ---------- */
+#toast{
+  position:fixed; left:50%; bottom:92px; transform:translateX(-50%) translateY(14px);
+  background:#1a211c; color:#fff; font-size:14.5px; padding:10px 16px; border-radius:3px;
+  opacity:0; pointer-events:none; transition:opacity .15s, transform .15s; z-index:60; max-width:90vw; text-align:center
+}
+#toast.on{opacity:1; transform:translateX(-50%) translateY(0)}
+
+.chips{display:flex; gap:6px; margin-top:8px; flex-wrap:wrap}
+.chip{flex:1 1 0; min-width:50px; min-height:46px; border:1px solid var(--bord); background:#fff; border-radius:3px; font-size:15px; font-weight:600; color:var(--txt)}
+.chip:active{background:var(--vert3)}
+.trow{background:#fff; border:1px solid var(--bord); border-radius:3px; padding:8px 10px; margin-bottom:8px}
+.trow .tl{font-size:15px; font-weight:600; line-height:1.3}
+.trow .ta{display:flex; gap:6px; margin-top:7px}
+.trow .ta button{flex:1 1 0; min-height:38px; font-size:13px; border:1px solid var(--bord); background:#f7f9f7; border-radius:3px; color:var(--txt); font-weight:600}
+.trow .ta .del{color:var(--rouge); border-color:#e2c4c0; background:#fdf4f3}
+.d-sub{font-size:10.5px; font-weight:700; letter-spacing:.9px; color:#0f4d33; text-transform:uppercase; margin:12px 0 4px; border-top:1px solid #c9d2cb; padding-top:7px}
+/* ---------- impression ---------- */
+#printRoot{display:none}
+@page{size:A4; margin:12mm}
+@media print{
+  body{background:#fff; padding:0}
+  body > *:not(#printRoot){display:none !important}
+  #printRoot{display:block !important}
+  #printRoot .doc{border:0; padding:0; font-size:11pt}
+  #printRoot .d-ttl{font-size:15pt}
+  #printRoot table.d-tab th, #printRoot table.d-tab td{padding:3px 5px; font-size:9.5pt}
+  #printRoot table.d-tab td.work{font-size:9pt}
+  #printRoot .d-thumb{max-width:22mm; max-height:18mm}
+  #printRoot table.d-tab tr{break-inside:avoid}
+  #printRoot .d-sign{margin-top:8px}
+}
+</style>
+</head>
+
+<body>
+
+<div id="envWarn" class="envwarn" hidden>
+  <div class="et" id="envTitle">Ouvrir cette page dans Chrome</div>
+  <div class="ec" id="envText"></div>
+  <button id="envClose">J'ai compris</button>
+</div>
+<div id="storageWarn" class="warnbar" hidden></div>
+
+<div id="degradeWarn" class="warnbar" hidden>Mode sans enregistrement : cette fiche ne sera pas gardée. Envoyez le PDF avant de fermer la page.</div>
+
+<header class="top">
+  <button class="back" id="back" aria-label="Retour" disabled>&#8249;</button>
+  <div class="blk">
+    <div class="site">OJO INDUSTRIEL — SETTAT</div>
+    <div class="ttl" id="ttl">Fiche de poste</div>
+  </div>
+  <button id="respChip" hidden>Responsable</button>
+</header>
+
+<main>
+
+<!-- ============ ACCUEIL ============ -->
+<section class="screen on" id="s-home">
+  <div id="draftCard" class="card" hidden style="border-left:3px solid var(--ocre); margin-bottom:12px">
+    <div class="sec" style="margin:0">
+      <div class="h">Fiche de poste en cours</div>
+      <div id="draftTxt" style="font-size:14.5px; margin-bottom:10px"></div>
+      <div class="grid2">
+        <button class="btn sm" id="btnResume" style="justify-content:center">Reprendre</button>
+        <button class="btn sm" id="btnDrop" style="justify-content:center">Abandonner</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec" id="storageBlock" hidden>
+    <div class="h">Enregistrement impossible sur ce téléphone</div>
+    <div class="adv bad" style="margin-bottom:10px">
+      Cette page ne peut pas garder les fiches : tout serait perdu en fermant.
+      <b>Ouvrez le fichier avec Chrome :</b> application <b>Fichiers</b> → dossier
+      <b>WhatsApp Documents</b> → appui sur le fichier → <b>Ouvrir avec</b> → <b>Chrome</b>.
+      Puis Accueil → <b>Aide et diagnostic</b> : la ligne « Enregistrement dans le téléphone »
+      doit dire <b>fonctionne</b>.
+    </div>
+    <button class="btn" id="btnDegrade">Remplir une fiche sans enregistrement</button>
+    <div class="hint">À utiliser seulement si le technicien ne peut pas ouvrir le fichier avec Chrome : il devra envoyer le PDF avant de fermer la page.</div>
+  </div>
+
+  <div class="sec" id="secNew">
+    <div class="h">Poste de travail</div>
+    <button class="btn primary" id="btnNew">Nouvelle fiche de poste</button>
+    <div class="hint">Une fiche par poste. Tous les arrêts du poste se notent dedans.</div>
+  </div>
+
+  <div class="sec">
+    <div class="h">Registre <span id="cntTxt">0 fiche</span></div>
+    <button class="btn" id="btnList">Fiches terminées<span class="arw">&#8250;</span></button>
+    <button class="btn" id="btnCsv" style="margin-top:8px">Exporter pour Excel (.csv)</button>
+    <div class="hint" id="homeFoot"></div>
+  </div>
+
+  <div class="sec">
+    <div class="h">Aide</div>
+    <button class="btn" id="btnAide">Aide et diagnostic<span class="arw">&#8250;</span></button>
+    <div class="hint">À ouvrir si les photos, le PDF ou l'envoi ne marchent pas.</div>
+  </div>
+
+  <div class="sec">
+    <div class="h">Responsable</div>
+    <button class="btn" id="btnResp">Mode responsable<span class="arw">&#8250;</span></button>
+    <div class="hint">Supprimer une fiche, une photo ou une tâche de la liste demande le code du responsable.</div>
+  </div>
+</section>
+
+<!-- ============ NOUVELLE FICHE ============ -->
+<section class="screen" id="s-start">
+  <div class="sec">
+    <div class="h">Nouvelle fiche de poste</div>
+
+    <label class="lb" for="fDate">Date</label>
+    <input type="date" id="fDate">
+
+    <label class="lb">Poste</label>
+    <div class="grid2" id="posteGrid">
+      <button class="btn" data-poste="Normal">Normal</button>
+      <button class="btn" data-poste="07h00">07h00</button>
+      <button class="btn" data-poste="15h00">15h00</button>
+      <button class="btn" data-poste="23h00">23h00</button>
+    </div>
+
+    <label class="lb">Technicien(s)</label>
+    <div class="tgrid" id="fTechGrid"></div>
+    <div class="hint" id="fTechHint"></div>
+  </div>
+  <button class="btn primary" id="btnStart">Commencer la fiche</button>
+</section>
+
+<!-- ============ FICHE EN COURS ============ -->
+<section class="screen" id="s-fiche">
+  <div class="fh" id="ficheHead"></div>
+  <div class="tot" id="ficheTot"></div>
+
+  <div class="sec" style="margin-top:14px">
+    <div class="h">Arrêts du poste <span id="entCount"></span></div>
+    <div id="entryList"></div>
+    <button class="btn primary" id="btnAdd" style="margin-top:4px">+ Ajouter un arrêt</button>
+    <div class="hint" id="ficheHint"></div>
+  </div>
+
+  <div class="sec">
+    <div class="h">Travaux CIP / Ligne OFF <span id="travCount"></span></div>
+    <div id="travList"></div>
+    <button class="btn" id="btnAddTrav">+ Ajouter un travail</button>
+    <div class="hint" id="travHint"></div>
+  </div>
+
+  <button class="btn" id="btnClose" style="margin-top:6px">Terminer la fiche<span class="arw">&#8250;</span></button>
+</section>
+
+<!-- ============ MACHINE ============ -->
+<section class="screen" id="s-machine">
+  <div class="sec">
+    <div class="h">Arrêt <span id="machineStep"></span></div>
+    <div class="grid2">
+      <button class="btn" data-ligne="Ligne 1">Ligne 1</button>
+      <button class="btn" data-ligne="Ligne 2">Ligne 2</button>
+    </div>
+    <div class="hint" id="lineHint">Choisissez la ligne pour voir les machines.</div>
+  </div>
+
+  <div id="machineBlock" hidden>
+    <div class="sec">
+      <div class="h">Machine</div>
+      <div id="machineList"></div>
+    </div>
+    <div class="sec">
+      <div class="h">Autre machine</div>
+      <div id="otherList"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PANNE ============ -->
+<section class="screen" id="s-fault">
+  <div class="card" id="recapFault" style="margin-bottom:12px; font-size:14px"></div>
+  <input type="text" id="faultSearch" placeholder="Rechercher une panne" autocomplete="off">
+  <div class="sec" style="margin-top:14px">
+    <div class="h">Panne</div>
+    <div id="faultList"></div>
+    <div class="hint" id="noFaultMsg" hidden>Aucune panne de référence pour cette machine. Décrivez la panne ci-dessous.</div>
+  </div>
+  <button class="btn" id="btnNewFault" style="margin-top:10px">La panne n'est pas dans la liste</button>
+  <div id="newFaultBox" hidden style="margin-top:10px">
+    <label class="lb" for="newFaultInput">Écrire la panne</label>
+    <input type="text" id="newFaultInput" placeholder="Ex. : Fuite d'air sur vérin de poussée" autocomplete="off">
+    <button class="btn primary" id="btnSaveNewFault" style="margin-top:10px">Utiliser cette panne</button>
+    <div class="hint">Elle restera dans la liste pour les prochaines fois.</div>
+  </div>
+</section>
+
+<!-- ============ ARRET ============ -->
+<section class="screen" id="s-entry">
+  <div class="card" id="recapEntry" style="margin-bottom:10px; font-size:14px"></div>
+
+  <label class="lb">Heure de début</label>
+  <div class="row">
+    <input type="time" id="eStart">
+    <button class="btn fix sm" id="btnNowStart" style="min-width:112px; justify-content:center">Maintenant</button>
+  </div>
+
+  <label class="lb">Heure de fin</label>
+  <div class="row">
+    <input type="time" id="eEnd">
+    <button class="btn fix sm" id="btnNowEnd" style="min-width:112px; justify-content:center">Maintenant</button>
+  </div>
+  <div class="dur" id="durBox">Durée <b id="durVal">—</b></div>
+
+  <label class="lb" for="eWork">Travail effectué</label>
+  <textarea id="eWork" placeholder="Ce qui a été fait, réglage, pièce changée"></textarea>
+
+  <label class="lb" for="eParts">Pièces utilisées</label>
+  <textarea id="eParts" placeholder="Référence et quantité (facultatif)" style="min-height:64px"></textarea>
+
+  <label class="lb">Technicien(s) de cet arrêt</label>
+  <div class="tgrid" id="eTechGrid"></div>
+  <div class="hint" id="eTechHint"></div>
+
+  <label class="lb">Photos <span class="phcount" id="ePhotoCount"></span></label>
+  <div class="phgrid" id="ePhotoGrid"></div>
+  <button class="btn sm wide" id="btnPhoto">Prendre une photo</button>
+  <button class="btn sm wide" id="btnGallery" style="margin-top:6px">Choisir une photo déjà prise</button>
+  <input type="file" id="fPhoto" accept="image/*" capture="environment" hidden>
+  <input type="file" id="fGallery" accept="image/*" multiple hidden>
+  <div class="hint" id="ePhotoHint"></div>
+
+  <button class="btn sm" id="btnChangeMachine" style="margin-top:14px">Changer la machine ou la panne</button>
+  <button class="btn sm" id="btnDelEntry" style="margin-top:6px; color:var(--rouge)" hidden>Supprimer cet arrêt</button>
+</section>
+
+<!-- ============ TACHES CIP ============ -->
+<section class="screen" id="s-taches">
+  <div class="card" id="tacheIntro" style="margin-bottom:10px; font-size:13.5px; line-height:1.35"></div>
+  <input type="text" id="tacheSearch" placeholder="Rechercher une tâche" autocomplete="off">
+  <div class="sec" style="margin-top:14px">
+    <div class="h">Travaux possibles <span id="tacheCount"></span></div>
+    <div id="tacheList"></div>
+  </div>
+  <button class="btn" id="btnManage">Gérer la liste</button>
+  <div id="addTacheBox" hidden style="margin-top:10px">
+    <label class="lb" for="newTacheInput">Nouvelle tâche</label>
+    <input type="text" id="newTacheInput" placeholder="Ex. : Souffleuse : contrôle des protecteurs" autocomplete="off">
+    <button class="btn primary" id="btnAddTache" style="margin-top:8px">Ajouter la tâche</button>
+  </div>
+</section>
+
+<!-- ============ TRAVAIL CIP ============ -->
+<section class="screen" id="s-travail">
+  <div class="card" id="recapTravail" style="margin-bottom:10px; font-size:14px"></div>
+
+  <label class="lb" for="tDuree">Durée (minutes)</label>
+  <input type="text" id="tDuree" inputmode="numeric" placeholder="30">
+  <div class="chips">
+    <button class="chip" data-min="15">15</button>
+    <button class="chip" data-min="30">30</button>
+    <button class="chip" data-min="45">45</button>
+    <button class="chip" data-min="60">60</button>
+    <button class="chip" data-min="90">90</button>
+    <button class="chip" data-min="120">120</button>
+  </div>
+
+  <label class="lb" for="tRemarque">Remarque</label>
+  <textarea id="tRemarque" placeholder="Facultatif" style="min-height:64px"></textarea>
+
+  <label class="lb">Technicien(s)</label>
+  <div class="tgrid" id="tTechGrid"></div>
+  <div class="hint" id="tTechHint"></div>
+
+  <label class="lb">Photos <span class="phcount" id="tPhotoCount"></span></label>
+  <div class="phgrid" id="tPhotoGrid"></div>
+  <button class="btn sm wide" id="btnPhotoT">Prendre une photo</button>
+  <button class="btn sm wide" id="btnGalleryT" style="margin-top:6px">Choisir une photo déjà prise</button>
+  <input type="file" id="fPhotoT" accept="image/*" capture="environment" hidden>
+  <input type="file" id="fGalleryT" accept="image/*" multiple hidden>
+  <div class="hint" id="tPhotoHint"></div>
+
+  <button class="btn sm" id="btnChangeTache" style="margin-top:14px">Changer la tâche</button>
+  <button class="btn sm" id="btnDelTrav" style="margin-top:6px; color:var(--rouge)" hidden>Supprimer ce travail</button>
+</section>
+
+<!-- ============ CLOTURE ============ -->
+<section class="screen" id="s-close">
+  <div class="sec">
+    <div class="h">Clôture de la fiche</div>
+    <div id="closeHead"></div>
+    <div class="tot" id="closeTot"></div>
+  </div>
+  <label class="lb">Visa du technicien</label>
+  <div class="sigwrap">
+    <canvas id="sigCanvas"></canvas>
+    <div class="sigph" id="sigPh">Signer ici</div>
+  </div>
+  <button class="btn sm" id="btnSigClear" style="margin-top:8px">Effacer la signature</button>
+  <div class="hint">Le visa est facultatif. La fiche est enregistrée dans le téléphone une fois validée.</div>
+</section>
+
+<!-- ============ AIDE / DIAGNOSTIC ============ -->
+<section class="screen" id="s-aide">
+  <div class="sec">
+    <div id="diagVerdict"></div>
+  </div>
+  <div class="sec">
+    <div class="h">Ce téléphone</div>
+    <div id="diagRows"></div>
+  </div>
+  <div class="sec">
+    <div class="h">Ce qu'il faut faire</div>
+    <div id="diagAdvice"></div>
+  </div>
+  <div class="sec">
+    <button class="btn primary" id="btnDiagCopy">Copier le diagnostic</button>
+    <div class="hint">Collez-le dans WhatsApp à Jamal si les photos ou le PDF ne marchent pas.</div>
+    <button class="btn" id="btnDiagReload" style="margin-top:8px">Refaire le test</button>
+  </div>
+</section>
+
+<!-- ============ MODE RESPONSABLE ============ -->
+<section class="screen" id="s-code">
+  <div class="sec">
+    <div class="h" id="codeTitle">Mode responsable</div>
+    <div class="hint" id="codeIntro" style="margin-bottom:14px"></div>
+
+    <div id="codeSet" hidden>
+      <label class="lb" for="codeNew">Nouveau code (4 à 12 chiffres)</label>
+      <input type="text" id="codeNew" inputmode="numeric" autocomplete="off" maxlength="12">
+      <label class="lb" for="codeNew2">Confirmer le code</label>
+      <input type="text" id="codeNew2" inputmode="numeric" autocomplete="off" maxlength="12">
+      <button class="btn primary" id="btnCodeSave" style="margin-top:12px">Enregistrer le code</button>
+    </div>
+
+    <div id="codeAsk" hidden>
+      <label class="lb" for="codeIn">Code du responsable</label>
+      <input type="text" id="codeIn" inputmode="numeric" autocomplete="off" maxlength="40">
+      <button class="btn primary" id="btnCodeOk" style="margin-top:12px">Déverrouiller</button>
+    </div>
+
+    <button class="btn" id="btnCodeLock" style="margin-top:10px" hidden>Refermer le mode responsable</button>
+    <div class="hint" id="codeFoot" style="margin-top:12px"></div>
+  </div>
+</section>
+
+<!-- ============ APERCU ============ -->
+<section class="screen" id="s-preview">
+  <div id="previewWarn" class="warnbar" hidden style="margin-bottom:10px">Cette fiche n'est pas enregistrée dans le téléphone. Envoyez-la maintenant.</div>
+  <div id="paper"></div>
+  <div class="sec" style="margin-top:12px">
+    <button class="btn primary" id="btnPdf">Envoyer le PDF</button>
+    <div class="hint" id="pdfState"></div>
+    <div class="pdfdone" id="pdfDone" hidden></div>
+    <button class="btn" id="btnShare" style="margin-top:10px">Envoyer le texte</button>
+    <button class="btn" id="btnCopy" style="margin-top:8px">Copier le texte</button>
+    <button class="btn" id="btnPrint" style="margin-top:8px">Imprimer / Enregistrer en PDF</button>
+    <div class="hint" id="printHint" hidden>Si l'impression ne s'ouvre pas : la page est dans l'aperçu de l'application. Ouvrez le fichier avec Chrome.</div>
+  </div>
+</section>
+
+<!-- ============ REGISTRE ============ -->
+<section class="screen" id="s-list">
+  <div class="sec">
+    <div class="h">Fiches terminées <span id="listCount"></span></div>
+    <div id="recList"></div>
+  </div>
+  <div class="sec">
+    <button class="btn" id="btnCsv2">Exporter pour Excel (.csv)</button>
+    <button class="btn" id="btnBackup" style="margin-top:8px">Sauvegarde de sécurité (.json)</button>
+    <button class="btn" id="btnRestore" style="margin-top:8px">Restaurer une sauvegarde</button>
+    <input type="file" id="fRestore" accept="application/json,.json" hidden>
+    <div class="hint" id="listFoot"></div>
+  </div>
+</section>
+
+</main>
+
+<div class="bar" id="bar" hidden>
+  <button class="btn primary" id="btnNext">Continuer</button>
+</div>
+
+<div id="toast"></div>
+<div id="printRoot"></div>
+
+<script>
+"use strict";
+
+/* ============================================================
+   DONNEES DE REFERENCE
+   Pannes techniques oct./nov. 2026 (libelles exacts de l'export)
+   + pannes ajoutees par Jamal le 22/12/2026
+   ============================================================ */
+const FAULTS = [
+{
+"m": "Souffleuse",
+"l": "Souffleuse",
+"o": 295,
+"n": 243
+},
+{
+"m": "Soutireuse",
+"l": "Soutireuse",
+"o": 122,
+"n": 155
+},
+{
+"m": "Étiqueteuse",
+"l": "Etiqueteuse",
+"o": 174,
+"n": 35
+},
+{
+"m": "Souffleuse",
+"l": "Acouplement preforme",
+"o": 4,
+"n": 92
+},
+{
+"m": "Palettiseur",
+"l": "Palettiseur",
+"o": 41,
+"n": 49
+},
+{
+"m": "Souffleuse",
+"l": "Blocage des btlles a la sortie",
+"o": 18,
+"n": 36
+},
+{
+"m": "Convoyeurs",
+"l": "Arret de convoyeur mecanique(Btlles)",
+"o": 33,
+"n": 19
+},
+{
+"m": "Souffleuse",
+"l": "Problème de Fermeture Station N°",
+"o": 28,
+"n": 22
+},
+{
+"m": "Soutireuse",
+"l": "Bouchon Inversé",
+"o": 29,
+"n": 18
+},
+{
+"m": "Convoyeurs",
+"l": "Blocage dees btlles",
+"o": 0,
+"n": 37
+},
+{
+"m": "Fardeleuse",
+"l": "Fardeleuse",
+"o": 11,
+"n": 21
+},
+{
+"m": "Étiqueteuse",
+"l": "Mise en phase etiquette",
+"o": 10,
+"n": 17
+},
+{
+"m": "Convoyeurs",
+"l": "coincement btlles sortie etoile",
+"o": 19,
+"n": 2
+},
+{
+"m": "Souffleuse",
+"l": "alimentation_préforme",
+"o": 0,
+"n": 19
+},
+{
+"m": "Convoyeurs",
+"l": "Convoyeur_a_air",
+"o": 9,
+"n": 8
+},
+{
+"m": "Convoyeurs",
+"l": "Réglage mécanique convoyeur d'entrée machine",
+"o": 17,
+"n": 0
+},
+{
+"m": "Étiqueteuse",
+"l": "Reglage lame de coupe",
+"o": 15,
+"n": 0
+},
+{
+"m": "Convoyeurs",
+"l": "decalage de chaine de convoyeur btlles (reparation)",
+"o": 9,
+"n": 6
+},
+{
+"m": "Fardeleuse",
+"l": "Défaillance lance film",
+"o": 5,
+"n": 9
+},
+{
+"m": "Souffleuse",
+"l": "Déreglage de pince",
+"o": 13,
+"n": 0
+},
+{
+"m": "Souffleuse",
+"l": "Réglage de process",
+"o": 12,
+"n": 0
+},
+{
+"m": "Traitement d'eau",
+"l": "Manque d'eau ( Debit Faible)",
+"o": 11,
+"n": 0
+},
+{
+"m": "Convoyeurs",
+"l": "Convoyeur",
+"o": 10,
+"n": 1
+},
+{
+"m": "Souffleuse",
+"l": "Coincement Mandrin",
+"o": 2,
+"n": 9
+},
+{
+"m": "Soutireuse",
+"l": "coincement bouchon sur tête visseuse",
+"o": 4,
+"n": 7
+},
+{
+"m": "Traitement d'eau",
+"l": "Traitement_D'Eau",
+"o": 5,
+"n": 5
+},
+{
+"m": "Convoyeurs",
+"l": "arrét complet de convoyeur Btlles(communication)",
+"o": 0,
+"n": 9
+},
+{
+"m": "Souffleuse",
+"l": "Preforme mal positionnée",
+"o": 2,
+"n": 7
+},
+{
+"m": "Mélangeur / siroperie",
+"l": "Mélangeur",
+"o": 7,
+"n": 0
+},
+{
+"m": "Fardeleuse",
+"l": "Déchirure de film (Glissement de film )",
+"o": 1,
+"n": 6
+},
+{
+"m": "Mélangeur / siroperie",
+"l": "Défaillance pompe Sirop",
+"o": 7,
+"n": 0
+},
+{
+"m": "Souffleuse",
+"l": "Reglage L'aspect des btlles",
+"o": 7,
+"n": 0
+},
+{
+"m": "Soutireuse",
+"l": "Chutes des bouteilles à la sortie",
+"o": 0,
+"n": 6
+},
+{
+"m": "Ligne (non précisé)",
+"l": "Défaillance contrôle niveau",
+"o": 6,
+"n": 0
+},
+{
+"m": "Convoyeurs",
+"l": "arrét de convoyeur pack(communication)",
+"o": 0,
+"n": 5
+},
+{
+"m": "Soutireuse",
+"l": "Réglage process de remplissage",
+"o": 5,
+"n": 0
+},
+{
+"m": "Soutireuse",
+"l": "Reparation de robinbet N °(changement des joints)",
+"o": 2,
+"n": 3
+},
+{
+"m": "Soutireuse",
+"l": "Coincement à etoile d'entrée",
+"o": 5,
+"n": 0
+},
+{
+"m": "Convoyeurs",
+"l": "Réglage convoyeur",
+"o": 4,
+"n": 1
+},
+{
+"m": "Dateuse",
+"l": "Dateuse",
+"o": 4,
+"n": 0
+},
+{
+"m": "Souffleuse",
+"l": "fuite 40 bars",
+"o": 4,
+"n": 0
+},
+{
+"m": "Convoyeurs",
+"l": "Changement des pignon de convoyeur Btlles",
+"o": 0,
+"n": 4
+},
+{
+"m": "Compresseur",
+"l": "compresseur_40_bar",
+"o": 3,
+"n": 0
+},
+{
+"m": "Souffleuse",
+"l": "Contrôle des Pinces de Transfer et des Btlls",
+"o": 1,
+"n": 2
+},
+{
+"m": "Souffleuse",
+"l": "Problème de verouillage Station N°",
+"o": 1,
+"n": 2
+},
+{
+"m": "Mélangeur / siroperie",
+"l": "defaut débit métre de co2",
+"o": 0,
+"n": 3
+},
+{
+"m": "Mélangeur / siroperie",
+"l": "Defaut froid",
+"o": 2,
+"n": 1
+},
+{
+"m": "Souffleuse",
+"l": "Défaillance ejecteur bts",
+"o": 2,
+"n": 0
+},
+{
+"m": "Traitement d'eau",
+"l": "Manque eau traité",
+"o": 0,
+"n": 2
+},
+{
+"m": "Fardeleuse",
+"l": "Défaillance chaine convoyeur d'entrée",
+"o": 1,
+"n": 1
+},
+{
+"m": "Mélangeur / siroperie",
+"l": "Siroperie",
+"o": 2,
+"n": 0
+},
+{
+"m": "Fardeleuse",
+"l": "chute de barre d'enrouleur film",
+"o": 0,
+"n": 2
+},
+{
+"m": "Strecheuse",
+"l": "changement raccord de distrubiteur du pince",
+"o": 0,
+"n": 2
+},
+{
+"m": "Convoyeurs",
+"l": "Réglage des guides",
+"o": 0,
+"n": 2
+},
+{
+"m": "Ligne (non précisé)",
+"l": "Défaut de comunication entre PLC et Pupitre",
+"o": 1,
+"n": 0
+},
+{
+"m": "Convoyeurs",
+"l": "Arret de convoyeur",
+"o": 0,
+"n": 1
+},
+{
+"m": "Dateuse",
+"l": "Réglage codage ilisible",
+"o": 1,
+"n": 0
+},
+{
+"m": "Fardeleuse",
+"l": "Defaillance à l'entrée separateur",
+"o": 0,
+"n": 1
+},
+{
+"m": "Compresseur",
+"l": "Défaut alimentation en eau Compresseur",
+"o": 1,
+"n": 0
+},
+{
+"m": "Compresseur",
+"l": "Chute de pression",
+"o": 1,
+"n": 0
+},
+{
+"m": "Mélangeur / siroperie",
+"l": "Defaillance Vanne d'eau VP5004",
+"o": 0,
+"n": 1
+},
+{
+"m": "Étiqueteuse",
+"l": "Réglage décalage d'étiquette",
+"o": 1,
+"n": 0
+},
+{
+"m": "Compresseur",
+"l": "Panne compressur air coprimé 40Bar",
+"o": 1,
+"n": 0
+},
+{
+"m": "Fardeleuse",
+"l": "Probleme de couteau (reparation ou changement)",
+"o": 1,
+"n": 0
+},
+{
+"m": "Souffleuse",
+"l": "Changement silent Bloc",
+"o": 1,
+"n": 0
+},
+{
+"m": "Fardeleuse",
+"l": "Défaut Variateur Vitesse",
+"o": 0,
+"n": 1
+},
+{
+"m": "Fardeleuse",
+"l": "Défaillance Séparateur",
+"o": 0,
+"n": 1
+}
+];
+
+const ADDED_FAULTS = [
+  { m:"Convoyeurs", l:"Réglage guide convoyeur à air", o:0, n:0 },
+  { m:"Convoyeurs", l:"Convoyeur mécanique", o:0, n:0 },
+  { m:"Souffleuse", l:"Changement des lampes des blocs 1 à 20 (9 lampes par bloc), ligne 1", o:0, n:0 },
+  { m:"Souffleuse", l:"Réglage position pince d'entrée et pince de sortie", o:0, n:0 },
+  { m:"Soutireuse", l:"Réparation des robinets n° 1 à 180 (lignes 1 et 2)", o:0, n:0 },
+  { m:"Mélangeur / siroperie", l:"Réparation de la pompe à vide du mixeur (ligne 2)", o:0, n:0 },
+  { m:"Mélangeur / siroperie", l:"Réparation de la pompe de refroidissement", o:0, n:0 },
+  { m:"Étiqueteuse", l:"Réparation de la pompe de l'étiqueteuse", o:0, n:0 }
+];
+ADDED_FAULTS.forEach(f => FAULTS.push(f));
+
+const MACHINE_KEY = {
+  "Compresseur 40 Bar": "Compresseur",
+  "Convoyeur à air": "Convoyeurs",
+  "Convoyeur BT": "Convoyeurs",
+  "Convoyeur Packs": "Convoyeurs",
+  "Convoyeur mécanique": "Convoyeurs",
+  "Mixeur": "Mélangeur / siroperie"
+};
+
+const MACHINES_MAIN = [
+  "Souffleuse", "Soutireuse", "Étiqueteuse", "Fardeleuse", "Convoyeurs",
+  "Palettiseur", "Traitement d'eau", "Mélangeur / siroperie",
+  "Compresseur 40 Bar", "Dateuse", "Strecheuse"
+];
+const MACHINES_OTHER = [
+  "Capsuleuse", "Visseuse", "Inspectrice", "Inspectrice BT",
+  "Convoyeur à air", "Convoyeur BT", "Convoyeur Packs", "Convoyeur mécanique",
+  "Mixeur", "Ligne (non précisé)"
+];
+const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakaria","Mohati",
+  "Ayoub","Kamal","Jaouad","Anas","Chakib","Aziz","Ali","Maher","Hatim","Mohamed"];
+const POSTES = ["Normal","07h00","15h00","23h00"];
+
+function techTxt(a){ return (a && a.length) ? a.join(" + ") : ""; }
+function fTechs(o){ return (o && Array.isArray(o.techs) && o.techs.length) ? o.techs : (o && o.technicien ? [o.technicien] : []); }
+
+/* ============================================================
+   STOCKAGE
+   ============================================================ */
+const K_F = "ojo.fp.v4", K_CUST = "ojo.faults.v1", K_SET = "ojo.set.v1", K_DRAFT = "ojo.fp.draft.v4";
+let storeOK = true;
+let DEGRADE = false;       /* fiche remplie sans enregistrement (stockage bloqué) */
+let RESP = false;          /* mode responsable déverrouillé pour la session */
+let CODE = null;           /* {s:salt, a:algo, h:hash} — jamais le code en clair */
+
+function lsGet(k, def){
+  try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; }
+  catch(e){ return def; }
+}
+function lsSet(k, v){
+  try{ localStorage.setItem(k, JSON.stringify(v)); return true; }
+  catch(e){ storeOK = false; showStoreWarn(); return false; }
+}
+function lsDel(k){ try{ localStorage.removeItem(k); }catch(e){} }
+function showStoreWarn(){
+  const b = $("storageWarn");
+  if(!b) return;
+  b.hidden = false;
+  b.textContent = "Mémoire du téléphone pleine ou bloquée. Envoyez les fiches en PDF, puis supprimez les anciennes dans le registre.";
+}
+(function(){ try{ localStorage.setItem("__t","1"); localStorage.removeItem("__t"); }catch(e){ storeOK = false; } })();
+
+/* ============================================================
+   PHOTOS — IndexedDB (quota large), repli en mémoire
+   ============================================================ */
+const PHOTOS = {};            /* id -> data URL, en mémoire */
+let NO_IDB = false, IDB = null, IDB_TRIED = false;
+function idbOpen(){
+  return new Promise((res, rej) => {
+    if(IDB) return res(IDB);
+    if(!window.indexedDB) return rej(new Error("indexedDB absent"));
+    let r, fini = false;
+    const fin = (fn, v) => { if(fini) return; fini = true; fn(v); };
+    const tm = setTimeout(() => fin(rej, new Error("indexedDB ne repond pas")), 2500);
+    try{ r = indexedDB.open("ojo-photos", 1); }catch(e){ clearTimeout(tm); return rej(e); }
+    r.onupgradeneeded = () => { try{ r.result.createObjectStore("p"); }catch(e){} };
+    r.onsuccess = () => { clearTimeout(tm); IDB = r.result; fin(res, IDB); };
+    r.onerror = () => { clearTimeout(tm); fin(rej, r.error || new Error("indexedDB refuse")); };
+    r.onblocked = () => { clearTimeout(tm); fin(rej, new Error("indexedDB bloque")); };
+  });
+}
+async function idbPut(id, val){
+  const db = await idbOpen();
+  return new Promise((res, rej) => {
+    const tx = db.transaction("p", "readwrite");
+    tx.objectStore("p").put(val, id);
+    tx.oncomplete = () => res(true);
+    tx.onerror = () => rej(tx.error);
+    tx.onabort = () => rej(tx.error);
+  });
+}
+async function idbGet(id){
+  const db = await idbOpen();
+  return new Promise((res, rej) => {
+    const tx = db.transaction("p", "readonly");
+    const rq = tx.objectStore("p").get(id);
+    rq.onsuccess = () => res(rq.result);
+    rq.onerror = () => rej(rq.error);
+  });
+}
+function idbDel(id){
+  if(!IDB) return;
+  try{
+    const tx = IDB.transaction("p", "readwrite");
+    tx.objectStore("p").delete(id);
+  }catch(e){}
+}
+function newPhotoId(){ return "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function isPhotoId(x){ return typeof x === "string" && x.length > 0 && x.indexOf("data:") !== 0; }
+
+async function storePhoto(dataUrl){
+  if(NO_IDB) return dataUrl;
+  const id = newPhotoId();
+  PHOTOS[id] = dataUrl;
+  try{ await idbPut(id, dataUrl); return id; }
+  catch(e){ NO_IDB = true; delete PHOTOS[id]; return dataUrl; }
+}
+function dropPhoto(id){
+  if(!isPhotoId(id)) return;
+  delete PHOTOS[id];
+  idbDel(id);
+}
+function purgePhotos(o){
+  ((o && o.photos) || []).forEach(dropPhoto);
+}
+async function hydratePhotos(){
+  try{ await idbOpen(); }catch(e){ NO_IDB = true; }
+  const ids = [];
+  const scan = f => {
+    (f.entries || []).forEach(e => (e.photos || []).forEach(x => { if(isPhotoId(x) && ids.indexOf(x) < 0) ids.push(x); }));
+    (f.travaux || []).forEach(t => (t.photos || []).forEach(x => { if(isPhotoId(x) && ids.indexOf(x) < 0) ids.push(x); }));
+  };
+  FICHES.forEach(scan);
+  if(F) scan(F);
+  for(const id of ids){
+    if(PHOTOS[id]) continue;
+    try{ const v = await idbGet(id); if(v) PHOTOS[id] = v; }catch(e){}
+  }
+  /* migration : anciennes photos en clair dans le stockage -> IndexedDB */
+  if(!NO_IDB){
+    let moved = 0;
+    const mig = async o => {
+      if(!o || !Array.isArray(o.photos)) return;
+      for(let i = 0; i < o.photos.length; i++){
+        const x = o.photos[i];
+        if(isPhotoId(x)) continue;
+        const id = newPhotoId();
+        PHOTOS[id] = x;
+        try{ await idbPut(id, x); o.photos[i] = id; moved++; }catch(e){ NO_IDB = true; return; }
+      }
+    };
+    for(const f of FICHES){
+      for(const e of (f.entries || [])) await mig(e);
+      for(const t of (f.travaux || [])) await mig(t);
+    }
+    if(F){ for(const e of (F.entries || [])) await mig(e); for(const t of (F.travaux || [])) await mig(t); }
+    if(moved){
+      lsSet(K_F, FICHES);
+      if(F) saveDraft();
+    }
+  }
+}
+
+let FICHES = lsGet(K_F, []);
+/* migration : ancienne photo unique -> liste de photos */
+(function(){
+  const mig = o => {
+    if(!o) return;
+    if(!Array.isArray(o.photos)) o.photos = o.photo ? [o.photo] : [];
+    delete o.photo;
+  };
+  const migT = f => {
+    if(!Array.isArray(f.techs)) f.techs = f.technicien ? [f.technicien] : [];
+    (f.entries || []).forEach(mig);
+    (f.travaux || []).forEach(mig);
+    (f.entries || []).forEach(e => { if(!Array.isArray(e.techs)) e.techs = f.techs.slice(); });
+    (f.travaux || []).forEach(t => { if(!Array.isArray(t.techs)) t.techs = f.techs.slice(); });
+    f.technicien = techTxt(f.techs);
+  };
+  FICHES.forEach(migT);
+  const d = lsGet(K_DRAFT, null);
+  if(d) migT(d);
+})();
+let CUSTOM = lsGet(K_CUST, []);
+let SET = lsGet(K_SET, { tech:"", ligne:"", poste:"" });
+
+/* ============================================================
+   OUTILS
+   ============================================================ */
+const $ = id => document.getElementById(id);
+function esc(s){
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function pad2(n){ return String(n).padStart(2,"0"); }
+function todayISO(){ const d = new Date(); return d.getFullYear() + "-" + pad2(d.getMonth()+1) + "-" + pad2(d.getDate()); }
+function nowHM(){ const d = new Date(); return pad2(d.getHours()) + ":" + pad2(d.getMinutes()); }
+function isoToFR(iso){ if(!iso) return ""; const p = iso.split("-"); return p[2] + "/" + p[1] + "/" + p[0]; }
+function toMin(hm){ if(!hm) return null; const p = hm.split(":"); return (+p[0]) * 60 + (+p[1]); }
+function durMin(a, b){
+  const s = toMin(a), e = toMin(b);
+  if(s === null || e === null) return null;
+  let d = e - s; if(d < 0) d += 1440;
+  return d;
+}
+function durTxt(m){
+  if(m === null || m === undefined) return "—";
+  if(m < 60) return m + " min";
+  const h = Math.floor(m/60), r = m % 60;
+  return h + " h" + (r ? " " + pad2(r) : "");
+}
+function toast(msg){
+  const t = $("toast"); t.textContent = msg; t.classList.add("on");
+  clearTimeout(t._tm); t._tm = setTimeout(() => t.classList.remove("on"), 2600);
+}
+
+/* ============================================================
+   NAVIGATION
+   ============================================================ */
+let stack = ["home"];
+let screen = "home";
+const TITLES = {
+  home:"Fiche de poste", start:"Nouvelle fiche", fiche:"Fiche en cours",
+  machine:"Arrêt : machine", fault:"Arrêt : panne", entry:"Arrêt",
+  taches:"Travaux CIP / Ligne OFF", travail:"Travail CIP / Ligne OFF",
+  close:"Clôture", preview:"Fiche de poste", list:"Registre", code:"Mode responsable", aide:"Aide et diagnostic"
+};
+function go(s, push){
+  if(push !== false && stack[stack.length-1] !== s) stack.push(s);
+  screen = s;
+  document.querySelectorAll(".screen").forEach(el => el.classList.remove("on"));
+  $("s-" + s).classList.add("on");
+  $("ttl").textContent = TITLES[s] || "";
+  $("back").disabled = (stack.length <= 1);
+  $("bar").hidden = !(s === "entry" || s === "close" || s === "travail");
+  if(s === "entry") $("btnNext").textContent = "Enregistrer l'arrêt";
+  if(s === "close") $("btnNext").textContent = "Valider la fiche";
+  if(s === "travail") $("btnNext").textContent = "Enregistrer le travail";
+  if(s === "home") renderHome();
+  window.scrollTo(0, 0);
+}
+function setStack(arr, s){ stack = arr.slice(); go(s, false); }
+function back(){
+  if(stack.length > 1){ stack.pop(); go(stack[stack.length-1], false); }
+}
+$("back").onclick = back;
+
+/* ============================================================
+   ETAT
+   ============================================================ */
+let F = null;        // fiche en cours
+let EDIT = -1;       // index de l'arret en cours d'edition
+let cur = null;      // arret en cours
+let lastSaved = null;
+let sigDirty = false;
+
+function saveDraft(){ lsSet(K_DRAFT, F); }
+function clearDraft(){ lsDel(K_DRAFT); }
+function emptyFiche(date, poste, techs){
+  return { id:"", date:date, poste:poste, techs:techs.slice(), technicien:techTxt(techs), visa:null,
+           cree:new Date().toISOString(), entries:[], travaux:[] };
+}
+function nextSeq(date){
+  const pre = "FP-" + date.replace(/-/g,"") + "-";
+  let max = 0;
+  FICHES.forEach(f => {
+    if(f.id && f.id.indexOf(pre) === 0){
+      const n = parseInt(f.id.slice(pre.length), 10);
+      if(!isNaN(n) && n > max) max = n;
+    }
+  });
+  return max + 1;
+}
+function totalMin(f){ return f.entries.reduce((a, e) => a + (e.duree || 0), 0); }
+function totalTrav(f){ return (f.travaux || []).reduce((a, t) => a + (+t.duree || 0), 0); }
+
+/* ============================================================
+   ACCUEIL
+   ============================================================ */
+function renderHome(){
+  if($("storageBlock")){
+    $("storageBlock").hidden = storeOK || DEGRADE;
+    $("secNew").hidden = !storeOK && !DEGRADE;
+    $("degradeWarn").hidden = !DEGRADE;
+  }
+  const n = FICHES.length;
+  $("cntTxt").textContent = n + (n > 1 ? " fiches" : " fiche");
+  const ko = Math.round(new Blob([JSON.stringify(FICHES)]).size / 1024);
+  $("homeFoot").textContent = n + " fiche(s) enregistrée(s), environ " + ko + " Ko dans le téléphone.";
+  if(ko > 2500) showStoreWarn();
+  const c = $("draftCard");
+  if(F && (F.entries.length || fTechs(F).length)){
+    c.hidden = false;
+    $("draftTxt").textContent = isoToFR(F.date) + " · poste " + F.poste + " · " + techTxt(fTechs(F)) +
+      " · " + F.entries.length + " arrêt(s)";
+  } else c.hidden = true;
+}
+$("btnNew").onclick = () => {
+  if(F && F.entries.length){
+    if(!confirm("Une fiche est en cours (" + F.entries.length + " arrêt(s)). La reprendre ?")) return;
+    setStack(["home","fiche"], "fiche"); renderFiche(); return;
+  }
+  openStart();
+};
+$("btnResume").onclick = () => { renderFiche(); setStack(["home","fiche"], "fiche"); };
+$("btnDrop").onclick = () => {
+  if(F && F.entries.length && !RESP){
+    toast("Fiche déjà commencée : seul le responsable peut l'abandonner.");
+    return;
+  }
+  if(!confirm("Abandonner la fiche en cours ? Les arrêts saisis seront perdus.")) return;
+  F = null; clearDraft(); renderHome();
+};
+$("btnList").onclick = () => { renderList(); go("list"); };
+
+/* ============================================================
+   NOUVELLE FICHE
+   ============================================================ */
+let selPoste = "";
+function openStart(){
+  $("fDate").value = todayISO();
+  selPoste = SET.poste || "";
+  markPoste();
+  pickFiche.set(SET.techs && SET.techs.length ? SET.techs : (SET.tech ? [SET.tech] : []));
+  go("start");
+}
+function markPoste(){
+  document.querySelectorAll("[data-poste]").forEach(b => b.classList.toggle("sel", b.dataset.poste === selPoste));
+}
+document.querySelectorAll("[data-poste]").forEach(b => {
+  b.onclick = () => { selPoste = b.dataset.poste; markPoste(); };
+});
+$("btnStart").onclick = () => {
+  const date = $("fDate").value || todayISO();
+  const techs = pickFiche.get();
+  if(!selPoste){ toast("Choisissez le poste."); return; }
+  if(!techs.length){ toast("Choisissez au moins un technicien."); return; }
+  SET.poste = selPoste; SET.techs = techs.slice(); SET.tech = techs[0]; lsSet(K_SET, SET);
+  F = emptyFiche(date, selPoste, techs);
+  F.id = "FP-" + date.replace(/-/g,"") + "-" + pad2(nextSeq(date));
+  saveDraft();
+  renderFiche();
+  setStack(["home","fiche"], "fiche");
+};
+
+/* ============================================================
+   FICHE EN COURS
+   ============================================================ */
+function renderFiche(){
+  if(!F) return;
+  $("ficheHead").innerHTML =
+    '<div class="r"><span class="k">N°</span><span class="v">' + esc(F.id) + '</span></div>' +
+    '<div class="r"><span class="k">Date</span><span class="v">' + esc(isoToFR(F.date)) + '</span></div>' +
+    '<div class="r"><span class="k">Poste</span><span class="v">' + esc(F.poste) + '</span></div>' +
+    '<div class="r"><span class="k">Technicien(s)</span><span class="v">' + esc(techTxt(fTechs(F))) + '</span></div>';
+  const tot = totalMin(F);
+  $("ficheTot").innerHTML =
+    '<div><div class="n">' + F.entries.length + '</div><div class="l">Arrêts</div></div>' +
+    '<div><div class="n">' + esc(durTxt(tot)) + '</div><div class="l">Temps total</div></div>';
+  const host = $("entryList");
+  host.innerHTML = "";
+  $("entCount").textContent = F.entries.length ? F.entries.length + " arrêt(s)" : "";
+  if(!F.entries.length){
+    host.innerHTML = '<div class="empty">Aucun arrêt pour le moment.<br>Touchez « Ajouter un arrêt ».</div>';
+  } else {
+    F.entries.forEach((e, i) => {
+      const b = document.createElement("button");
+      b.className = "ent";
+      b.innerHTML =
+        '<div class="l1"><span class="tm">' + esc(e.debut) + ' → ' + esc(e.fin) + '</span><span class="tm">' + esc(durTxt(e.duree)) + '</span></div>' +
+        '<div class="l2">' + esc(e.machine) + (e.ligne ? ' — ' + esc(e.ligne) : '') + '</div>' +
+        '<div class="l3">' + esc(e.panne) + '</div>' +
+        (techTxt(fTechs(e)) && techTxt(fTechs(e)) !== techTxt(fTechs(F))
+          ? '<div class="l2">Technicien(s) : ' + esc(techTxt(fTechs(e))) + '</div>' : '') +
+        (e.panneNouvelle ? '<div class="bad">NOUVELLE PANNE</div>' : '');
+      b.onclick = () => editEntry(i);
+      host.appendChild(b);
+    });
+  }
+  // travaux CIP / Ligne OFF
+  const th = $("travList");
+  th.innerHTML = "";
+  const trav = F.travaux || [];
+  $("travCount").textContent = trav.length ? trav.length + " travail(x) · " + durTxt(totalTrav(F)) : "";
+  if(!trav.length){
+    th.innerHTML = '<div class="empty" style="padding:18px 10px">Aucun travail noté pendant un CIP ou une ligne OFF.</div>';
+  } else {
+    trav.forEach((t, i) => {
+      const b = document.createElement("button");
+      b.className = "ent";
+      b.innerHTML = '<div class="l1"><span class="tk">' + esc(t.tache) + '</span><span class="tm">' + esc(durTxt(+t.duree || 0)) + '</span></div>' +
+        (t.remarque ? '<div class="l2">' + esc(t.remarque) + '</div>' : '') +
+        (t.technicien || (t.techs && t.techs.length) ? '<div class="l2">' + esc(techTxt(fTechs(t))) + '</div>' : '');
+      b.onclick = () => editTravail(i);
+      th.appendChild(b);
+    });
+  }
+  $("travHint").textContent = trav.length ? "Touchez un travail pour le corriger." : "";
+
+  $("ficheHint").textContent = F.entries.length
+    ? "Touchez un arrêt pour le corriger."
+    : "";
+  $("btnClose").disabled = !F.entries.length;
+}
+$("btnAdd").onclick = () => addEntry();
+$("btnClose").onclick = () => {
+  if(!F || !F.entries.length){ toast("Ajoutez au moins un arrêt."); return; }
+  openClose();
+};
+
+/* ============================================================
+   PDF NATIF — aucune bibliothèque, aucun réseau
+   Écrit un vrai fichier .pdf (une ou plusieurs pages A4)
+   ============================================================ */
+const PW = 595.28, PH = 841.89, PM = 36;
+const PCW = PW - PM * 2;
+const CLR = {
+  vert: "0.059 0.302 0.200",
+  vertClair: "0.85 0.90 0.86",
+  ink: "0.102 0.102 0.102",
+  gris: "0.400 0.400 0.400",
+  lig: "0.788 0.824 0.796",
+  fond: "0.933 0.949 0.937",
+  blanc: "1 1 1"
+};
+
+/* largeurs Helvetica (unités/1000), codes 32..126 */
+const W_REG = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+const W_BOLD = [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
+
+const CP = {8216:145,8217:146,8220:147,8221:148,8211:150,8212:151,8230:133,8364:128,8226:149,160:32,8239:32,8203:32,8201:32,65279:32};
+
+function txtEnc(s){
+  s = String(s == null ? "" : s).replace(/[\r\n\t]+/g, " ");
+  let o = "";
+  for(const ch of s){
+    const c = ch.codePointAt(0);
+    if(c >= 32 && c <= 255){ o += ch; continue; }
+    o += CP[c] ? String.fromCharCode(CP[c]) : "?";
+  }
+  return o;
+}
+function txtEsc(s){ return s.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)"); }
+function baseChar(ch){ const n = ch.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); return n || ch; }
+function strW(s, size, bold){
+  const t = bold ? W_BOLD : W_REG;
+  let w = 0;
+  for(const ch0 of s){
+    const ch = baseChar(ch0);
+    const c = ch.codePointAt(0);
+    let u = 556;
+    if(c >= 32 && c <= 126 && t[c - 32] != null) u = t[c - 32];
+    w += u;
+  }
+  return w * size / 1000;
+}
+function wrapText(s, width, size, bold){
+  const words = txtEnc(s).split(/\s+/).filter(x => x.length);
+  const lines = [];
+  let line = "";
+  for(const w of words){
+    const t = line ? line + " " + w : w;
+    if(strW(t, size, bold) <= width){ line = t; continue; }
+    if(line) lines.push(line);
+    if(strW(w, size, bold) <= width){ line = w; continue; }
+    let cur = "";
+    for(const ch of w){
+      if(cur && strW(cur + ch, size, bold) > width){ lines.push(cur); cur = ch; }
+      else cur += ch;
+    }
+    line = cur;
+  }
+  if(line) lines.push(line);
+  return lines.length ? lines : [""];
+}
+
+function PDFDoc(){
+  this.pages = []; this.imgs = []; this.cur = null; this.y = 0;
+}
+PDFDoc.prototype.addPage = function(){
+  this.cur = { ops: [], refs: [] };
+  this.pages.push(this.cur);
+  this.y = PH - PM;
+};
+PDFDoc.prototype.op = function(s){ this.cur.ops.push(s); };
+PDFDoc.prototype.rect = function(x, y, w, h, fill, stroke){
+  const c = (v) => v.toFixed(2);
+  if(fill) this.op(fill + " rg " + c(x) + " " + c(y) + " " + c(w) + " " + c(h) + " re f");
+  if(stroke) this.op(stroke + " RG 0.5 w " + c(x) + " " + c(y) + " " + c(w) + " " + c(h) + " re S");
+};
+PDFDoc.prototype.line = function(x1, y1, x2, y2, color, w){
+  const c = (v) => v.toFixed(2);
+  this.op((color || CLR.lig) + " RG " + (w || 0.5) + " w " + c(x1) + " " + c(y1) + " m " + c(x2) + " " + c(y2) + " l S");
+};
+PDFDoc.prototype.text = function(s, x, y, size, bold, color, align, width){
+  const clean = txtEnc(s);
+  let xx = x;
+  if(align === "right") xx = x + (width || 0) - strW(clean, size, bold);
+  else if(align === "center") xx = x + ((width || 0) - strW(clean, size, bold)) / 2;
+  this.op((color || CLR.ink) + " rg BT /" + (bold ? "F2" : "F1") + " " + size + " Tf 1 0 0 1 " +
+    xx.toFixed(2) + " " + y.toFixed(2) + " Tm (" + txtEsc(clean) + ") Tj ET");
+};
+PDFDoc.prototype.image = function(name, x, y, w, h){
+  this.cur.refs.push(name);
+  this.op("q " + w.toFixed(2) + " 0 0 " + h.toFixed(2) + " " + x.toFixed(2) + " " + y.toFixed(2) + " cm /" + name + " Do Q");
+};
+PDFDoc.prototype.build = function(){
+  const nImgs = this.imgs.length, nPages = this.pages.length;
+  const imgBase = 5, pageBase = 5 + nImgs, total = pageBase + nPages * 2;
+  const objs = {};
+  const kids = [];
+  for(let i = 0; i < nPages; i++) kids.push((pageBase + i * 2) + " 0 R");
+  objs[1] = "<< /Type /Catalog /Pages 2 0 R >>";
+  objs[2] = "<< /Type /Pages /Count " + nPages + " /Kids [" + kids.join(" ") + "] >>";
+  objs[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>";
+  objs[4] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>";
+  this.imgs.forEach((im, i) => {
+    objs[imgBase + i] = "<< /Type /XObject /Subtype /Image /Width " + im.w + " /Height " + im.h +
+      " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + im.data.length + " >>\nstream\n" +
+      im.data + "\nendstream";
+  });
+  this.pages.forEach((p, i) => {
+    const pn = pageBase + i * 2;
+    const refs = p.refs.filter((r, k) => p.refs.indexOf(r) === k);
+    let xo = "";
+    if(refs.length){
+      xo = " /XObject << " + refs.map(r => "/" + r + " " + (imgBase + this.imgs.findIndex(im => im.name === r)) + " 0 R").join(" ") + " >>";
+    }
+    objs[pn] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + PW + " " + PH +
+      "] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>" + xo + " >> /Contents " + (pn + 1) + " 0 R >>";
+    const cs = p.ops.join("\n");
+    objs[pn + 1] = "<< /Length " + cs.length + " >>\nstream\n" + cs + "\nendstream";
+  });
+  let out = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
+  const offs = [];
+  for(let i = 1; i < total; i++){
+    offs[i] = out.length;
+    out += i + " 0 obj\n" + objs[i] + "\nendobj\n";
+  }
+  const xref = out.length;
+  out += "xref\n0 " + total + "\n0000000000 65535 f \n";
+  for(let i = 1; i < total; i++) out += String(offs[i]).padStart(10, "0") + " 00000 n \n";
+  out += "trailer\n<< /Size " + total + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF\n";
+  const bytes = new Uint8Array(out.length);
+  for(let i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 0xFF;
+  return bytes;
+};
+
+/* ---------- images : data URL -> JPEG ---------- */
+function loadImg(src){
+  return new Promise((res, rej) => {
+    const i = new Image();
+    i.onload = () => res(i);
+    i.onerror = () => rej(new Error("image illisible"));
+    i.src = src;
+  });
+}
+async function toJpeg(dataURL, maxPx, whiteBg, quality){
+  const img = await loadImg(dataURL);
+  let w = img.naturalWidth || img.width || 1, h = img.naturalHeight || img.height || 1;
+  const k = Math.min(1, maxPx / Math.max(w, h));
+  w = Math.max(1, Math.round(w * k)); h = Math.max(1, Math.round(h * k));
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const g = c.getContext("2d");
+  if(whiteBg){ g.fillStyle = "#ffffff"; g.fillRect(0, 0, w, h); }
+  g.drawImage(img, 0, 0, w, h);
+  const jpg = c.toDataURL("image/jpeg", quality || (whiteBg ? 0.9 : 0.62));
+  const bin = atob(jpg.split(",")[1]);
+  return { data: bin, w, h };
+}
+
+/* ============================================================
+   FICHE DE POSTE -> PDF
+   ============================================================ */
+function photosOf(o){
+  const a = (o && o.photos && o.photos.length) ? o.photos : (o && o.photo ? [o.photo] : []);
+  const out = [];
+  a.forEach(x => {
+    const d = (typeof x === "string" && x.indexOf("data:") === 0) ? x : PHOTOS[x];
+    if(d) out.push(d);
+  });
+  return out;
+}
+
+async function buildFichePDF(f){
+  const doc = new PDFDoc();
+  const photos = [];
+  let nImg = 0;
+
+  for(let i = 0; i < f.entries.length; i++){
+    const list = photosOf(f.entries[i]);
+    for(let j = 0; j < list.length; j++){
+      let im = null;
+      try{ im = await toJpeg(list[j], 1100, false, 0.6); }catch(e){ im = null; }
+      if(!im) continue;
+      const name = "Im" + (++nImg);
+      doc.imgs.push({ name, w: im.w, h: im.h, data: im.data });
+      photos.push({ kind: "e", label: "Photo " + (i + 1) + "." + (j + 1), idx: i, name, w: im.w, h: im.h });
+    }
+  }
+  const travPhotos = [];
+  (f.travaux || []).forEach((t, i) => {
+    photosOf(t).forEach((src, j) => { travPhotos.push({ kind: "t", src, label: "Photo T" + (i + 1) + "." + (j + 1), idx: i }); });
+  });
+  for(const tp of travPhotos){
+    let im = null;
+    try{ im = await toJpeg(tp.src, 1100, false, 0.6); }catch(e){ im = null; }
+    if(!im) continue;
+    const name = "Im" + (++nImg);
+    doc.imgs.push({ name, w: im.w, h: im.h, data: im.data });
+    tp.name = name; tp.w = im.w; tp.h = im.h;
+  }
+
+  let visa = null;
+  if(f.visa){
+    try{ visa = await toJpeg(f.visa, 700, true, 0.92); }catch(e){ visa = null; }
+  }
+  if(visa){
+    const name = "Im" + (++nImg);
+    doc.imgs.push({ name, w: visa.w, h: visa.h, data: visa.data });
+    visa.name = name;
+  }
+
+  /* ---------- mise en page ---------- */
+  let y = PH - PM;
+  const lineH = 9.8;
+  const size = 8;
+
+  function contHeader(){
+    doc.addPage();
+    y = PH - PM;
+    doc.text("FICHE D'INTERVENTION — N° " + f.id + " (suite)", PM, y - 10, 8, true, CLR.vert);
+    doc.text("OJO Industriel Settat", PM + PCW, y - 10, 7.5, false, CLR.gris, "right", 0);
+    doc.line(PM, y - 15, PM + PCW, y - 15, CLR.vert, 0.8);
+    y -= 26;
+  }
+  function need(h){
+    if(y - h < PM + 30) contHeader();
+  }
+  function section(t){
+    need(46);
+    y -= 6;
+    doc.line(PM, y, PM + PCW, y, CLR.lig, 0.6);
+    y -= 12;
+    doc.text(t, PM, y, 8.4, true, CLR.vert);
+    y -= 8;
+  }
+  function tableHead(cols){
+    const h = 15;
+    need(h + 16);
+    doc.rect(PM, y - h, PCW, h, CLR.fond);
+    let x = PM;
+    cols.forEach(c => {
+      doc.text(c.label, x + 4, y - h + 4.6, 6.6, true, CLR.vert);
+      x += c.w;
+    });
+    doc.line(PM, y - h, PM + PCW, y - h, CLR.lig, 0.6);
+    y -= h;
+  }
+  function gridRow(cells, cols, opt){
+    opt = opt || {};
+    const cs = opt.size || size;
+    const lh = opt.lh || lineH;
+    const wrapped = cells.map((c, i) => wrapText(c == null ? "" : c, cols[i].w - 8, cs, !!opt.bold));
+    let n = 1;
+    wrapped.forEach(l => { if(l.length > n) n = l.length; });
+    const h = n * lh + 6;
+    if(y - h < PM + 30){ contHeader(); tableHead(cols); }
+    if(opt.fill) doc.rect(PM, y - h, PCW, h, opt.fill);
+    doc.line(PM, y, PM, y - h, CLR.lig, 0.5);
+    doc.line(PM + PCW, y, PM + PCW, y - h, CLR.lig, 0.5);
+    let x = PM;
+    cols.forEach((c, i) => {
+      if(i) doc.line(x, y, x, y - h, CLR.lig, 0.5);
+      wrapped[i].forEach((ln, li) => {
+        const isNum = c.align === "num";
+        if(isNum) doc.text(ln, x + c.w - 4, y - 4 - cs * 0.82 - li * lh, cs, !!opt.bold, opt.color || CLR.ink, "right", 0);
+        else doc.text(ln, x + 4, y - 4 - cs * 0.82 - li * lh, cs, !!opt.bold, opt.color || CLR.ink);
+      });
+      x += c.w;
+    });
+    doc.line(PM, y - h, PM + PCW, y - h, CLR.lig, 0.5);
+    y -= h;
+  }
+  function sumRow(cols, idxVal, label, valTxt, tailTxt){
+    const h = 16;
+    if(y - h < PM + 30){ contHeader(); tableHead(cols); }
+    doc.rect(PM, y - h, PCW, h, CLR.fond);
+    let x = PM;
+    for(let i = 0; i < idxVal; i++) x += cols[i].w;
+    doc.text(label, PM + 4, y - 10.6, 8, true, CLR.ink);
+    doc.text(valTxt, x + cols[idxVal].w - 4, y - 10.6, 8, true, CLR.ink, "right", 0);
+    doc.text(tailTxt, x + cols[idxVal].w + 4, y - 10.6, 8, true, CLR.ink);
+    doc.line(x, y, x, y - h, CLR.lig, 0.5);
+    doc.line(x + cols[idxVal].w, y, x + cols[idxVal].w, y - h, CLR.lig, 0.5);
+    doc.line(PM, y - h, PM + PCW, y - h, CLR.lig, 0.5);
+    y -= h;
+  }
+  function fullRow(txt, opt){
+    opt = opt || {};
+    const cs = opt.size || 7.6;
+    const lines = wrapText(txt, PCW - 10, cs, false);
+    const h = lines.length * (cs + 2) + 5;
+    if(y - h < PM + 30){ contHeader(); }
+    if(opt.fill) doc.rect(PM, y - h, PCW, h, opt.fill);
+    lines.forEach((ln, li) => doc.text(ln, PM + 5, y - 3.5 - cs * 0.82 - li * (cs + 2), cs, !!opt.bold, opt.color || CLR.ink));
+    doc.line(PM, y - h, PM + PCW, y - h, CLR.lig, 0.5);
+    y -= h;
+  }
+
+  /* --- bandeau --- */
+  doc.addPage();
+  y = PH - PM;
+  const bandH = 46;
+  doc.rect(PM, PH - PM - bandH, PCW, bandH, CLR.vert);
+  doc.text("FICHE D'INTERVENTION", PM + 12, PH - PM - 21, 14.5, true, CLR.blanc);
+  doc.text("OJO Industriel Settat — service maintenance", PM + 12, PH - PM - 35, 7.4, false, CLR.vertClair);
+  doc.text("N° " + f.id, PM + PCW - 12, PH - PM - 21, 9, true, CLR.blanc, "right", 0);
+  doc.text("Poste " + f.poste, PM + PCW - 12, PH - PM - 35, 7.4, false, CLR.vertClair, "right", 0);
+  y = PH - PM - bandH - 22;
+
+  /* --- méta --- */
+  const colW = PCW / 3;
+  const meta = [
+    ["DATE", isoToFR(f.date)],
+    ["POSTE", f.poste],
+    ["TECHNICIEN(S)", techTxt(fTechs(f))]
+  ];
+  meta.forEach((m, i) => {
+    const x = PM + i * colW;
+    doc.text(m[0], x, y, 6.4, false, CLR.gris);
+    doc.text(m[1], x, y - 12, 10, true, CLR.ink);
+  });
+  y -= 24;
+  doc.text("Arrêts : " + f.entries.length + "   ·   Temps d'arrêt : " + durTxt(totalMin(f)) +
+    "   ·   Travaux CIP / OFF : " + (f.travaux || []).length + " (" + durTxt(totalTrav(f)) + ")",
+    PM, y, 7.6, false, CLR.gris);
+
+  /* --- tableau 1 : arrêts --- */
+  const C1 = [
+    { w: 16, label: "N°", align: "num" },
+    { w: 34, label: "Début", align: "num" },
+    { w: 34, label: "Fin", align: "num" },
+    { w: 34, label: "Durée", align: "num" },
+    { w: 100, label: "Machine" },
+    { w: PCW - 353, label: "Panne" },
+    { w: 135, label: "Technicien(s)" }
+  ];
+  section("ARRÊTS DU POSTE");
+  tableHead(C1);
+  f.entries.forEach((e, i) => {
+    gridRow([
+      String(i + 1), e.debut, e.fin, durTxt(e.duree),
+      e.machine + (e.ligne ? " — " + e.ligne : ""),
+      e.panne + (e.panneNouvelle ? " (nouvelle)" : ""),
+      techTxt(fTechs(e))
+    ], C1);
+    let sub = "Travail effectué : " + e.travail;
+    if(e.pieces) sub += "   ·   Pièces : " + e.pieces;
+    fullRow(sub, { size: 7.4 });
+  });
+  sumRow(C1, 3, "TOTAL DU POSTE", durTxt(totalMin(f)), f.entries.length + " arrêt(s)");
+
+  /* --- tableau 2 : CIP / ligne OFF --- */
+  if((f.travaux || []).length){
+    const C2 = [
+      { w: 16, label: "N°", align: "num" },
+      { w: 200, label: "Tâche" },
+      { w: 42, label: "Durée", align: "num" },
+      { w: PCW - 358, label: "Remarque" },
+      { w: 100, label: "Technicien(s)" }
+    ];
+    section("TRAVAUX PENDANT CIP / LIGNE OFF");
+    tableHead(C2);
+    f.travaux.forEach((t, i) => {
+      gridRow([
+        String(i + 1), t.tache, durTxt(+t.duree || 0),
+        t.remarque || "—", techTxt(fTechs(t))
+      ], C2);
+    });
+    sumRow(C2, 2, "TOTAL CIP / LIGNE OFF", durTxt(totalTrav(f)), (f.travaux.length) + " travail(x)");
+  }
+
+  /* --- photos --- */
+  const allPhotos = photos.concat(travPhotos.filter(p => p.name));
+  if(allPhotos.length){
+    section("PHOTOS");
+    const gap = 10;
+    const cellW = (PCW - gap) / 2;
+    const maxH = 168;
+    let k = 0;
+    while(k < allPhotos.length){
+      const rowItems = allPhotos.slice(k, k + 2);
+      const heights = rowItems.map(p => {
+        let w = cellW, h = w * p.h / p.w;
+        if(h > maxH){ h = maxH; w = h * p.w / p.h; }
+        return { w, h };
+      });
+      const rowH = Math.max.apply(null, heights.map(h => h.h)) + 13;
+      if(y - rowH < PM + 30) contHeader();
+      rowItems.forEach((p, j) => {
+        const x = PM + j * (cellW + gap);
+        const d = heights[j];
+        const ix = x + (cellW - d.w) / 2;
+        doc.image(p.name, ix, y - d.h, d.w, d.h);
+        doc.rect(ix, y - d.h, d.w, d.h, null, CLR.lig);
+        const e = p.kind === "e" ? f.entries[p.idx] : null;
+        const t = p.kind === "t" ? f.travaux[p.idx] : null;
+        let cap = p.label;
+        if(e) cap += "   ·   " + e.machine + (e.ligne ? " — " + e.ligne : "") + "   ·   " + e.debut + "–" + e.fin;
+        if(t) cap += "   ·   " + t.tache;
+        doc.text(cap, x, y - d.h - 9, 6.8, false, CLR.gris);
+      });
+      y -= rowH;
+      k += 2;
+    }
+  }
+
+  /* --- visas --- */
+  need(96);
+  y -= 16;
+  const bw = (PCW - 12) / 2, bh = 66;
+  const boxes = [
+    { x: PM, t: "VISA TECHNICIEN", who: techTxt(fTechs(f)), im: visa },
+    { x: PM + bw + 12, t: "VISA RESPONSABLE MAINTENANCE", who: "Jamal Elbouamri", im: null }
+  ];
+  boxes.forEach(b => {
+    doc.rect(b.x, y - bh, bw, bh, null, CLR.lig);
+    doc.text(b.t, b.x + 8, y - 11, 6.4, false, CLR.gris);
+    if(b.im){
+      const maxW = bw - 20, maxH = bh - 26;
+      let w = maxW, h = w * b.im.h / b.im.w;
+      if(h > maxH){ h = maxH; w = h * b.im.w / b.im.h; }
+      doc.image(b.im.name, b.x + 8, y - bh + 6, w, h);
+    } else {
+      doc.text(b.who, b.x + 8, y - bh + 8, 7.4, false, CLR.gris);
+    }
+  });
+  y -= bh;
+
+  /* --- pied de page --- */
+  const foot = "Fiche établie le " + isoToFR((f.cree || "").slice(0, 10)) + " à " + (f.cree || "").slice(11, 16) +
+    " — document local, aucune donnée envoyée sur Internet.";
+  doc.pages.forEach((p, i) => {
+    p.ops.push(CLR.lig + " RG 0.6 w " + PM + " " + (PM + 18) + " m " + (PM + PCW) + " " + (PM + 18) + " l S");
+    p.ops.push(CLR.gris + " rg BT /F1 6.8 Tf 1 0 0 1 " + PM + " " + (PM + 7) + " Tm (" + txtEsc(txtEnc(foot)) + ") Tj ET");
+    p.ops.push(CLR.gris + " rg BT /F1 6.8 Tf 1 0 0 1 " + (PM + PCW - 40) + " " + (PM + 7) + " Tm (" +
+      txtEsc(txtEnc("page " + (i + 1) + " / " + doc.pages.length)) + ") Tj ET");
+  });
+
+  return doc.build();
+}
+
+/* ---------- partage / téléchargement ---------- */
+function pdfFileName(f){ return "Fiche_" + f.id.replace(/[^A-Za-z0-9_-]/g, "") + ".pdf"; }
+
+function downloadBlob(bytes, name){
+  const blob = new Blob([bytes], { type: "application/pdf" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = name; a.rel = "noopener";
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 4000);
+}
+
+
+/* ============================================================
+   MACHINE
+   ============================================================ */
+function keyOf(m){ return MACHINE_KEY[m] || m; }
+
+function renderMachines(){
+  const fill = (list, host) => {
+    host.innerHTML = "";
+    list.forEach(m => {
+      const b = document.createElement("button");
+      b.className = "btn mach";
+      b.dataset.machine = m;
+      b.innerHTML = '<span class="code">' + esc(m.charAt(0)) + '</span><span class="nm">' + esc(m) + '</span><span class="arw">&#8250;</span>';
+      b.onclick = () => pickMachine(m);
+      host.appendChild(b);
+    });
+  };
+  fill(MACHINES_MAIN, $("machineList"));
+  fill(MACHINES_OTHER, $("otherList"));
+}
+function renderMachineSel(){
+  const on = !!(cur && cur.ligne);
+  $("machineBlock").hidden = !on;
+  $("lineHint").hidden = on;
+  document.querySelectorAll("[data-ligne]").forEach(b => b.classList.toggle("sel", cur && b.dataset.ligne === cur.ligne));
+}
+document.querySelectorAll("[data-ligne]").forEach(b => {
+  b.onclick = () => {
+    if(!cur) return;
+    cur.ligne = b.dataset.ligne;
+    SET.ligne = cur.ligne; lsSet(K_SET, SET);
+    renderMachineSel();
+  };
+});
+
+function addEntry(){
+  if(!F) return;
+  EDIT = -1;
+  cur = { debut:"", fin:"", duree:null, ligne:SET.ligne || "", machine:null, panne:null,
+          panneNouvelle:false, travail:"", pieces:"", photos:[],
+          techs:(F ? fTechs(F).slice() : []) };
+  renderMachineSel();
+  go("machine");
+}
+function editEntry(i){
+  EDIT = i;
+  cur = JSON.parse(JSON.stringify(F.entries[i]));
+  openEntry();
+}
+function pickMachine(m){
+  cur.machine = m;
+  cur.panne = null; cur.panneNouvelle = false;
+  openFaults();
+}
+
+/* ============================================================
+   PANNE
+   ============================================================ */
+function faultsFor(machine){
+  const k = keyOf(machine);
+  const base = FAULTS.filter(f => f.m === k).map(f => ({ l:f.l, c:(f.o||0)+(f.n||0), custom:false }));
+  const extra = CUSTOM.filter(f => f.m === k).map(f => ({ l:f.l, c:0, custom:true }));
+  const all = base.concat(extra);
+  all.sort((a,b) => (b.c - a.c) || a.l.localeCompare(b.l, "fr"));
+  return all;
+}
+let faultQuery = "";
+function openFaults(){
+  faultQuery = "";
+  $("faultSearch").value = "";
+  $("newFaultBox").hidden = true;
+  $("newFaultInput").value = "";
+  $("recapFault").innerHTML = "Machine : <b>" + esc(cur.machine) + "</b>" + (cur.ligne ? " — " + esc(cur.ligne) : "");
+  renderFaults();
+  go("fault");
+}
+function renderFaults(){
+  const host = $("faultList");
+  const list = faultsFor(cur.machine);
+  const q = faultQuery.trim().toLowerCase();
+  const shown = q ? list.filter(f => f.l.toLowerCase().includes(q)) : list;
+  host.innerHTML = "";
+  $("noFaultMsg").hidden = list.length > 0;
+  if(!shown.length){
+    if(q){
+      const d = document.createElement("div");
+      d.className = "empty";
+      d.textContent = "Aucune panne ne correspond à « " + faultQuery + " ».";
+      host.appendChild(d);
+    }
+    return;
+  }
+  shown.forEach(f => {
+    const b = document.createElement("button");
+    b.className = "btn panne";
+    b.innerHTML = '<span class="lb">' + esc(f.l) + '</span>' +
+      (f.custom ? '<span class="nw">NOUVEAU</span>' : (f.c > 0 ? '<span class="ct">' + f.c + '</span>' : ''));
+    b.onclick = () => {
+      cur.panne = f.l;
+      cur.panneNouvelle = false;
+      openEntry();
+    };
+    host.appendChild(b);
+  });
+}
+$("faultSearch").addEventListener("input", e => { faultQuery = e.target.value; renderFaults(); });
+$("btnNewFault").onclick = () => { $("newFaultBox").hidden = false; $("newFaultInput").focus(); };
+$("btnSaveNewFault").onclick = () => {
+  const v = $("newFaultInput").value.trim();
+  if(v.length < 3){ toast("Écrivez la panne (3 lettres minimum)."); return; }
+  const k = keyOf(cur.machine);
+  const exists = FAULTS.some(f => f.m === k && f.l.toLowerCase() === v.toLowerCase())
+              || CUSTOM.some(f => f.m === k && f.l.toLowerCase() === v.toLowerCase());
+  if(!exists){
+    CUSTOM.push({ m:k, l:v, d:todayISO() });
+    lsSet(K_CUST, CUSTOM);
+  }
+  cur.panne = exists ? faultsFor(cur.machine).find(f => f.l.toLowerCase() === v.toLowerCase()).l : v;
+  cur.panneNouvelle = !exists;
+  openEntry();
+};
+
+/* ============================================================
+   ARRET
+   ============================================================ */
+function openEntry(){
+  $("recapEntry").innerHTML =
+    "Machine : <b>" + esc(cur.machine) + "</b>" + (cur.ligne ? " — " + esc(cur.ligne) : "") +
+    "<br>Panne : <b>" + esc(cur.panne) + "</b>" + (cur.panneNouvelle ? " (nouvelle)" : "");
+  $("eStart").value = cur.debut || "";
+  $("eEnd").value = cur.fin || "";
+  $("eWork").value = cur.travail || "";
+  $("eParts").value = cur.pieces || "";
+  stripEntry.set(cur.photos || []);
+  pickEntry.set(cur.techs || (F ? fTechs(F) : []));
+  $("btnDelEntry").hidden = !(RESP && EDIT >= 0);
+  updateDur();
+  go("entry");
+}
+function updateDur(){
+  const d = durMin($("eStart").value, $("eEnd").value);
+  const box = $("durBox");
+  if(d === null){ $("durVal").textContent = "—"; box.classList.remove("warn"); return; }
+  const s = toMin($("eStart").value), e = toMin($("eEnd").value);
+  box.classList.toggle("warn", e < s);
+  $("durVal").textContent = durTxt(d) + (e < s ? " (après minuit)" : "");
+}
+function syncCur(){
+  cur.debut = $("eStart").value;
+  cur.fin = $("eEnd").value;
+  cur.travail = $("eWork").value;
+  cur.pieces = $("eParts").value;
+  updateDur();
+}
+["eStart","eEnd","eWork","eParts"].forEach(id => {
+  $(id).addEventListener("input", syncCur);
+  $(id).addEventListener("change", syncCur);
+});
+$("btnNowStart").onclick = () => { $("eStart").value = nowHM(); syncCur(); };
+$("btnNowEnd").onclick = () => { $("eEnd").value = nowHM(); syncCur(); };
+$("btnChangeMachine").onclick = () => { syncCur(); renderMachineSel(); go("machine"); };
+$("btnDelEntry").onclick = () => {
+  if(EDIT < 0) return;
+  if(!confirm("Supprimer cet arrêt de la fiche ?")) return;
+  purgePhotos(F.entries[EDIT]);
+  F.entries.splice(EDIT, 1);
+  EDIT = -1;
+  saveDraft();
+  renderFiche();
+  setStack(["home","fiche"], "fiche");
+};
+
+function saveEntry(){
+  syncCur();
+  if(!cur.machine || !cur.panne){ toast("Choisissez la machine et la panne."); return; }
+  if(!cur.debut || !cur.fin){ toast("Entrez l'heure de début et de fin."); return; }
+  if(!cur.travail.trim()){ toast("Écrivez le travail effectué."); $("eWork").focus(); return; }
+  const e = {
+    debut:cur.debut, fin:cur.fin, duree:durMin(cur.debut, cur.fin),
+    ligne:cur.ligne || "", machine:cur.machine, panne:cur.panne,
+    panneNouvelle:!!cur.panneNouvelle, travail:cur.travail.trim(),
+    pieces:cur.pieces.trim(), photos:(cur.photos || []).slice(),
+    techs:pickEntry.get()
+  };
+  if(EDIT >= 0) F.entries[EDIT] = e; else F.entries.push(e);
+  EDIT = -1;
+  saveDraft();
+  renderFiche();
+  setStack(["home","fiche"], "fiche");
+}
+
+/* ============================================================
+   PHOTOS — 10 maximum par arrêt et par travail
+   ============================================================ */
+const MAX_PHOTOS = 10;
+
+function shrinkPhotoFile(file){
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("photo")); };
+    img.onload = () => {
+      try{
+        let maxPx = 1100, q = 0.55, out = "";
+        for(let i = 0; i < 4; i++){
+          let w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+          const k = Math.min(1, maxPx / Math.max(w, h));
+          w = Math.max(1, Math.round(w * k)); h = Math.max(1, Math.round(h * k));
+          const c = document.createElement("canvas");
+          c.width = w; c.height = h;
+          c.getContext("2d").drawImage(img, 0, 0, w, h);
+          out = c.toDataURL("image/jpeg", q);
+          if(out.length <= 280 * 1024) break;
+          maxPx = Math.round(maxPx * 0.8); q = Math.max(0.32, q - 0.1);
+        }
+        URL.revokeObjectURL(url);
+        res(out);
+      }catch(e){ URL.revokeObjectURL(url); rej(e); }
+    };
+    img.src = url;
+  });
+}
+
+function photoStrip(cfg){
+  const grid = $(cfg.grid), cnt = $(cfg.count), hint = $(cfg.hint);
+  let arr = [];
+  function render(){
+    grid.innerHTML = "";
+    arr.forEach((d, i) => {
+      const w = document.createElement("div");
+      w.className = "ph";
+      const im = document.createElement("img");
+      im.src = PHOTOS[d] || d; im.alt = "photo " + (i + 1);
+      w.appendChild(im);
+      if(RESP){
+        const b = document.createElement("button");
+        b.type = "button";
+        b.innerHTML = "&#215;";
+        b.setAttribute("aria-label", "Retirer la photo " + (i + 1));
+        b.onclick = () => { const id = arr[i]; arr.splice(i, 1); dropPhoto(id); render(); if(cfg.onChange) cfg.onChange(arr); };
+        w.appendChild(b);
+      }
+      grid.appendChild(w);
+    });
+    cnt.textContent = arr.length ? arr.length + " / " + MAX_PHOTOS : "";
+    hint.textContent = arr.length >= MAX_PHOTOS
+      ? "Maximum atteint : " + MAX_PHOTOS + " photos."
+      : (arr.length ? "Encore " + (MAX_PHOTOS - arr.length) + " photo(s) possible(s)." + (RESP ? "" : " Le retrait d'une photo est réservé au responsable.")
+                    : MAX_PHOTOS + " photos maximum. Chaque photo est réduite automatiquement.")
+        + (detectEnv().bad ? " Si « Prendre une photo » ouvre la galerie, la page n'est pas ouverte dans Chrome : voir Accueil → Aide et diagnostic." : "");
+  }
+  async function addFiles(files){
+    const list = Array.prototype.slice.call(files || []);
+    if(!list.length) return;
+    const room = MAX_PHOTOS - arr.length;
+    if(room <= 0){ toast("Maximum " + MAX_PHOTOS + " photos."); return; }
+    if(list.length > room) toast("Seulement " + room + " photo(s) ajoutée(s).");
+    for(const f of list.slice(0, room)){
+      try{
+        const d = await shrinkPhotoFile(f);
+        const id = await storePhoto(d);
+        arr.push(id); render();
+      }catch(e){ toast("Photo impossible à lire."); }
+    }
+    if(cfg.onChange) cfg.onChange(arr);
+  }
+  $(cfg.cam).onclick = () => $(cfg.inputCam).click();
+  $(cfg.gal).onclick = () => $(cfg.inputGal).click();
+  $(cfg.inputCam).addEventListener("change", e => {
+    const n = (e.target.files || []).length;
+    diagSavePhoto(n ? "appareil photo : " + n + " photo(s) reçue(s)" : "appareil photo : fermé sans photo");
+    addFiles(e.target.files); e.target.value = "";
+  });
+  $(cfg.inputGal).addEventListener("change", e => {
+    const n = (e.target.files || []).length;
+    diagSavePhoto(n ? "galerie : " + n + " photo(s) reçue(s)" : "galerie : fermée sans photo");
+    addFiles(e.target.files); e.target.value = "";
+  });
+  render();
+  return { get: () => arr, set: v => { arr = (v || []).slice(0, MAX_PHOTOS); render(); }, render };
+}
+
+const stripEntry = photoStrip({
+  grid:"ePhotoGrid", count:"ePhotoCount", hint:"ePhotoHint",
+  cam:"btnPhoto", gal:"btnGallery", inputCam:"fPhoto", inputGal:"fGallery",
+  onChange: a => { if(cur) cur.photos = a.slice(); }
+});
+const stripTrav = photoStrip({
+  grid:"tPhotoGrid", count:"tPhotoCount", hint:"tPhotoHint",
+  cam:"btnPhotoT", gal:"btnGalleryT", inputCam:"fPhotoT", inputGal:"fGalleryT",
+  onChange: a => { tPhotos = a.slice(); }
+});
+
+/* ============================================================
+   TECHNICIENS — plusieurs noms, le premier est le principal
+   ============================================================ */
+function techPicker(cfg){
+  let sel = [];
+  function render(){
+    const g = $(cfg.grid);
+    g.innerHTML = "";
+    const names = TECHS.slice();
+    sel.forEach(n => { if(names.indexOf(n) < 0) names.push(n); });
+    names.forEach(n => {
+      const i = sel.indexOf(n);
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "tname" + (i >= 0 ? " sel" : "");
+      b.innerHTML = esc(n) + (i >= 0 ? '<span class="ord">' + (i + 1) + '</span>' : "");
+      b.onclick = () => {
+        const k = sel.indexOf(n);
+        if(k >= 0) sel.splice(k, 1); else sel.push(n);
+        render();
+        if(cfg.onChange) cfg.onChange(sel);
+      };
+      g.appendChild(b);
+    });
+    if(cfg.hint) $(cfg.hint).textContent = sel.length
+      ? "Principal : " + sel[0] + (sel.length > 1 ? "  ·  avec " + sel.slice(1).join(", ") : "")
+      : "Touchez un ou plusieurs noms. Le premier choisi est le principal.";
+  }
+  return {
+    get: () => sel.slice(),
+    set: v => { sel = (v || []).slice(); render(); },
+    render
+  };
+}
+const pickFiche = techPicker({ grid:"fTechGrid", hint:"fTechHint" });
+const pickEntry = techPicker({ grid:"eTechGrid", hint:"eTechHint",
+  onChange: a => { if(cur) cur.techs = a.slice(); } });
+const pickTrav = techPicker({ grid:"tTechGrid", hint:"tTechHint" });
+
+/* ============================================================
+   CLOTURE
+   ============================================================ */
+function openClose(){
+  const tot = totalMin(F);
+  $("closeHead").innerHTML =
+    '<div class="fh"><div class="r"><span class="k">N°</span><span class="v">' + esc(F.id) + '</span></div>' +
+    '<div class="r"><span class="k">Date</span><span class="v">' + esc(isoToFR(F.date)) + '</span></div>' +
+    '<div class="r"><span class="k">Poste</span><span class="v">' + esc(F.poste) + '</span></div>' +
+    '<div class="r"><span class="k">Technicien(s)</span><span class="v">' + esc(techTxt(fTechs(F))) + '</span></div></div>';
+  $("closeTot").innerHTML =
+    '<div><div class="n">' + F.entries.length + '</div><div class="l">Arrêts</div></div>' +
+    '<div><div class="n">' + esc(durTxt(tot)) + '</div><div class="l">Temps total</div></div>';
+  resetSig(F.visa || null);
+  go("close");
+}
+function validateFiche(){
+  if(!F) return;
+  if(!F.visa && !confirm("Pas de visa (signature). Valider la fiche quand même ?")) return;
+  F.visa = F.visa || null;
+  FICHES.push(F);
+  lsSet(K_F, FICHES);
+  lastSaved = F;
+  F = null;
+  clearDraft();
+  renderPreview(lastSaved, "save");
+  setStack(["home","preview"], "preview");
+}
+$("btnNext").onclick = () => {
+  if(screen === "entry") saveEntry();
+  else if(screen === "travail") saveTravail();
+  else if(screen === "close") validateFiche();
+};
+
+/* ============================================================
+   SIGNATURE
+   ============================================================ */
+let sigCtx = null, sigDrawing = false;
+function initSig(){
+  const c = $("sigCanvas");
+  const dpr = window.devicePixelRatio || 1;
+  const w = c.clientWidth || 320, h = c.clientHeight || 150;
+  c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+  sigCtx = c.getContext("2d");
+  sigCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  sigCtx.lineWidth = 2.2; sigCtx.lineCap = "round"; sigCtx.lineJoin = "round"; sigCtx.strokeStyle = "#0f4d33";
+}
+function resetSig(dataUrl){
+  if(!sigCtx) initSig();
+  const c = $("sigCanvas");
+  sigCtx.clearRect(0, 0, c.width, c.height);
+  sigDirty = false;
+  $("sigPh").hidden = false;
+  if(F) F.visa = dataUrl || null;
+  if(dataUrl){
+    const img = new Image();
+    img.onload = () => {
+      sigCtx.drawImage(img, 0, 0, c.clientWidth, c.clientHeight);
+      sigDirty = true; $("sigPh").hidden = true;
+    };
+    img.src = dataUrl;
+  }
+}
+function sigPos(e){
+  const r = $("sigCanvas").getBoundingClientRect();
+  const t = e.touches ? e.touches[0] : e;
+  return { x: t.clientX - r.left, y: t.clientY - r.top };
+}
+(function bindSig(){
+  const c = $("sigCanvas");
+  const start = e => { e.preventDefault(); sigDrawing = true; $("sigPh").hidden = true; const p = sigPos(e); sigCtx.beginPath(); sigCtx.moveTo(p.x, p.y); };
+  const move = e => { if(!sigDrawing) return; e.preventDefault(); const p = sigPos(e); sigCtx.lineTo(p.x, p.y); sigCtx.stroke(); sigDirty = true; };
+  const end = () => {
+    if(!sigDrawing) return;
+    sigDrawing = false;
+    if(sigDirty && F){ F.visa = c.toDataURL("image/png"); saveDraft(); }
+  };
+  c.addEventListener("touchstart", start, {passive:false});
+  c.addEventListener("touchmove", move, {passive:false});
+  c.addEventListener("touchend", end);
+  c.addEventListener("mousedown", start);
+  c.addEventListener("mousemove", move);
+  c.addEventListener("mouseup", end);
+  c.addEventListener("mouseleave", end);
+  $("btnSigClear").onclick = () => resetSig(null);
+})();
+
+/* ============================================================
+   DOCUMENT
+   ============================================================ */
+function ficheHTML(f){
+  const p = [];
+  const tot = totalMin(f);
+  p.push('<div class="doc">');
+  p.push('<div class="d-head"><div>');
+  p.push('<div class="d-site">OJO INDUSTRIEL — SETTAT</div>');
+  p.push('<div class="d-ttl">FICHE DE POSTE — MAINTENANCE</div>');
+  p.push('</div><div class="d-meta">');
+  p.push('N° <b>' + esc(f.id) + '</b><br>');
+  p.push('Date : <b>' + esc(isoToFR(f.date)) + '</b><br>');
+  p.push('Poste : <b>' + esc(f.poste) + '</b><br>');
+  p.push('Technicien(s) : <b>' + esc(techTxt(fTechs(f))) + '</b>');
+  p.push('</div></div>');
+  p.push('<div class="d-sub">Arrêts du poste</div>');
+  p.push('<table class="d-tab"><thead><tr>');
+  p.push('<th style="width:7mm">N°</th><th style="width:14mm">Début</th><th style="width:14mm">Fin</th>');
+  p.push('<th style="width:15mm">Durée</th><th>Machine</th><th>Panne</th><th style="width:26mm">Technicien(s)</th>');
+  p.push('</tr></thead><tbody>');
+  f.entries.forEach((e, i) => {
+    p.push('<tr>');
+    p.push('<td class="num">' + (i+1) + '</td>');
+    p.push('<td class="num">' + esc(e.debut) + '</td>');
+    p.push('<td class="num">' + esc(e.fin) + '</td>');
+    p.push('<td class="num">' + esc(durTxt(e.duree)) + '</td>');
+    p.push('<td>' + esc(e.machine) + (e.ligne ? '<br><span style="color:#555;font-size:10px">' + esc(e.ligne) + '</span>' : '') + '</td>');
+    p.push('<td>' + esc(e.panne) + (e.panneNouvelle ? ' <i>(nouvelle)</i>' : '') + '</td>');
+    p.push('<td>' + esc(techTxt(fTechs(e))) + '</td>');
+    p.push('</tr>');
+    p.push('<tr><td colspan="7" class="work">');
+    p.push('<b>Travail effectué :</b> ' + esc(e.travail));
+    if(e.pieces) p.push('<br><b>Pièces :</b> ' + esc(e.pieces));
+    photosOf(e).forEach((src, k) => {
+      p.push('<img class="d-thumb" src="' + src + '" alt="photo ' + (i + 1) + '.' + (k + 1) + '">');
+    });
+    p.push('</td></tr>');
+  });
+  p.push('<tr class="sum"><td colspan="3">TOTAL DU POSTE</td>');
+  p.push('<td class="num">' + esc(durTxt(tot)) + '</td>');
+  p.push('<td colspan="3">' + f.entries.length + ' arrêt(s)</td></tr>');
+  p.push('</tbody></table>');
+  if(f.travaux && f.travaux.length){
+    p.push('<div class="d-sub">Travaux pendant CIP / Ligne OFF</div>');
+    p.push('<table class="d-tab"><thead><tr>');
+    p.push('<th style="width:7mm">N°</th><th>Tâche</th><th style="width:15mm">Durée</th>');
+    p.push('<th style="width:42mm">Remarque</th><th style="width:24mm">Technicien</th>');
+    p.push('</tr></thead><tbody>');
+    f.travaux.forEach((t, i) => {
+      p.push('<tr>');
+      p.push('<td class="num">' + (i+1) + '</td>');
+      p.push('<td>' + esc(t.tache) + '</td>');
+      p.push('<td class="num">' + esc(durTxt(+t.duree || 0)) + '</td>');
+      p.push('<td class="work">' + (t.remarque ? esc(t.remarque) : '—') + '</td>');
+      p.push('<td>' + esc(techTxt(fTechs(t))) + '</td>');
+      p.push('</tr>');
+    });
+    p.push('<tr class="sum"><td colspan="2">TOTAL CIP / LIGNE OFF</td>');
+    p.push('<td class="num">' + esc(durTxt(totalTrav(f))) + '</td>');
+    p.push('<td colspan="2">' + f.travaux.length + ' travail(x)</td></tr>');
+    p.push('</tbody></table>');
+  }
+  p.push('<div class="d-sign">');
+  p.push('<div>Visa technicien<br>' + (f.visa ? '<img src="' + f.visa + '" alt="visa">' : '<span style="color:#999">non signé</span>') + '</div>');
+  p.push('<div>Visa responsable maintenance<br>Jamal Elbouamri</div>');
+  p.push('</div>');
+  p.push('<div class="d-foot">Fiche établie le ' + esc(isoToFR((f.cree || "").slice(0,10))) + ' à ' + esc((f.cree || "").slice(11,16)) +
+         ' — application locale, aucune donnée envoyée sur Internet.</div>');
+  p.push('</div>');
+  return p.join("");
+}
+
+function ficheText(f){
+  const L = [];
+  L.push("*FICHE DE POSTE MAINTENANCE — OJO SETTAT*");
+  L.push("N° : " + f.id);
+  L.push("Date : " + isoToFR(f.date) + " — Poste : " + f.poste);
+  L.push("Technicien(s) : " + techTxt(fTechs(f)));
+  L.push("");
+  f.entries.forEach((e, i) => {
+    L.push("*" + (i+1) + ") " + e.debut + " → " + e.fin + " (" + durTxt(e.duree) + ")*");
+    L.push(e.machine + (e.ligne ? " — " + e.ligne : "") + " / " + e.panne + (e.panneNouvelle ? " (nouvelle panne)" : ""));
+    L.push("Technicien(s) : " + techTxt(fTechs(e)));
+    L.push("Travail : " + e.travail);
+    if(e.pieces) L.push("Pièces : " + e.pieces);
+    if(photosOf(e).length) L.push("Photos : " + photosOf(e).length + " (dans le PDF)");
+    L.push("");
+  });
+  if(f.travaux && f.travaux.length){
+    L.push("*Travaux pendant CIP / Ligne OFF*");
+    f.travaux.forEach((t, i) => {
+      L.push((i+1) + ") " + t.tache + " — " + durTxt(+t.duree || 0) + " — " + techTxt(fTechs(t)));
+      if(t.remarque) L.push("Remarque : " + t.remarque);
+    });
+    L.push("Total CIP / OFF : " + durTxt(totalTrav(f)));
+    L.push("");
+  }
+  L.push("*Total du poste : " + f.entries.length + " arrêt(s) — " + durTxt(totalMin(f)) + "*");
+  L.push(f.visa ? "Visa : signé sur le PDF" : "Visa : non signé");
+  return L.join("\n");
+}
+
+let previewFrom = "save";
+let PDF_READY = null;   /* { sig, file, name } préparé pendant l'aperçu */
+function pdfSig(f){
+  return f.id + "|" + f.entries.length + "|" + (f.travaux || []).length + "|" +
+    f.entries.reduce((a, e) => a + photosOf(e).length, 0) +
+    "|" + (f.travaux || []).reduce((a, t) => a + photosOf(t).length, 0) +
+    "|" + (f.visa ? 1 : 0) + "|" + f.entries.map(e => e.debut + e.fin + (e.duree || 0)).join(",");
+}
+async function preparePdf(f){
+  try{
+    const sig = pdfSig(f);
+    if(PDF_READY && PDF_READY.sig === sig) return PDF_READY;
+    const bytes = await buildFichePDF(f);
+    const name = pdfFileName(f);
+    PDF_READY = { sig: sig, file: new File([bytes], name, { type:"application/pdf" }), bytes: bytes, name: name };
+    return PDF_READY;
+  }catch(e){ PDF_READY = null; return null; }
+}
+function renderPreview(f, from){
+  previewFrom = from || "save";
+  $("previewWarn").hidden = storeOK;
+  if(!storeOK) $("previewWarn").textContent = "Rien n'est gardé sur ce téléphone. Envoyez le PDF maintenant, avant de fermer la page.";
+  $("paper").innerHTML = ficheHTML(f);
+  PDF_READY = null;
+  go("preview");
+  preparePdf(f);          /* le PDF se prépare pendant qu'il lit la fiche */
+}
+$("btnPrint").onclick = () => {
+  if(!lastSaved) return;
+  $("printRoot").innerHTML = ficheHTML(lastSaved);
+  setTimeout(() => window.print(), 60);
+};
+function pdfCapable(){
+  try{
+    if(!navigator.share || !navigator.canShare) return false;
+    const t = new File([new Uint8Array([1, 2, 3])], "t.pdf", { type:"application/pdf" });
+    return !!navigator.canShare({ files:[t] });
+  }catch(e){ return false; }
+}
+const PDF_SHARE = pdfCapable();
+function renderPdfState(){
+  const el = $("pdfState");
+  if(!el) return;
+  el.textContent = PDF_SHARE
+    ? "Le PDF part directement vers WhatsApp ou l'e-mail."
+    : "Ce navigateur ne partage pas les fichiers : le PDF sera enregistré dans Téléchargements.";
+}
+renderPdfState();
+
+$("btnPdf").onclick = async () => {
+  if(!lastSaved) return;
+  const f = lastSaved, btn = $("btnPdf"), old = btn.textContent;
+  btn.disabled = true; btn.textContent = "Création du PDF...";
+  $("pdfDone").hidden = true;
+  try{
+    let ready = (PDF_READY && PDF_READY.sig === pdfSig(f)) ? PDF_READY : null;
+    if(!ready) ready = await preparePdf(f);
+    if(!ready) throw new Error("création impossible");
+    const bytes = ready.bytes, name = ready.name, file = ready.file;
+    if(PDF_SHARE && navigator.canShare && navigator.canShare({ files:[file] })){
+      try{
+        await navigator.share({ files:[file], title:"Fiche " + f.id, text:"Fiche de poste " + f.id + " — " + techTxt(fTechs(f)) });
+        diagSave({ at:Date.now(), txt:"partage du PDF accepté par le téléphone" });
+        toast("PDF envoyé.");
+        return;
+      }catch(err){
+        if(err && err.name === "AbortError"){
+          diagSave({ at:Date.now(), txt:"partage annulé par le technicien" });
+          return;
+        }
+        diagSave({ at:Date.now(), txt:"partage refusé (" + (err && err.name ? err.name : "erreur") + "), PDF enregistré" });
+      }
+    }
+    downloadBlob(bytes, name);
+    diagSave({ at:Date.now(), txt:"PDF enregistré dans Téléchargements (" + name + ")" });
+    $("pdfDone").hidden = false;
+    $("pdfDone").innerHTML =
+      "PDF enregistré : <b>" + esc(name) + "</b>" +
+      '<ol class="pdfsteps">' +
+      "<li>Ouvrir <b>Téléchargements</b> : Chrome, menu &#8942; → Téléchargements (ou l'application Fichiers).</li>" +
+      "<li>Toucher <b>" + esc(name) + "</b> : le PDF s'ouvre.</li>" +
+      "<li>Toucher <b>Partager</b> (ou menu &#8942; → Partager), puis <b>WhatsApp</b>.</li>" +
+      "<li>Choisir <b>Jamal</b> ou le groupe, puis envoyer.</li>" +
+      "</ol>" +
+      '<div class="hint" style="margin-top:8px">Si le téléphone ne trouve pas le fichier, utiliser « Envoyer le texte » juste en dessous.</div>';
+    toast("PDF enregistré dans Téléchargements.");
+  }catch(e){
+    diagSave({ at:Date.now(), txt:"échec de création du PDF (" + (e && e.message ? e.message : "erreur") + ")" });
+    toast("PDF impossible : " + (e && e.message ? e.message : "erreur"));
+  }finally{
+    btn.disabled = false; btn.textContent = old;
+  }
+};
+
+$("btnShare").onclick = async () => {
+  if(!lastSaved) return;
+  const txt = ficheText(lastSaved);
+  if(navigator.share){
+    try{ await navigator.share({ title:"Fiche de poste " + lastSaved.id, text: txt }); return; }
+    catch(e){ if(e && e.name === "AbortError") return; }
+  }
+  copyText(txt);
+};
+$("btnCopy").onclick = () => { if(lastSaved) copyText(ficheText(lastSaved)); };
+function copyText(txt){
+  const done = () => toast("Texte copié. Collez-le dans WhatsApp.");
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(done, () => fallbackCopy(txt, done));
+  } else fallbackCopy(txt, done);
+}
+function fallbackCopy(txt, done){
+  const ta = document.createElement("textarea");
+  ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select();
+  try{ document.execCommand("copy"); done(); }catch(e){ toast("Copie impossible : sélectionnez le texte à la main."); }
+  document.body.removeChild(ta);
+}
+
+/* ============================================================
+   REGISTRE + EXPORTS
+   ============================================================ */
+function renderList(){
+  const host = $("recList");
+  host.innerHTML = "";
+  $("listCount").textContent = FICHES.length + (FICHES.length > 1 ? " fiches" : " fiche");
+  if(!FICHES.length){
+    host.innerHTML = '<div class="empty">Aucune fiche terminée pour le moment.</div>';
+  } else {
+    FICHES.slice().reverse().forEach(f => {
+      const d = document.createElement("div");
+      d.className = "rec";
+      d.innerHTML =
+        '<div class="l1"><span>' + esc(isoToFR(f.date)) + ' — poste ' + esc(f.poste) + '</span>' +
+        '<span>' + esc(durTxt(totalMin(f))) + '</span></div>' +
+        '<div class="l2">' + esc(techTxt(fTechs(f))) + ' · ' + f.entries.length + ' arrêt(s) · ' + esc(f.id) + '</div>';
+      const bar = document.createElement("div");
+      bar.className = "l3";
+      const bOpen = document.createElement("button"); bOpen.textContent = "Ouvrir";
+      bOpen.onclick = () => { lastSaved = f; renderPreview(f, "list"); };
+      const bTxt = document.createElement("button"); bTxt.textContent = "Texte";
+      bTxt.onclick = () => { lastSaved = f; copyText(ficheText(f)); };
+      const bDel = document.createElement("button"); bDel.className = "del"; bDel.textContent = "Suppr.";
+      bDel.onclick = () => {
+        if(!confirm("Supprimer définitivement la fiche " + f.id + " ?\nEnvoyez-la d'abord à Jamal.")) return;
+        FICHES = FICHES.filter(x => x.id !== f.id);
+        (f.entries || []).forEach(purgePhotos);
+        (f.travaux || []).forEach(purgePhotos);
+        lsSet(K_F, FICHES);
+        renderList();
+      };
+      bar.appendChild(bOpen); bar.appendChild(bTxt);
+      if(RESP) bar.appendChild(bDel);
+      d.appendChild(bar);
+      host.appendChild(d);
+    });
+  }
+  const ko = Math.round(new Blob([JSON.stringify(FICHES)]).size / 1024);
+  $("listFoot").textContent = FICHES.length + " fiche(s) · environ " + ko + " Ko utilisés dans le téléphone.";
+}
+function csvCell(v){
+  const s = (v == null ? "" : String(v));
+  return '"' + s.replace(/"/g, '""') + '"';
+}
+function exportCsv(){
+  if(!FICHES.length){ toast("Aucune fiche à exporter."); return; }
+  const head = ["N° fiche","Date","Poste","Type","N°","Heure début","Heure fin","Durée (min)",
+                "Ligne","Machine","Panne","Nouvelle panne","Travail effectué / tâche","Pièces / remarque",
+                "Technicien(s)","Photos","Visa"];
+  const rows = [head.map(csvCell).join(";")];
+  FICHES.forEach(f => {
+    f.entries.forEach((e, i) => {
+      rows.push([
+        f.id, isoToFR(f.date), f.poste, "Arrêt", i+1, e.debut, e.fin, e.duree == null ? "" : e.duree,
+        e.ligne, e.machine, e.panne, e.panneNouvelle ? "Oui" : "Non", e.travail, e.pieces,
+        techTxt(fTechs(e)), photosOf(e).length || "", f.visa ? "Oui" : "Non"
+      ].map(csvCell).join(";"));
+    });
+    (f.travaux || []).forEach((t, i) => {
+      rows.push([
+        f.id, isoToFR(f.date), f.poste, "Travail CIP/OFF", i+1, "", "", (+t.duree || ""),
+        "", "", "", "", t.tache, t.remarque, techTxt(fTechs(t)), photosOf(t).length || "", f.visa ? "Oui" : "Non"
+      ].map(csvCell).join(";"));
+    });
+  });
+  download("Fiches_poste_OJO_" + todayISO() + ".csv", "\ufeff" + rows.join("\r\n"), "text/csv;charset=utf-8");
+  toast("Fichier .csv téléchargé. Envoyez-le à Jamal.");
+}
+$("btnCsv").onclick = exportCsv;
+$("btnCsv2").onclick = exportCsv;
+
+function download(name, content, mime){
+  const blob = new Blob([content], {type:mime});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
+}
+$("btnBackup").onclick = () => {
+  const data = { app:"OJO fiches de poste", v:4, date:new Date().toISOString(), fiches:FICHES, faults:CUSTOM, set:SET };
+  download("Sauvegarde_fiches_poste_" + todayISO() + ".json", JSON.stringify(data), "application/json");
+  toast("Sauvegarde téléchargée.");
+};
+$("btnRestore").onclick = () => $("fRestore").click();
+$("fRestore").addEventListener("change", e => {
+  const file = e.target.files && e.target.files[0];
+  if(!file) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try{
+      const data = JSON.parse(rd.result);
+      if(!data.fiches || !Array.isArray(data.fiches)) throw new Error("format");
+      let added = 0;
+      data.fiches.forEach(f => { if(!FICHES.some(x => x.id === f.id)){ FICHES.push(f); added++; } });
+      (data.faults || []).forEach(cf => {
+        if(!CUSTOM.some(x => x.m === cf.m && x.l === cf.l)) CUSTOM.push(cf);
+      });
+      lsSet(K_F, FICHES); lsSet(K_CUST, CUSTOM);
+      renderList();
+      toast(added + " fiche(s) restaurée(s).");
+    }catch(err){ toast("Fichier de sauvegarde illisible."); }
+  };
+  rd.readAsText(file);
+});
+
+
+/* ============================================================
+   TRAVAUX PENDANT CIP / LIGNE OFF
+   Liste de depart : travaux evidents et sans demontage,
+   a valider et completer par le responsable maintenance.
+   ============================================================ */
+const K_TACHES = "ojo.taches.v1", K_TACHES_OK = "ojo.taches.ok.v1";
+const SEED_TACHES = [
+  "Souffleuse : contrôle visuel des pinces et des guides",
+  "Souffleuse : vérification des protecteurs et dispositifs de sécurité",
+  "Souffleuse : contrôle des niveaux d'huile et des fuites visibles",
+  "Souffleuse : graissage des points accessibles sans démontage",
+  "Soutireuse : contrôle visuel des robinets et des joints",
+  "Soutireuse : vérification des protecteurs et arrêts d'urgence",
+  "Soutireuse : contrôle des niveaux d'huile et des fuites visibles",
+  "Soutireuse : graissage des points accessibles sans démontage",
+  "Étiqueteuse : contrôle visuel des lames et contre-lames (sans démontage)",
+  "Étiqueteuse : vérification des protecteurs et capteurs de sécurité",
+  "Étiqueteuse : contrôle du niveau de colle et propreté des rouleaux",
+  "Étiqueteuse : graissage des points accessibles sans démontage",
+  "Fardeleuse : contrôle visuel du film et du porte-bobine",
+  "Fardeleuse : vérification des protecteurs et arrêts d'urgence",
+  "Fardeleuse : contrôle visuel des chaînes et des tapis",
+  "Fardeleuse : graissage des points accessibles sans démontage",
+  "Convoyeurs : contrôle visuel des tapis et des guides",
+  "Convoyeurs : vérification des protecteurs et arrêts d'urgence",
+  "Convoyeurs : contrôle des réducteurs (fuites, niveau)",
+  "Convoyeurs : nettoyage des zones d'accumulation",
+  "Palettiseur : contrôle visuel des sangles et des ventouses",
+  "Palettiseur : vérification des protecteurs et arrêts d'urgence",
+  "Palettiseur : contrôle des capteurs et de la zone de travail",
+  "Atelier : contrôle du stock de pièces de rechange",
+  "Atelier : contrôle de l'outillage"
+];
+let TACHES = lsGet(K_TACHES, null);
+if(!Array.isArray(TACHES) || !TACHES.length) TACHES = SEED_TACHES.slice();
+let TACHES_OK = lsGet(K_TACHES_OK, false);
+let TEDIT = -1, tsel = null, manage = false, tacheQuery = "", tPhotos = [];
+
+function addTravail(){
+  if(!F) return;
+  TEDIT = -1; tsel = null; tPhotos = [];
+  openTaches();
+}
+function editTravail(i){
+  TEDIT = i;
+  const t = F.travaux[i];
+  tsel = t.tache;
+  openTravail();
+}
+function openTaches(){
+  tacheQuery = "";
+  $("tacheSearch").value = "";
+  manage = false;
+  renderTaches();
+  go("taches");
+}
+function renderTaches(){
+  const intro = $("tacheIntro");
+  intro.innerHTML = TACHES_OK
+    ? "Liste des travaux validée. Vous pouvez l'ajouter, la renommer ou la supprimer à tout moment."
+    : "<b>Liste de départ.</b> Travaux proposés pour un CIP ou une ligne OFF. <b>À valider et à compléter par le responsable maintenance.</b>";
+  $("btnManage").textContent = manage ? "Terminer la modification" : "Gérer la liste";
+  $("addTacheBox").hidden = !manage;
+  const q = tacheQuery.trim().toLowerCase();
+  const list = q ? TACHES.filter(t => t.toLowerCase().includes(q)) : TACHES;
+  $("tacheCount").textContent = TACHES.length + " tâche(s)";
+  const host = $("tacheList");
+  host.innerHTML = "";
+  if(!list.length){
+    host.innerHTML = '<div class="empty">Aucune tâche.</div>';
+    return;
+  }
+  list.forEach(t => {
+    const i = TACHES.indexOf(t);
+    if(!manage){
+      const b = document.createElement("button");
+      b.className = "btn";
+      b.style.marginBottom = "8px";
+      b.innerHTML = '<span class="nm" style="flex:1 1 auto; text-align:left">' + esc(t) + '</span><span class="arw">&#8250;</span>';
+      b.onclick = () => { tsel = t; openTravail(); };
+      host.appendChild(b);
+    } else {
+      const d = document.createElement("div");
+      d.className = "trow";
+      d.innerHTML = '<div class="tl">' + esc(t) + '</div>';
+      const bar = document.createElement("div");
+      bar.className = "ta";
+      const bRen = document.createElement("button"); bRen.textContent = "Renommer";
+      bRen.onclick = () => {
+        const v = prompt("Nouveau nom de la tâche :", t);
+        if(v === null) return;
+        const nv = v.trim();
+        if(nv.length < 3){ toast("Nom trop court."); return; }
+        TACHES[i] = nv;
+        TACHES_OK = true;
+        lsSet(K_TACHES, TACHES); lsSet(K_TACHES_OK, TACHES_OK);
+        renderTaches();
+      };
+      const bDel = document.createElement("button"); bDel.className = "del"; bDel.textContent = "Supprimer";
+      bDel.onclick = () => {
+        if(!confirm("Supprimer cette tâche de la liste ?\n" + t)) return;
+        TACHES.splice(i, 1);
+        TACHES_OK = true;
+        lsSet(K_TACHES, TACHES); lsSet(K_TACHES_OK, TACHES_OK);
+        renderTaches();
+      };
+      if(RESP){ bar.appendChild(bRen); bar.appendChild(bDel); }
+      d.appendChild(bar);
+      host.appendChild(d);
+    }
+  });
+}
+$("tacheSearch").addEventListener("input", e => { tacheQuery = e.target.value; renderTaches(); });
+$("btnManage").onclick = () => { manage = !manage; renderTaches(); };
+$("btnAddTache").onclick = () => {
+  const v = $("newTacheInput").value.trim();
+  if(v.length < 3){ toast("Écrivez la tâche (3 lettres minimum)."); return; }
+  if(TACHES.some(t => t.toLowerCase() === v.toLowerCase())){ toast("Cette tâche existe déjà."); return; }
+  TACHES.push(v);
+  TACHES_OK = true;
+  lsSet(K_TACHES, TACHES); lsSet(K_TACHES_OK, TACHES_OK);
+  $("newTacheInput").value = "";
+  renderTaches();
+  toast("Tâche ajoutée.");
+};
+
+
+function openTravail(){
+  $("recapTravail").innerHTML = "Tâche : <b>" + esc(tsel) + "</b>";
+  const t = (TEDIT >= 0) ? F.travaux[TEDIT] : null;
+  $("tDuree").value = t ? String(t.duree) : "";
+  $("tRemarque").value = t ? (t.remarque || "") : "";
+  pickTrav.set(t ? fTechs(t) : (F ? fTechs(F) : []));
+  tPhotos = t ? photosOf(t) : [];
+  stripTrav.set(tPhotos);
+  $("btnDelTrav").hidden = !(RESP && TEDIT >= 0);
+  go("travail");
+}
+document.querySelectorAll("[data-min]").forEach(b => {
+  b.onclick = () => { $("tDuree").value = b.dataset.min; };
+});
+$("btnChangeTache").onclick = () => { openTaches(); };
+$("btnDelTrav").onclick = () => {
+  if(TEDIT < 0) return;
+  if(!confirm("Supprimer ce travail de la fiche ?")) return;
+  purgePhotos(F.travaux[TEDIT]);
+  F.travaux.splice(TEDIT, 1);
+  TEDIT = -1;
+  saveDraft();
+  renderFiche();
+  setStack(["home","fiche"], "fiche");
+};
+function saveTravail(){
+  if(!F) return;
+  if(!tsel){ toast("Choisissez la tâche."); return; }
+  const d = parseInt($("tDuree").value, 10);
+  if(!d || d <= 0 || d > 1440){ toast("Entrez la durée en minutes."); $("tDuree").focus(); return; }
+  const t = { tache:tsel, duree:d, remarque:$("tRemarque").value.trim(), techs:pickTrav.get(),
+              photos:(tPhotos || []).slice() };
+  if(TEDIT >= 0) F.travaux[TEDIT] = t; else F.travaux.push(t);
+  TEDIT = -1;
+  saveDraft();
+  renderFiche();
+  setStack(["home","fiche"], "fiche");
+}
+$("btnAddTrav").onclick = () => addTravail();
+
+
+/* ============================================================
+   AIDE / DIAGNOSTIC — pour ce téléphone
+   ============================================================ */
+const K_DIAG = "ojo.diag.v1";
+
+function diagSave(o){
+  try{ lsSet(K_DIAG, o); }catch(e){}
+}
+const K_DIAGPH = "ojo.diag.ph.v1";
+function diagSavePhoto(txt){
+  try{ lsSet(K_DIAGPH, { at:Date.now(), txt:txt }); }catch(e){}
+}
+function diagPhotoLast(){
+  const d = lsGet(K_DIAGPH, null);
+  if(!d) return "aucune photo depuis l'ouverture de la page";
+  const h = new Date(d.at || Date.now());
+  return d.txt + " (" + pad2(h.getHours()) + ":" + pad2(h.getMinutes()) + ")";
+}
+function diagLast(){
+  const d = lsGet(K_DIAG, null);
+  if(!d) return "aucun envoi depuis l'ouverture de la page";
+  const h = new Date(d.at || Date.now());
+  const hh = pad2(h.getHours()) + ":" + pad2(h.getMinutes());
+  return (d.txt || "") + " (" + hh + ")";
+}
+function diagInfo(){
+  const ua = navigator.userAgent || "";
+  const env = detectEnv();
+  let browser = "inconnu";
+  if(/SamsungBrowser\/([\d.]+)/.test(ua)) browser = "Samsung Internet " + RegExp.$1.split(".")[0];
+  else if(/Firefox\/([\d.]+)/.test(ua)) browser = "Firefox " + RegExp.$1.split(".")[0];
+  else if(/EdgA?\/([\d.]+)/.test(ua)) browser = "Edge " + RegExp.$1.split(".")[0];
+  else if(/Chrome\/([\d.]+)/.test(ua)) browser = "Chrome " + RegExp.$1.split(".")[0];
+  else if(/Version\/([\d.]+).*Safari/.test(ua)) browser = "Safari " + RegExp.$1.split(".")[0];
+  if(env.wv) browser = "navigateur intégré (WebView) — " + browser;
+  const proto = location.protocol.replace(":", "");
+  const origin = proto === "file" ? "fichier du téléphone (file://)"
+               : proto === "content" ? "aperçu d'une application (content://)"
+               : proto === "https" ? "page Internet (https://)"
+               : proto + "://";
+  const camInput = !!document.getElementById("fPhoto");
+  const galInput = !!document.getElementById("fGallery");
+  const multi = galInput && ("multiple" in document.getElementById("fGallery"));
+  const shareTxt = !!(navigator.share);
+  let shareFiles = false;
+  try{
+    if(navigator.canShare){
+      const f = new File([new Uint8Array([1,2,3,4])], "test.pdf", { type:"application/pdf" });
+      shareFiles = !!navigator.canShare({ files:[f] });
+    }
+  }catch(e){ shareFiles = false; }
+  return { browser, origin, wv:env.wv, opaque:env.opaque, store:storeOK, camInput, multi, shareTxt, shareFiles };
+}
+let DIAG_EST = null;
+async function diagEstimate(){
+  try{
+    if(navigator.storage && navigator.storage.estimate){
+      const e = await navigator.storage.estimate();
+      if(e && e.quota) DIAG_EST = e;
+    }
+  }catch(e){}
+  return DIAG_EST;
+}
+function mo(n){ return (n / 1048576).toFixed(1).replace(".", ",") + " Mo"; }
+async function renderDiag(){
+  await diagEstimate();
+  const d = diagInfo();
+  const rows = [
+    ["Navigateur", d.browser, d.wv ? "ko" : "ok"],
+    ["Page ouverte depuis", d.origin, d.opaque ? "ko" : "ok"],
+    ["Mode application (WebView)", d.wv ? "oui" : "non", d.wv ? "ko" : "ok"],
+    ["Enregistrement dans le téléphone", d.store ? "fonctionne" : "bloqué", d.store ? "ok" : "ko"],
+    ["Bouton appareil photo", d.camInput ? "présent" : "absent", d.camInput ? "ok" : "ko"],
+    ["Dernière photo", diagPhotoLast(), ""],
+    ["Galerie, plusieurs photos", d.multi ? "oui" : "non", d.multi ? "ok" : "ko"],
+    ["Partage de texte", d.shareTxt ? "disponible" : "non disponible", d.shareTxt ? "ok" : "ko"],
+    ["Partage de fichier PDF", d.shareFiles ? "disponible" : "non disponible", d.shareFiles ? "ok" : "ko"],
+    ["Dernier envoi", diagLast(), ""],
+    ["Photos stockées", NO_IDB ? "en mémoire + fiches (IndexedDB refusé)" : "IndexedDB (quota large)", NO_IDB ? "ko" : "ok"],
+    ["Espace utilisé", DIAG_EST ? mo(DIAG_EST.usage) + " sur " + mo(DIAG_EST.quota) : "non mesurable", ""],
+    ["Poids des fiches en mémoire", Math.round(JSON.stringify(FICHES).length / 1024) + " Ko", ""],
+    ["Fiches enregistrées", String(FICHES.length), ""],
+    ["Version de l'application", "5 — 22/12/2026", ""]
+  ];
+  $("diagRows").innerHTML = rows.map(r =>
+    '<div class="drow"><span class="dk">' + esc(r[0]) + '</span><span class="dv ' + r[2] + '">' + esc(r[1]) + '</span></div>'
+  ).join("");
+
+  const pret = d.store && !d.opaque && !d.wv;
+  $("diagVerdict").innerHTML = pret
+    ? '<div class="adv" style="font-size:15px"><b>Ce téléphone est prêt.</b> Les fiches sont gardées dans le téléphone, les photos et le PDF fonctionnent.</div>'
+    : '<div class="adv bad" style="font-size:15px"><b>Ce téléphone ne peut pas garder les fiches.</b> Ouvrir le fichier avec Chrome : application Fichiers → dossier WhatsApp Documents → appui sur le fichier → Ouvrir avec → Chrome. Puis revenir ici pour vérifier.</div>';
+
+  const adv = [];
+  if(d.opaque || d.wv){
+    adv.push(['bad', "<b>La page n'est pas ouverte dans Chrome.</b> Ici, les photos, le PDF et l'enregistrement ne peuvent pas marcher. Ouvrir le fichier avec Chrome : application <b>Fichiers</b> → dossier <b>WhatsApp Documents</b> → appui sur le fichier → <b>Ouvrir avec</b> → <b>Chrome</b>."]);
+  }
+  if(!d.store){
+    adv.push(['bad', "<b>La mémoire du téléphone est bloquée.</b> Les fiches seront perdues en fermant la page. Ouvrir le fichier avec Chrome (Fichiers → WhatsApp Documents → Ouvrir avec → Chrome). En attendant, Accueil → « Remplir une fiche sans enregistrement », et envoyer le PDF avant de fermer."]);
+  }
+  if(d.store && !d.shareFiles){
+    adv.push(['', "<b>Le partage de fichier n'est pas disponible sur ce téléphone.</b> Ce n'est pas une panne : après « Envoyer le PDF », le fichier est enregistré dans Téléchargements, puis il s'envoie en 4 gestes (voir l'écran d'envoi). Le texte reste disponible en un geste."]);
+  }
+  if(!d.camInput){
+    adv.push(['bad', "<b>L'appareil photo n'est pas accessible.</b> Utiliser « Choisir une photo déjà prise », ou ouvrir la page avec Chrome."]);
+  }
+  if(!adv.length){
+    adv.push(['', "<b>Tout est disponible sur ce téléphone.</b> Photos, PDF et partage fonctionnent. Si un envoi échoue, revenir ici : la dernière ligne dit ce qui s'est passé."]);
+  }
+  $("diagAdvice").innerHTML = adv.map(a => '<div class="adv ' + a[0] + '">' + a[1] + '</div>').join("");
+}
+function diagText(){
+  const d = diagInfo();
+  return [
+    "DIAGNOSTIC — application Fiche de poste OJO (v5)",
+    "Navigateur : " + d.browser,
+    "Page ouverte depuis : " + d.origin,
+    "WebView : " + (d.wv ? "oui" : "non"),
+    "Enregistrement : " + (d.store ? "fonctionne" : "bloqué"),
+    "Bouton appareil photo : " + (d.camInput ? "présent" : "absent"),
+    "Dernière photo : " + diagPhotoLast(),
+    "Galerie multiple : " + (d.multi ? "oui" : "non"),
+    "Partage texte : " + (d.shareTxt ? "oui" : "non"),
+    "Partage fichier PDF : " + (d.shareFiles ? "oui" : "non"),
+    "Dernier envoi : " + diagLast(),
+    "Photos : " + (NO_IDB ? "repli mémoire + fiches" : "IndexedDB"),
+    "Espace utilisé : " + (DIAG_EST ? mo(DIAG_EST.usage) + " sur " + mo(DIAG_EST.quota) : "non mesurable"),
+    "Poids des fiches en mémoire : " + Math.round(JSON.stringify(FICHES).length / 1024) + " Ko",
+    "Fiches enregistrées : " + FICHES.length
+  ].join("\n");
+}
+$("btnDegrade").onclick = () => {
+  DEGRADE = true;
+  renderHome();
+  toast("Sans enregistrement : envoyez le PDF avant de fermer.");
+};
+$("btnAide").onclick = async () => { await renderDiag(); go("aide"); };
+$("btnDiagReload").onclick = async () => { await renderDiag(); toast("Test refait."); };
+$("btnDiagCopy").onclick = () => copyText(diagText());
+
+/* ============================================================
+   MODE RESPONSABLE — code local, stocké en hash, jamais en clair
+   ============================================================ */
+const K_CODE = "ojo.code.v1";
+const CODE_RESET = "EFFACER CODE RESPONSABLE OJO";
+let codeFrom = "home";
+
+function randHex(n){
+  let s = "";
+  if(window.crypto && crypto.getRandomValues){
+    const a = new Uint8Array(n);
+    crypto.getRandomValues(a);
+    for(let i = 0; i < n; i++) s += a[i].toString(16).padStart(2, "0");
+    return s;
+  }
+  for(let i = 0; i < n; i++) s += Math.floor(Math.random() * 256).toString(16).padStart(2, "0");
+  return s;
+}
+function canSha(){ return !!(window.crypto && crypto.subtle && crypto.subtle.digest && window.TextEncoder); }
+async function hashCode(code, salt, algo){
+  const s = salt + "|" + code;
+  if(algo === "sha256" && canSha()){
+    try{
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+      return Array.prototype.map.call(new Uint8Array(buf), b => b.toString(16).padStart(2, "0")).join("");
+    }catch(e){}
+  }
+  let h1 = 0x811c9dc5, h2 = 0x1000193;
+  for(let i = 0; i < s.length; i++){
+    h1 = Math.imul(h1 ^ s.charCodeAt(i), 16777619) >>> 0;
+    h2 = Math.imul(h2 + s.charCodeAt(i) * 7, 2654435761) >>> 0;
+  }
+  return "f" + h1.toString(16) + h2.toString(16);
+}
+function openCode(){
+  codeFrom = (screen === "code") ? codeFrom : screen;
+  renderCode();
+  if(stack[stack.length - 1] !== "code") stack.push("code");
+  go("code", false);
+}
+function renderCode(){
+  const has = !!CODE;
+  $("codeSet").hidden = !(RESP || !has);
+  $("codeAsk").hidden = !(has && !RESP);
+  $("codeTitle").textContent = RESP ? "Mode responsable activé" : "Mode responsable";
+  $("codeIntro").textContent = RESP
+    ? "Les suppressions sont ouvertes : fiche, photo, tâche de la liste. Le mode se referme quand vous quittez cette page."
+    : (has ? "Entrez votre code pour ouvrir les suppressions. Les techniciens n'en ont pas besoin : ils ajoutent et corrigent sans code."
+           : "Aucun code défini. Choisissez un code de 4 chiffres minimum. Il ouvrira les suppressions : fiche, photo, tâche de la liste. Il reste dans ce téléphone, jamais envoyé.");
+  $("btnCodeSave").textContent = RESP ? "Enregistrer le nouveau code" : "Enregistrer le code";
+  $("btnCodeLock").hidden = !RESP;
+  $("codeFoot").innerHTML = (has && !RESP) ? "Code oublié : appliquez la procédure de la note du responsable, page 1." : "";
+  $("codeNew").value = ""; $("codeNew2").value = ""; $("codeIn").value = "";
+}
+function updateRespChip(){ const c = $("respChip"); if(c) c.hidden = !RESP; }
+function refreshLocked(){
+  updateRespChip();
+  if(screen === "entry") openEntry();
+  else if(screen === "travail") openTravail();
+  else if(screen === "list") renderList();
+  else if(screen === "taches") renderTaches();
+  else if(screen === "fiche") renderFiche();
+  else if(screen === "home") renderHome();
+}
+function closeCode(){
+  const dest = codeFrom || "home";
+  codeFrom = "home";
+  if(stack[stack.length - 1] === "code") stack.pop();
+  if(screen === "code"){
+    if(stack[stack.length - 1] !== dest) stack = [dest];
+    go(dest, false);
+  }
+  refreshLocked();
+}
+$("btnResp").onclick = () => openCode();
+$("respChip").onclick = () => {
+  RESP = false;
+  toast("Mode responsable refermé.");
+  refreshLocked();
+};
+$("btnCodeLock").onclick = () => { RESP = false; toast("Mode responsable refermé."); closeCode(); };
+$("btnCodeSave").onclick = async () => {
+  const a = $("codeNew").value.trim(), b = $("codeNew2").value.trim();
+  if(!/^[0-9]{4,12}$/.test(a)){ toast("Le code doit faire de 4 à 12 chiffres."); $("codeNew").focus(); return; }
+  if(a !== b){ toast("Les deux codes ne sont pas identiques."); $("codeNew2").focus(); return; }
+  const algo = canSha() ? "sha256" : "fnv";
+  const salt = randHex(8);
+  CODE = { s:salt, a:algo, h:await hashCode(a, salt, algo) };
+  lsSet(K_CODE, CODE);
+  RESP = true;
+  toast("Code enregistré.");
+  closeCode();
+};
+$("btnCodeOk").onclick = async () => {
+  const v = $("codeIn").value.trim();
+  if(!v) return;
+  if(v.toUpperCase().replace(/\s+/g, " ") === CODE_RESET){
+    if(!confirm("Effacer le code du responsable ?\nLes fiches, les photos et la liste des tâches sont conservées.")) return;
+    CODE = null; lsDel(K_CODE); RESP = false;
+    renderCode();
+    toast("Code effacé. Créez un nouveau code.");
+    return;
+  }
+  const ok = !!CODE && (await hashCode(v, CODE.s, CODE.a)) === CODE.h;
+  if(!ok){ toast("Code incorrect."); $("codeIn").value = ""; $("codeIn").focus(); return; }
+  RESP = true;
+  toast("Mode responsable ouvert.");
+  closeCode();
+};
+$("codeIn").addEventListener("keydown", e => { if(e.key === "Enter") $("btnCodeOk").click(); });
+
+/* ============================================================
+   ENVIRONNEMENT + DEMARRAGE
+   ============================================================ */
+function detectEnv(){
+  const ua = navigator.userAgent || "";
+  const wv = /;\s*wv\)/i.test(ua) || /WebView/i.test(ua);
+  const proto = location.protocol;
+  const opaque = (proto === "content:" || proto === "about:");
+  return { wv:wv, opaque:opaque, bad:wv || opaque || !storeOK };
+}
+function envBanner(){
+  if(!detectEnv().bad) return;
+  $("envWarn").hidden = false;
+  $("printHint").hidden = false;
+  if(!storeOK){
+    $("envTitle").textContent = "Ce téléphone ne peut pas enregistrer";
+    $("envText").innerHTML = "Les fiches ne sont pas gardées : elles seraient perdues en fermant la page. " +
+      "<b>Ouvrez le fichier avec Chrome :</b> application <b>Fichiers</b> → dossier <b>WhatsApp Documents</b> → " +
+      "appui sur le fichier → <b>Ouvrir avec</b> → <b>Chrome</b>.";
+  } else {
+    $("envTitle").textContent = "Ouvrir cette page dans Chrome";
+    $("envText").innerHTML = "Cette page est ouverte dans un aperçu. Ici, les fiches ne sont pas gardées, et la photo, le PDF et l'export ne marchent pas. " +
+      "<b>Ouvrez le fichier avec Chrome :</b> application <b>Fichiers</b> → dossier <b>WhatsApp Documents</b> → appui sur le fichier → <b>Ouvrir avec</b> → <b>Chrome</b>.";
+  }
+  $("envClose").onclick = () => { $("envWarn").hidden = true; };
+}
+
+(async function init(){
+  try{ await hydratePhotos(); }catch(e){ NO_IDB = true; }
+  const draft = lsGet(K_DRAFT, null);
+  if(draft && draft.entries){ F = draft; if(!F.travaux) F.travaux = []; }
+  renderMachines();
+  pickFiche.render();
+  $("fDate").value = todayISO();
+  initSig();
+  CODE = lsGet(K_CODE, null);
+  updateRespChip();
+  renderHome();
+  $("homeFoot").textContent = "Version 5 — 22/12/2026 · fonctionne sans Internet";
+  envBanner();
+  go("home");
+  window.addEventListener("resize", () => { if(screen === "close" && F) resetSig(F.visa); });
+})();
+
+</script>
+</body>
+</html>
