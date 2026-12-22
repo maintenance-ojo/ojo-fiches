@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f4d33">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icone-192.png">
 <title>Fiche de poste maintenance — OJO Industriel Settat</title>
 <style>
 :root{
@@ -232,6 +234,11 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   <button id="envClose">J'ai compris</button>
 </div>
 <div id="storageWarn" class="warnbar" hidden></div>
+
+<div id="updBar" class="warnbar" hidden style="background:#0f4d33;color:#fff;border-color:#0f4d33">
+  Une nouvelle version de l'application est prête. Envoyez la fiche en cours, puis touchez ici pour recharger.
+  <button id="btnUpd" style="margin-left:8px;background:#fff;color:#0f4d33;border:0;padding:6px 10px;border-radius:2px;font-weight:700">Recharger</button>
+</div>
 
 <div id="degradeWarn" class="warnbar" hidden>Mode sans enregistrement : cette fiche ne sera pas gardée. Envoyez le PDF avant de fermer la page.</div>
 
@@ -2696,11 +2703,15 @@ function openTaches(){
 }
 function renderTaches(){
   const intro = $("tacheIntro");
-  intro.innerHTML = TACHES_OK
-    ? "Liste des travaux validée. Vous pouvez l'ajouter, la renommer ou la supprimer à tout moment."
-    : "<b>Liste de départ.</b> Travaux proposés pour un CIP ou une ligne OFF. <b>À valider et à compléter par le responsable maintenance.</b>";
-  $("btnManage").textContent = manage ? "Terminer la modification" : "Gérer la liste";
-  $("addTacheBox").hidden = !manage;
+  intro.innerHTML = (TACHES_OK
+    ? "Liste des travaux validée par le responsable maintenance."
+    : "<b>Liste de départ.</b> Travaux proposés pour un CIP ou une ligne OFF. <b>À valider et à compléter par le responsable maintenance.</b>")
+    + (RESP ? " <b>Mode responsable :</b> vous pouvez ajouter, renommer et supprimer."
+            : " Seul le responsable maintenance peut modifier cette liste.");
+  if(!RESP) manage = false;
+  $("btnManage").hidden = !RESP;
+  $("btnManage").textContent = manage ? "Terminer la modification" : "Gérer la liste des travaux";
+  $("addTacheBox").hidden = !(RESP && manage);
   const q = tacheQuery.trim().toLowerCase();
   const list = q ? TACHES.filter(t => t.toLowerCase().includes(q)) : TACHES;
   $("tacheCount").textContent = TACHES.length + " tâche(s)";
@@ -2830,7 +2841,7 @@ function renderMoi(){
   const intro = $("moiIntro"), foot = $("moiFoot");
   intro.textContent = MOI && MOI.nom
     ? "Ce téléphone est au nom de " + MOI.nom + ". Entrez le code du technicien qui va l'utiliser pour changer de nom."
-    : "Entrez votre code personnel. Il vous est donné par le responsable maintenance. Il reste dans ce téléphone et il écrit votre nom sur les fiches.";
+    : "Entrez votre code personnel. Il vous est donné par le responsable maintenance. Il reste dans ce téléphone et il écrit votre nom sur les fiches. Le responsable maintenance peut aussi entrer son propre code.";
   foot.innerHTML = MOI && MOI.nom
     ? "Le changement est enregistré dans le diagnostic."
     : "Code perdu : demandez-le au responsable maintenance.";
@@ -2871,17 +2882,25 @@ $("btnMoiLater").onclick = () => {
     go(dest, false);
   }
 };
-$("btnMoiOk").onclick = () => {
+$("btnMoiOk").onclick = async () => {
   const v = $("moiCode").value.trim();
   if(!v){ $("moiErr").textContent = "Entrez votre code."; return; }
   const nom = CODES[v];
-  if(!nom){
-    $("moiErr").textContent = "Code inconnu. Vérifiez auprès du responsable maintenance.";
-    $("moiCode").value = "";
-    $("moiCode").focus();
+  if(nom){ applyMoi(nom); return; }
+  /* le code du responsable ouvre l'application à son nom et ouvre ses droits */
+  let owner = false;
+  if(CODE){
+    try{ owner = (await hashCode(v, CODE.s, CODE.a)) === CODE.h; }catch(e){ owner = false; }
+  }
+  if(owner){
+    RESP = true;
+    updateRespChip();
+    applyMoi("Jamal");
     return;
   }
-  applyMoi(nom);
+  $("moiErr").textContent = "Code inconnu. Vérifiez auprès du responsable maintenance.";
+  $("moiCode").value = "";
+  $("moiCode").focus();
 };
 $("moiCode").addEventListener("keydown", e => { if(e.key === "Enter") $("btnMoiOk").click(); });
 
@@ -2938,6 +2957,61 @@ function diagInfo(){
   }catch(e){ shareFiles = false; }
   return { browser, origin, wv:env.wv, opaque:env.opaque, store:storeOK, camInput, multi, shareTxt, shareFiles };
 }
+/* ============================================================
+   HORS LIGNE — service worker
+   ============================================================ */
+let SRC = "réseau";          /* dernière réponse : réseau ou cache */
+let SW_OK = false;
+function initHorsLigne(){
+  if(!("serviceWorker" in navigator)) return;
+  if(location.protocol !== "https:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") return;
+  const dejaControle = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("message", e => {
+    if(e.data && e.data.type === "ojo-source") SRC = e.data.source;
+  });
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if(dejaControle) $("updBar").hidden = false;
+  });
+  lireSourceCache();
+  navigator.serviceWorker.register("./sw.js", { scope: "./" }).then(reg => {
+    SW_OK = true;
+    reg.update().catch(() => {});
+    document.addEventListener("visibilitychange", () => {
+      if(!document.hidden) reg.update().catch(() => {});
+    });
+    setInterval(() => { if(!document.hidden) reg.update().catch(() => {}); }, 60 * 60 * 1000);
+  }).catch(() => { SW_OK = false; });
+}
+$("btnUpd").onclick = () => location.reload();
+
+function lireSourceCache(){
+  if(!("caches" in window)) return;
+  caches.keys().then(ks => {
+    const k = ks.filter(x => x.indexOf("ojo-fiches-") === 0)[0];
+    if(!k) return;
+    return caches.open(k).then(c => c.match("./_src")).then(r => r ? r.text() : "").then(t => {
+      t = (t || "").trim();
+      if(t === "cache" || t === "network" || t === "hors-ligne") SRC = t;
+    });
+  }).catch(() => {});
+}
+function serviePar(){
+  /* la source de cette ouverture est ecrite par le service worker avant que la page ne s'execute */
+  if(SRC === "cache" || SRC === "hors-ligne") return "cache";
+  try{
+    const n = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
+    if(n && n.transferSize === 0 && n.encodedBodySize > 0) return "cache";
+  }catch(e){}
+  return "network";
+}
+function sourceTxt(){
+  if(!SW_OK) return "non activé (page ouverte hors du site)";
+  if(!navigator.serviceWorker.controller) return "réseau (première ouverture)";
+  const s = serviePar();
+  if(s === "cache") return "cache du téléphone (hors ligne)";
+  if(s === "hors-ligne") return "cache du téléphone";
+  return "réseau (à jour)";
+}
 function moiLogTxt(){
   const l = lsGet(K_MOI_LOG, null);
   if(!l) return "aucun";
@@ -2972,10 +3046,13 @@ async function renderDiag(){
     ["Photos stockées", NO_IDB ? "en mémoire + fiches (IndexedDB refusé)" : "IndexedDB (quota large)", NO_IDB ? "ko" : "ok"],
     ["Espace utilisé", DIAG_EST ? mo(DIAG_EST.usage) + " sur " + mo(DIAG_EST.quota) : "non mesurable", ""],
     ["Poids des fiches en mémoire", Math.round(JSON.stringify(FICHES).length / 1024) + " Ko", ""],
+    ["Application hors ligne", SW_OK && navigator.serviceWorker.controller ? "prête" : "pas encore", SW_OK && navigator.serviceWorker.controller ? "ok" : ""],
+    ["Page servie par", sourceTxt(), SRC === "cache" ? "ok" : ""],
+    ["Connexion Internet", navigator.onLine ? "présente" : "absente (mode hors ligne)", navigator.onLine ? "ok" : ""],
     ["Technicien de ce téléphone", MOI && MOI.nom ? MOI.nom : "non défini", MOI && MOI.nom ? "ok" : ""],
     ["Dernier changement de technicien", moiLogTxt(), ""],
     ["Fiches enregistrées", String(FICHES.length), ""],
-    ["Version de l'application", "5 — 22/12/2026", ""]
+    ["Version de l'application", "5.1 — 22/12/2026", ""]
   ];
   $("diagRows").innerHTML = rows.map(r =>
     '<div class="drow"><span class="dk">' + esc(r[0]) + '</span><span class="dv ' + r[2] + '">' + esc(r[1]) + '</span></div>'
@@ -3021,6 +3098,9 @@ function diagText(){
     "Photos : " + (NO_IDB ? "repli mémoire + fiches" : "IndexedDB"),
     "Espace utilisé : " + (DIAG_EST ? mo(DIAG_EST.usage) + " sur " + mo(DIAG_EST.quota) : "non mesurable"),
     "Poids des fiches en mémoire : " + Math.round(JSON.stringify(FICHES).length / 1024) + " Ko",
+    "Application hors ligne : " + (SW_OK && navigator.serviceWorker.controller ? "prête" : "pas encore"),
+    "Page servie par : " + sourceTxt(),
+    "Connexion : " + (navigator.onLine ? "présente" : "absente"),
     "Technicien de ce téléphone : " + (MOI && MOI.nom ? MOI.nom : "non défini"),
     "Dernier changement : " + moiLogTxt(),
     "Fiches enregistrées : " + FICHES.length
@@ -3091,7 +3171,9 @@ function renderCode(){
            : "Aucun code défini. Choisissez un code de 4 chiffres minimum. Il ouvrira les suppressions : fiche, photo, tâche de la liste. Il reste dans ce téléphone, jamais envoyé.");
   $("btnCodeSave").textContent = RESP ? "Enregistrer le nouveau code" : "Enregistrer le code";
   $("btnCodeLock").hidden = !RESP;
-  $("codeFoot").innerHTML = (has && !RESP) ? "Code oublié : appliquez la procédure de la note du responsable, page 1." : "";
+  $("codeFoot").innerHTML = (RESP
+      ? "Ce mode ouvre : les suppressions (fiche, photo, arrêt, travail) et la <b>liste des travaux CIP</b>."
+      : (has ? "Code oublié : appliquez la procédure de la note du responsable, page 1." : ""));
   $("codeNew").value = ""; $("codeNew2").value = ""; $("codeIn").value = "";
 }
 function updateRespChip(){ const c = $("respChip"); if(c) c.hidden = !RESP; }
@@ -3193,8 +3275,9 @@ function envBanner(){
   }
   updateRespChip();
   renderHome();
-  $("homeFoot").textContent = "Version 5 — 22/12/2026 · fonctionne sans Internet";
+  $("homeFoot").textContent = "Version 5.1 — 22/12/2026 · fonctionne sans Internet";
   envBanner();
+  initHorsLigne();
   if(!MOI || !MOI.nom){ openMoi("home"); } else { go("home"); }
   window.addEventListener("resize", () => { if(screen === "close" && F) resetSig(F.visa); });
 })();
