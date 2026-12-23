@@ -4074,7 +4074,20 @@ async function syncLire(silencieux){
 }
 
 /* ---------- écriture : le responsable, avec son jeton ---------- */
+let SYNC_ENVOI = false;
 async function syncPublier(){
+  if(SYNC_ENVOI){ return; }
+  SYNC_ENVOI = true;
+  const btnPub = $("btnSyncPublish");
+  const txtPub = btnPub ? btnPub.textContent : "";
+  if(btnPub){ btnPub.disabled = true; btnPub.textContent = "Publication..."; }
+  try{ await syncPublier1(); }
+  finally{
+    SYNC_ENVOI = false;
+    if(btnPub){ btnPub.disabled = false; btnPub.textContent = txtPub; }
+  }
+}
+async function syncPublier1(){
   const token = (SYNC.token || "").trim();
   if(!token){ toast("Collez d'abord le jeton GitHub, une seule fois."); $("syncToken").focus(); return; }
   const jours = syncJours();
@@ -4125,13 +4138,8 @@ $("btnSyncToken").onclick = async () => {
   const v = ($("syncToken").value || "").trim();
   const err = $("syncTokenErr");
   err.hidden = true;
-  if(v.length < 20){
+  if(v.length < 8){
     err.hidden = false; err.textContent = "Le jeton est trop court : copiez le jeton entier.";
-    return;
-  }
-  if(v.indexOf("github_pat_") !== 0 && v.indexOf("ghp_") !== 0){
-    err.hidden = false;
-    err.textContent = "Ce texte ne ressemble pas à un jeton GitHub (il commence par github_pat_). Vérifiez que vous avez copié le jeton, pas autre chose.";
     return;
   }
   const btn = $("btnSyncToken"), old = btn.textContent;
