@@ -179,10 +179,11 @@ input:focus, textarea:focus, select:focus{outline:2px solid #9dc0a9; outline-off
 .dcard{background:#fff; border:1px solid var(--bord); border-radius:3px; padding:10px 12px; margin-bottom:8px}
 .dcard .dl1{display:flex; justify-content:space-between; gap:8px; font-size:14.5px; font-weight:700}
 .dcard .dl2{display:flex; justify-content:space-between; gap:8px; font-size:13px; color:var(--txt2); margin-top:3px}
-.dbig{display:flex; border:1px solid var(--bord); border-radius:3px; background:#fff; margin-top:8px}
-.dbig > div{flex:1 1 0; padding:10px 8px; text-align:center}
-.dbig > div + div{border-left:1px solid var(--bord)}
-.dbig .n{font-size:20px; font-weight:700; color:var(--vert); font-variant-numeric:tabular-nums; line-height:1.1}
+.dbig{display:flex; flex-wrap:wrap; border:1px solid var(--bord); border-radius:3px; background:#fff; margin-top:8px}
+.dbig > div{flex:1 1 44%; min-width:0; padding:10px 8px; text-align:center}
+.dbig > div:nth-child(2n){border-left:1px solid var(--bord)}
+.dbig > div:nth-child(3), .dbig > div:nth-child(4){border-top:1px solid var(--bord)}
+.dbig .n{font-size:22px; font-weight:700; color:var(--vert); font-variant-numeric:tabular-nums; line-height:1.1; white-space:nowrap}
 .ttab{width:100%; table-layout:fixed; border-collapse:collapse; background:#fff; border:1px solid var(--bord); font-size:10px}
 .ttab th{background:var(--vert); color:#fff; font-size:7.5px; letter-spacing:0; text-transform:uppercase;
   font-weight:700; padding:5px 3px; text-align:left; vertical-align:bottom; line-height:1.15; white-space:nowrap}
@@ -378,7 +379,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <button class="btn" id="btnResp">Mode responsable<span class="arw">&#8250;</span></button>
     <button class="btn" id="btnDash" style="margin-top:8px" hidden>Tableau de bord<span class="arw">&#8250;</span></button>
     <div class="hint">Supprimer une fiche, une photo ou une tâche de la liste demande le code du responsable.
-    Les fiches restent dans <b>ce</b> téléphone : le mode responsable n'ouvre pas celles des autres téléphones.</div>
+    Chaque téléphone publie ses fiches ; le tableau de bord additionne celles de toute l'équipe.</div>
   </div>
 </section>
 
@@ -478,6 +479,34 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
         <button class="btn sm" id="btnSyncForget" style="margin-top:6px">Effacer le jeton</button>
       </div>
     </div>
+  </div>
+
+  <div class="sec" id="pubBlock">
+    <div class="h">Fiches publiées</div>
+    <div class="hint" id="pubEtat" style="margin-bottom:8px">Fiches publiées : —</div>
+    <div id="pubTokenBox" hidden>
+      <label class="lb" for="pubToken">Jeton GitHub (une seule fois, sur ce téléphone)</label>
+      <input type="text" id="pubToken" autocomplete="off" spellcheck="false" placeholder="Collez le jeton ici">
+      <button class="btn" id="btnPubToken" style="margin-top:8px">Enregistrer le jeton</button>
+      <div class="hint" id="pubTokenErr" hidden style="color:var(--rouge); font-weight:700; margin-top:6px"></div>
+      <div class="hint">Sans jeton, tout marche comme avant : la fiche reste dans ce téléphone, rien n'est bloqué.</div>
+    </div>
+    <div id="pubTokenOk" hidden>
+      <div class="hint" style="color:var(--vert); font-weight:700">Jeton enregistré : ce téléphone publie ses fiches.</div>
+    </div>
+    <div id="pubShareBox" hidden>
+      <div class="h" style="margin-top:14px">Envoyer le lien à un technicien</div>
+      <div class="hint" style="margin-bottom:8px">Le technicien ouvre le lien une seule fois : son téléphone reçoit le jeton et son nom.
+        Le jeton ne s'affiche jamais à l'écran.</div>
+      <div id="pubTechGrid" style="display:flex; flex-wrap:wrap; gap:6px"></div>
+      <div id="pubLienBox" hidden style="margin-top:10px">
+        <div class="adv" id="pubLienApercu"></div>
+        <button class="btn primary" id="btnPubLienShare" style="margin-top:8px">Envoyer par WhatsApp</button>
+        <button class="btn" id="btnPubLienCopy" style="margin-top:8px">Copier le lien</button>
+      </div>
+    </div>
+    <button class="btn" id="btnPubNow" style="margin-top:8px">Publier maintenant</button>
+    <div class="hint" id="pubLast" style="margin-top:6px"></div>
   </div>
 
   <div class="sec" id="preSend" hidden>
@@ -798,6 +827,12 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   <div class="sec">
     <div class="h">Pannes répétitives <span id="dashRepCnt"></span></div>
     <div id="dashRep"></div>
+  </div>
+  <div class="sec">
+    <div class="h">Fiches reçues <span id="dashSrcCnt"></span></div>
+    <div id="dashSrc"></div>
+    <button class="btn sm" id="btnDashReload" style="margin-top:8px">Relire les fiches des téléphones</button>
+    <div class="hint" id="dashSrcFoot"></div>
   </div>
   <div class="hint" id="dashFoot"></div>
 </section>
@@ -2954,6 +2989,7 @@ function validateFiche(){
   const k = FICHES.findIndex(x => x.id === F.id);
   if(k >= 0){ FICHES[k] = F; } else { FICHES.push(F); }
   lsSet(K_F, FICHES);
+  if(typeof pubMarquer === "function") pubMarquer();   /* publication en arriere-plan */
   lastSaved = F;
   F = null;
   clearDraft();
@@ -3233,6 +3269,7 @@ function markEnvoye(f){
   f.envoyePar = quiTxt();
   const k = FICHES.findIndex(x => x.id === f.id);
   if(k >= 0){ FICHES[k] = f; lsSet(K_F, FICHES); }
+  if(typeof pubMarquer === "function") pubMarquer();
   if(lastSaved === f && screen === "preview") majPreviewEtat(f);
 }
 $("btnEditFiche").onclick = () => {
@@ -3372,6 +3409,7 @@ function renderList(){
         (f.entries || []).forEach(purgePhotos);
         (f.travaux || []).forEach(purgePhotos);
         lsSet(K_F, FICHES);
+        if(typeof pubOublier === "function") pubOublier(f.id);
         renderList();
       };
       bar.appendChild(bOpen); bar.appendChild(bTxt);
@@ -3895,7 +3933,9 @@ async function renderDiag(){
     ["Dernier changement de technicien", moiLogTxt(), ""],
     ["Fiches enregistrées", String(FICHES.length), ""],
     ["Arrêts partagés", (typeof syncEtatTxt === "function" ? syncEtatTxt() : "—"), ""],
-    ["Version de l'application", "6 — 23/12/2026", ""]
+    ["Fiches publiées", (typeof pubEtatTxt === "function" ? pubEtatTxt() : "—"), ""],
+    ["Fiches des autres téléphones", (typeof pubRecuTxt === "function" ? pubRecuTxt() : "—"), ""],
+    ["Version de l'application", "8 — 23/12/2026", ""]
   ];
   $("diagRows").innerHTML = rows.map(r =>
     '<div class="drow"><span class="dk">' + esc(r[0]) + '</span><span class="dv ' + r[2] + '">' + esc(r[1]) + '</span></div>'
@@ -4242,7 +4282,7 @@ $("btnAddPdr").onclick = () => {
   });
 };
 
-/* ---------- tableau de bord (fiches de ce telephone) ---------- */
+/* ---------- tableau de bord : toutes les fiches de l'equipe ---------- */
 let DASH_PER = 7;
 function dashLimite(){
   if(!DASH_PER) return null;
@@ -4252,27 +4292,68 @@ function dashLimite(){
 function dashJours(){
   if(DASH_PER) return DASH_PER;
   const set = {};
-  FICHES.forEach(f => { if((f.entries || []).length) set[f.date] = 1; });
+  const noter = f => { if((f.entries || []).length) set[f.date] = 1; };
+  FICHES.forEach(noter);
+  if(typeof pubFiches === "function") pubFiches().forEach(o => noter(o.f));
   return Math.max(1, Object.keys(set).length);
 }
+let DASH_DOUBLONS = 0;
 function dashEntrees(){
   const lim = dashLimite();
   const out = [];
   const tout = FICHES.slice();
   /* la fiche en cours compte aussi : le responsable voit la journee en direct */
   if(F && (F.entries || []).length && !tout.some(x => x.id && x.id === F.id)) tout.push(F);
-  tout.forEach(f => {
+  const ajouter = (f, src) => {
     const d = new Date((f.date || "") + "T12:00:00");
     if(lim && !(d.getTime() >= lim.getTime())) return;
-    (f.entries || []).forEach(e => out.push({ f:f, e:e }));
+    (f.entries || []).forEach(e => out.push({ f:f, e:e, src:src || "" }));
+  };
+  tout.forEach(f => ajouter(f, ""));
+  /* les fiches publiees par les autres telephones */
+  if(typeof pubFiches === "function") pubFiches().forEach(o => ajouter(o.f, o.src));
+  /* le meme arret note sur deux telephones (meme jour, meme machine, meme panne,
+     memes heures) n'est compte qu'une fois */
+  const vus = {};
+  let doublons = 0;
+  const garde = out.filter(r => {
+    const e = r.e || {};
+    const k = (r.f.date || "") + "|" + (e.machine || "") + "|" + (e.panne || "") + "|" +
+              (e.debut || "") + "|" + (e.fin || "");
+    if(vus[k]){ doublons++; return false; }
+    vus[k] = 1;
+    return true;
   });
-  return out;
+  DASH_DOUBLONS = doublons;
+  return garde;
 }
 function dashLigne(nom){
   const rows = dashEntrees().filter(r => (r.e.ligne || "") === nom);
   const n = rows.length;
   const arr = rows.reduce((a, r) => a + (arretMin(r.e) || 0), 0);
   return { n:n, arr:arr, mttr:n ? Math.round(arr / n) : null };
+}
+function dashSources(){
+  if(!$("dashSrc")) return;
+  const dist = (typeof pubDist === "function") ? pubDist() : { at:"", fichiers:{} };
+  const moi = (typeof pubFichier === "function") ? pubFichier() : "";
+  /* les memes chiffres que le tableau : chaque arret compte une seule fois */
+  const par = {};
+  dashEntrees().forEach(r => { const k = r.src || ""; par[k] = (par[k] || 0) + 1; });
+  const lignes = [{ nom:"Ce téléphone", n:(par[""] || 0), at:"", moi:true }];
+  Object.keys(dist.fichiers || {}).forEach(nom => {
+    if(nom === moi) return;
+    const o = dist.fichiers[nom] || {};
+    lignes.push({ nom:(o.tech || nom), n:(par[o.tech || nom] || 0), at:(o.updated || ""), moi:false });
+  });
+  $("dashSrcCnt").textContent = lignes.length + " téléphone(s)";
+  $("dashSrc").innerHTML = lignes.map(l =>
+    '<div class="dcard"><div class="dl1"><span>' + esc(l.nom) + '</span><span>' + l.n + ' arrêt(s)</span></div>' +
+    '<div class="dl2"><span>' + (l.moi ? "fiches enregistrées ici" : "reçu " + (syncHeure(l.at) || "date inconnue")) +
+    '</span><span></span></div></div>').join("");
+  const at = dist.at ? syncHeure(dist.at) : "";
+  $("dashSrcFoot").textContent = at ? ("Dernière lecture des fiches des autres téléphones : " + at)
+                                    : "Les fiches des autres téléphones n'ont pas encore été lues.";
 }
 function dashRender(){
   const rows = dashEntrees();
@@ -4337,13 +4418,21 @@ function dashRender(){
     ? rep.map(k => '<div class="dcard"><div class="dl1"><span>' + esc(k) + '</span><span>' + parP[k].n + '×</span></div>' +
         '<div class="dl2"><span>' + esc(parP[k].mach) + '</span><span>' + esc(durTxt(parP[k].arr)) + ' au total</span></div></div>').join("")
     : '<div class="empty">Aucune panne répétée sur la période.</div>';
-  $("dashFoot").textContent = "Chiffres calculés sur les fiches enregistrées dans ce téléphone" +
+  dashSources();
+  $("dashFoot").textContent = "Chiffres calculés sur les fiches de tous les téléphones qui publient" +
+    (DASH_DOUBLONS ? " · " + DASH_DOUBLONS + " arrêt(s) noté(s) sur deux téléphones, compté(s) une fois" : "") +
     (drapeau ? " · " + drapeau + " arrêt(s) marqué(s) « panne répétitive » par le technicien" : "") +
     " · MTBF sur la base de 24 h d'ouverture par jour (" + jours + " jour(s)).";
 }
-$("btnDash").onclick = () => {
+$("btnDash").onclick = async () => {
   if(!RESP){ toast("Tableau de bord : mode responsable seulement."); return; }
-  segSet("dashPer", String(DASH_PER)); dashRender(); go("dash");
+  segSet("dashPer", String(DASH_PER));
+  dashRender();                 /* tout de suite, avec ce que ce telephone connait */
+  go("dash");
+  if(typeof pubCharger === "function"){
+    await pubCharger(true);     /* puis avec les fiches des autres telephones */
+    if(screen === "dash") dashRender();
+  }
 };
 
 (async function init(){
@@ -4361,7 +4450,7 @@ $("btnDash").onclick = () => {
   }
   updateRespChip();
   renderHome();
-  $("homeFoot").textContent = "Version 7 — 23/12/2026 · fonctionne sans Internet";
+  $("homeFoot").textContent = "Version 8 — 23/12/2026 · fonctionne sans Internet";
   if(typeof syncLire === "function") syncLire(true);
   envBanner();
   initHorsLigne();
@@ -4463,6 +4552,7 @@ function renderPre(){
   $("preOwner").hidden = !RESP;
   $("preSend").hidden = !RESP;
   if(typeof syncAfficher === "function") syncAfficher();
+  if(typeof pubAfficher === "function") pubAfficher();
   const items = preJour(d);
   const host = $("preList");
   host.innerHTML = "";
@@ -4908,6 +4998,360 @@ $("btnSyncRefresh").onclick = () => syncLire(false);
 document.addEventListener("visibilitychange", () => {
   if(!document.hidden && typeof syncLire === "function") syncLire(true);
 });
+
+
+/* ============================================================
+   PUBLICATION DES FICHES — une fiche par telephone
+   Chaque telephone publie ses fiches dans son propre fichier
+   fiches/<technicien>.json. Le tableau de bord du responsable
+   lit tous ces fichiers et additionne.
+   La publication se fait en arriere-plan : si le reseau ou le
+   jeton manque, la fiche reste dans le telephone et rien ne
+   s'affiche a l'ecran.
+   ============================================================ */
+const PUB_DIR = "fiches";
+const PUB_JOURS = 120;                    /* fiches gardees dans le fichier publie */
+const K_PUB = "ojo.pub.v1";
+const K_PUB_CACHE = "ojo.pub.cache.v1";
+let PUB = lsGet(K_PUB, { del:[], dernierEnvoi:"", dernierEnvoiErr:"", queue:false, dev:"" });
+let PUB_DIST = null;                      /* { at, fichiers:{ nom:{tech,updated,fiches:[]} } } */
+let PUB_ENVOI = false, PUB_LECT = false;
+
+function pubSlug(nom){
+  const s = sansAccent(String(nom || "")).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return s || "technicien";
+}
+function pubMoi(){ return (MOI && MOI.nom) ? MOI.nom : ""; }
+/* identifiant de CE telephone : deux telephones du meme technicien ne s'ecrasent pas */
+function pubDev(){
+  if(!PUB.dev){
+    PUB.dev = "d" + Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2, 6);
+    lsSet(K_PUB, PUB);
+  }
+  return PUB.dev;
+}
+function pubCle(f){ return ((f && f.dev) ? f.dev : "x") + "|" + ((f && f.id) ? f.id : ""); }
+function pubFichier(){ return pubSlug(pubMoi()) + ".json"; }
+function pubToken(){ return (SYNC.token || "").trim(); }
+function pubEntete(raw){
+  const h = { "Accept": raw ? "application/vnd.github.raw" : "application/vnd.github+json" };
+  const t = pubToken();
+  if(t) h["Authorization"] = "Bearer " + t;
+  return h;
+}
+function pubDansFenetre(f){
+  const t = Date.parse((f && f.date ? f.date : "") + "T12:00:00");
+  if(isNaN(t)) return true;
+  return (Date.now() - t) < PUB_JOURS * 86400000;
+}
+function pubE(e){
+  return { debut:(e.debut || ""), fin:(e.fin || ""),
+           duree:(e.duree === null || e.duree === undefined) ? null : e.duree,
+           machine:(e.machine || ""), panne:(e.panne || ""), ligne:(e.ligne || ""),
+           rep:(e.rep || ""), type:(e.type || ""), techs:fTechs(e).slice() };
+}
+function pubFiche(f){
+  return { id:(f.id || ""), dev:pubDev(), date:(f.date || ""), poste:(f.poste || ""), techs:fTechs(f),
+           cree:(f.cree || ""), envoye:(f.envoye || ""), visa:!!f.visa,
+           entries:(f.entries || []).map(pubE) };
+}
+function pubSnapshot(){
+  const loc = FICHES.filter(f => (f.entries || []).length && pubDansFenetre(f)).map(pubFiche);
+  return { v:1, tech:(pubMoi() || "technicien"), fichier:pubFichier(),
+           updated:new Date().toISOString(), del:(PUB.del || []).slice(-200), fiches:loc };
+}
+function pubEtatTxt(){
+  if(!pubToken()) return "pas encore (le jeton se colle une seule fois)";
+  if(PUB.dernierEnvoiErr) return "en attente — " + PUB.dernierEnvoiErr;
+  if(PUB.queue) return "en attente d'envoi";
+  if(PUB.dernierEnvoi) return "à jour " + syncHeure(PUB.dernierEnvoi);
+  return "prêt";
+}
+function pubRecuTxt(){
+  const d = pubDist();
+  const noms = Object.keys(d.fichiers || {});
+  if(!noms.length) return "aucune pour le moment";
+  const moi = pubFichier();
+  const autres = noms.filter(n => n !== moi);
+  let n = 0;
+  autres.forEach(k => n += ((d.fichiers[k] || {}).fiches || []).length);
+  return autres.length + " téléphone(s), " + n + " fiche(s)" + (d.at ? " · lu " + syncHeure(d.at) : "");
+}
+let PUB_LIEN = "";
+function pubLienPour(nom){
+  return location.origin + location.pathname + "#t=" + encodeURIComponent(pubToken()) +
+         "&n=" + encodeURIComponent(nom);
+}
+function pubAfficherLien(){
+  const box = $("pubShareBox");
+  if(!box) return;
+  const montre = !!(RESP && pubToken());
+  box.hidden = !montre;
+  if(!montre) return;
+  const g = $("pubTechGrid");
+  if(g && !g.childElementCount){
+    TECHS.filter(t => t !== ((MOI && MOI.nom) ? MOI.nom : "")).forEach(t => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "tname";
+      b.textContent = nomCourt(t);
+      b.onclick = () => {
+        PUB_LIEN = pubLienPour(t);
+        Array.from(g.children).forEach(x => x.classList.remove("sel"));
+        b.classList.add("sel");
+        if($("pubLienBox")) $("pubLienBox").hidden = false;
+        if($("pubLienApercu")) $("pubLienApercu").innerHTML =
+          "Lien prêt pour <b>" + esc(nomAff(t)) + "</b><br>" +
+          esc(location.host + location.pathname) + "<br>#t=••••••••&amp;n=" + esc(encodeURIComponent(t));
+      };
+      g.appendChild(b);
+    });
+  }
+}
+function pubAfficher(){
+  pubAfficherLien();
+  if(!$("pubEtat")) return;
+  $("pubEtat").textContent = "Fiches publiées : " + pubEtatTxt();
+  const t = !!pubToken();
+  if($("pubTokenBox")) $("pubTokenBox").hidden = t;
+  if($("pubTokenOk")) $("pubTokenOk").hidden = !t;
+  if($("pubLast")) $("pubLast").textContent = PUB.dernierEnvoi
+    ? "Dernier envoi : " + syncHeure(PUB.dernierEnvoi) + (PUB.dernierEnvoiErr ? " · échec : " + PUB.dernierEnvoiErr : "")
+    : (PUB.dernierEnvoiErr ? "Dernière tentative : échec (" + PUB.dernierEnvoiErr + ")" : "Pas encore publié.");
+}
+function pubMarquer(){
+  PUB.queue = true;
+  lsSet(K_PUB, PUB);
+  pubAfficher();
+  setTimeout(() => { pubEnvoyer(true); }, 400);   /* jamais devant le technicien */
+}
+function pubOublier(id){
+  if(!id) return;
+  const k = pubDev() + "|" + id;
+  PUB.del = (PUB.del || []).filter(x => x !== k);
+  PUB.del.push(k);
+  if(PUB.del.length > 200) PUB.del = PUB.del.slice(-200);
+  lsSet(K_PUB, PUB);
+  pubMarquer();
+}
+function pubFusionner(distant){
+  const loc = pubSnapshot();
+  const par = {};
+  if(distant){
+    try{
+      const d = JSON.parse(distant);
+      if(d && Array.isArray(d.fiches)) d.fiches.forEach(f => { if(f && f.id) par[pubCle(f)] = f; });
+    }catch(e){}
+  }
+  loc.fiches.forEach(f => { if(f.id) par[pubCle(f)] = f; });   /* ce telephone gagne, ses fiches seulement */
+  (PUB.del || []).forEach(k => { delete par[k]; });
+  let fiches = Object.keys(par).map(k => par[k]).filter(pubDansFenetre);
+  fiches.sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+  const out = { v:1, tech:loc.tech, fichier:loc.fichier, updated:loc.updated,
+                del:(PUB.del || []).slice(-200), fiches:fiches };
+  while(JSON.stringify(out).length > 700000 && out.fiches.length > 1) out.fiches.shift();
+  return out;
+}
+async function pubEnvoyer(silencieux){
+  if(PUB_ENVOI) return false;
+  const token = pubToken();
+  if(!token){ pubAfficher(); if(!silencieux) toast("Collez d'abord le jeton GitHub, une seule fois."); return false; }
+  PUB_ENVOI = true;
+  const b = $("btnPubNow"), txt = b ? b.textContent : "";
+  if(b && !silencieux){ b.disabled = true; b.textContent = "Publication..."; }
+  let ok = false;
+  try{
+    const api = "https://api.github.com/repos/" + SYNC_REPO + "/contents/" + PUB_DIR + "/" + pubFichier();
+    let sha = null, distant = "";
+    const r = await fetch(api + "?t=" + Date.now(), { headers:pubEntete(false), cache:"no-store" });
+    if(r.status === 200){
+      const j = await r.json();
+      sha = j.sha || null;
+      try{ distant = decodeURIComponent(escape(atob(String(j.content || "").replace(/\s/g, "")))); }catch(e){ distant = ""; }
+    }
+    else if(r.status === 401 || r.status === 403) throw new Error("jeton refusé par GitHub (" + r.status + ")");
+    else if(r.status !== 404) throw new Error("GitHub a répondu " + r.status);
+    const corps = pubFusionner(distant);
+    const put = { message:"Fiches " + (corps.tech || "technicien") + " " + todayISO(),
+                  content:btoa(unescape(encodeURIComponent(JSON.stringify(corps)))) };
+    if(sha) put.sha = sha;
+    const r2 = await fetch(api, { method:"PUT",
+      headers: Object.assign({ "Content-Type":"application/json" }, pubEntete(false)),
+      body: JSON.stringify(put) });
+    if(!r2.ok){ const t2 = await r2.text(); throw new Error("refus " + r2.status + " " + String(t2).slice(0, 60)); }
+    PUB.queue = false;
+    PUB.dernierEnvoi = new Date().toISOString();
+    PUB.dernierEnvoiErr = "";
+    ok = true;
+  }catch(e){
+    PUB.dernierEnvoiErr = (e && e.message) ? e.message : "réseau";
+    PUB.queue = true;
+    if(!silencieux) toast("Publication impossible : " + PUB.dernierEnvoiErr);
+  }finally{
+    PUB_ENVOI = false;
+    lsSet(K_PUB, PUB);
+    if(b){ b.disabled = false; b.textContent = txt; }
+    pubAfficher();
+  }
+  if(ok && !silencieux) toast("Fiches publiées : le responsable les voit.");
+  return ok;
+}
+function pubDist(){
+  if(PUB_DIST) return PUB_DIST;
+  const c = lsGet(K_PUB_CACHE, null);
+  return (c && c.fichiers) ? c : { at:"", fichiers:{} };
+}
+function pubFiches(){
+  const d = pubDist();
+  const moi = pubFichier();
+  const out = [];
+  Object.keys(d.fichiers || {}).forEach(nom => {
+    if(nom === moi) return;                  /* mes propres fiches sont deja ici */
+    const o = d.fichiers[nom] || {};
+    (o.fiches || []).forEach(f => { if(f && f.id) out.push({ f:f, src:(o.tech || nom) }); });
+  });
+  return out;
+}
+async function pubLireFichier(nom){
+  try{
+    const r = await fetch("https://api.github.com/repos/" + SYNC_REPO + "/contents/" + PUB_DIR + "/" + nom + "?t=" + Date.now(),
+      { headers:pubEntete(true), cache:"no-store" });
+    if(r.ok){ const t = await r.text(); if(t && t.indexOf("{") >= 0) return t; }
+  }catch(e){}
+  try{
+    const r2 = await fetch("./" + PUB_DIR + "/" + nom + "?t=" + Date.now(), { cache:"no-store" });
+    if(r2.ok){ const t2 = await r2.text(); if(t2 && t2.indexOf("{") >= 0) return t2; }
+  }catch(e){}
+  return "";
+}
+async function pubCharger(silencieux){
+  if(PUB_LECT) return pubDist();
+  PUB_LECT = true;
+  let noms = null;
+  try{
+    const r = await fetch("https://api.github.com/repos/" + SYNC_REPO + "/contents/" + PUB_DIR + "?t=" + Date.now(),
+      { headers:pubEntete(false), cache:"no-store" });
+    if(r.ok){
+      const j = await r.json();
+      if(Array.isArray(j)){
+        noms = [];
+        j.forEach(x => { if(x && x.name && /\.json$/i.test(x.name)) noms.push(x.name); });
+      }
+    } else if(r.status === 404){ noms = []; }
+  }catch(e){ noms = null; }
+  if(noms){
+    const fichiers = {};
+    const textes = await Promise.all(noms.map(nom => pubLireFichier(nom)));
+    noms.forEach((nom, i) => {
+      const t = textes[i];
+      if(!t) return;
+      try{
+        const j = JSON.parse(t);
+        if(j && Array.isArray(j.fiches)) fichiers[nom] = { tech:(j.tech || nom), updated:(j.updated || ""), fiches:j.fiches };
+      }catch(e){}
+    });
+    PUB_DIST = { at:new Date().toISOString(), fichiers:fichiers };
+    try{ lsSet(K_PUB_CACHE, PUB_DIST); }catch(e){}
+  } else {
+    const c = lsGet(K_PUB_CACHE, null);
+    PUB_DIST = (c && c.fichiers) ? c : { at:"", fichiers:{} };
+    if(!silencieux) toast("Pas de réseau : fiches des autres téléphones gardées en mémoire.");
+  }
+  PUB_LECT = false;
+  pubAfficher();
+  return PUB_DIST;
+}
+/* lien de preparation : le responsable envoie ce lien a chaque telephone
+   .../index.html#t=<jeton>&n=<technicien>  — une seule fois */
+function pubLien(){
+  const h = String(location.hash || "");
+  if(!h || h.length < 4) return false;
+  const q = {};
+  h.replace(/^#/, "").split("&").forEach(p => {
+    const i = p.indexOf("=");
+    if(i > 0) q[p.slice(0, i)] = decodeURIComponent(p.slice(i + 1));
+  });
+  let fait = false;
+  if(q.t && q.t.length >= 8){ SYNC.token = q.t.trim(); lsSet(K_SYNC, SYNC); fait = true; }
+  if(q.n){
+    const nom = q.n.trim();
+    const connu = TECHS.filter(t => String(t).toLowerCase() === nom.toLowerCase() ||
+                                    nomCourt(t).toLowerCase() === nom.toLowerCase())[0];
+    applyMoi(connu || nom);
+    fait = true;
+  }
+  if(fait){
+    try{ history.replaceState(null, "", location.pathname + location.search); }catch(e){}
+    toast("Téléphone préparé : les fiches se publient toutes seules.");
+  }
+  return fait;
+}
+function pubInit(){
+  pubAfficher();
+  pubLien();
+  if(PUB.queue && pubToken()) setTimeout(() => { pubEnvoyer(true); }, 1200);
+}
+$("btnPubNow").onclick = () => pubEnvoyer(false);
+if($("btnPubLienShare")) $("btnPubLienShare").onclick = async () => {
+  if(!PUB_LIEN){ toast("Choisissez d'abord le technicien."); return; }
+  const txt = "Ouvre ce lien une seule fois sur ton téléphone, l'application se prépare toute seule : " + PUB_LIEN;
+  if(navigator.share){
+    try{ await navigator.share({ title:"Fiche OJO", text:txt }); return; }
+    catch(e){ return; }
+  }
+  copyText(PUB_LIEN);
+};
+if($("btnPubLienCopy")) $("btnPubLienCopy").onclick = () => {
+  if(!PUB_LIEN){ toast("Choisissez d'abord le technicien."); return; }
+  copyText(PUB_LIEN);
+};
+$("btnPubToken").onclick = async () => {
+  const v = ($("pubToken").value || "").trim();
+  const err = $("pubTokenErr");
+  err.hidden = true;
+  if(v.length < 8){ err.hidden = false; err.textContent = "Le jeton est trop court : copiez le jeton entier."; return; }
+  const btn = $("btnPubToken"), old = btn.textContent;
+  btn.disabled = true; btn.textContent = "Vérification...";
+  let res = { ok:false, msg:"" };
+  try{
+    const r = await fetch("https://api.github.com/repos/" + SYNC_REPO,
+      { headers:{ "Authorization":"Bearer " + v, "Accept":"application/vnd.github+json" }, cache:"no-store" });
+    if(r.status === 200){
+      let j = {};
+      try{ j = await r.json(); }catch(e){}
+      if(j.permissions && j.permissions.push === false)
+        res = { ok:false, msg:"GitHub accepte le jeton, mais il n'a pas le droit d'écrire dans le dépôt (Contents : Read and write manquant)." };
+      else res = { ok:true, msg:"" };
+    }
+    else if(r.status === 401) res = { ok:false, msg:"GitHub refuse ce jeton (401). Il est peut-être incomplet, expiré ou révoqué." };
+    else if(r.status === 403) res = { ok:false, msg:"Jeton sans les droits nécessaires (403). Il faut Contents : Read and write sur ce dépôt." };
+    else if(r.status === 404) res = { ok:false, msg:"Ce jeton ne donne pas accès au dépôt " + SYNC_REPO + " (404)." };
+    else res = { ok:false, msg:"GitHub a répondu " + r.status + ". Jeton non enregistré." };
+  }catch(e){ res = { ok:false, msg:"Pas de réseau : impossible de vérifier le jeton. Réessayez avec Internet." }; }
+  btn.disabled = false; btn.textContent = old;
+  if(!res.ok){ err.hidden = false; err.textContent = res.msg; toast("Jeton non enregistré."); return; }
+  SYNC.token = v;
+  SYNC.dernierEnvoiErr = "";
+  lsSet(K_SYNC, SYNC);
+  PUB.dernierEnvoiErr = "";
+  lsSet(K_PUB, PUB);
+  $("pubToken").value = "";
+  pubAfficher();
+  if(typeof syncAfficher === "function") syncAfficher();
+  toast("Jeton vérifié et enregistré sur ce téléphone.");
+  pubEnvoyer(true);
+};
+if($("btnDashReload")) $("btnDashReload").onclick = async () => {
+  await pubCharger(false);
+  dashRender();
+  toast("Fiches relues.");
+};
+window.addEventListener("online", () => { if(PUB.queue && pubToken()) pubEnvoyer(true); });
+document.addEventListener("visibilitychange", () => {
+  if(!document.hidden && PUB.queue && pubToken()) pubEnvoyer(true);
+});
+setInterval(() => { if(PUB.queue && pubToken() && !PUB_ENVOI) pubEnvoyer(true); }, 300000);
+setTimeout(pubInit, 60);
 
 </script>
 </body>
