@@ -75,6 +75,8 @@ button{font-family:inherit}
 .btn.sm{min-height:46px; font-size:15px}
 .btn.wide{justify-content:center}
 .grid2{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+.grid3{display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px}
+#modeGrid .btn{font-size:15px; padding-left:6px; padding-right:6px; white-space:nowrap}
 .grid2 .btn{justify-content:center; min-height:64px; font-size:18px}
 .sel{border-color:var(--vert); background:var(--vert3); box-shadow:inset 0 0 0 1px var(--vert)}
 .mach{justify-content:flex-start}
@@ -442,6 +444,14 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
       <button class="btn" data-poste="23h00">23h00</button>
     </div>
 
+    <label class="lb">Type de fiche</label>
+    <div class="grid3" id="modeGrid">
+      <button class="btn" data-mode="arret">Arrêt</button>
+      <button class="btn" data-mode="ligneoff">Ligne OFF</button>
+      <button class="btn" data-mode="cf">CF</button>
+    </div>
+    <div class="hint" id="modeHint" style="margin-bottom:12px"></div>
+
     <label class="lb">Technicien(s)</label>
     <div class="tgrid" id="fTechGrid"></div>
     <div class="hint" id="fTechHint"></div>
@@ -454,7 +464,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   <div class="fh" id="ficheHead"></div>
   <div class="tot" id="ficheTot"></div>
 
-  <div class="sec" style="margin-top:14px">
+  <div class="sec" style="margin-top:14px" id="entSec">
     <div class="h">Arrêts du poste <span id="entCount"></span></div>
     <div id="entTable" style="margin-bottom:10px"></div>
     <div id="entryList"></div>
@@ -463,8 +473,9 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div class="hint" id="ficheHint"></div>
   </div>
 
-  <div class="sec">
-    <div class="h">Travaux CIP / Ligne OFF <span id="travCount"></span></div>
+  <div class="sec" id="travSec" style="margin-top:14px">
+    <div class="h" id="travHead">Travaux CIP / Ligne OFF <span id="travCount"></span></div>
+    <button class="btn" id="btnTravMach" hidden style="margin-bottom:10px">Machine<span class="arw">&#8250;</span></button>
     <div id="travList"></div>
     <button class="btn" id="btnAddTrav">+ Ajouter un travail</button>
     <div class="hint" id="travHint"></div>
@@ -1704,7 +1715,9 @@ const TITLES = {
   mag:"Magasin — PDR"
 };
 function go(s, push){
-  if(!MOI || !MOI.nom) s = "qui";     /* pas de nom sur ce telephone : rien d'autre ne s'ouvre */
+  /* pas de nom sur ce telephone : rien d'autre ne s'ouvre.
+     En mode service, c'est le code personnel qui donne le nom : on ouvre l'ecran du code. */
+  if(!MOI || !MOI.nom) s = apiActif() ? "moi" : "qui";
   if(s === "dash" && !RESP) return;   /* tableau de bord : responsable seulement */
   if(s === "jour" && !RESP) return;   /* detail d'une journee : responsable seulement */
   if(s === "mag" && !MAG) return;     /* magasin : code magasin seulement */
@@ -1854,7 +1867,23 @@ $("btnList").onclick = () => { renderList(); go("list"); impAuto(); };
    NOUVELLE FICHE
    ============================================================ */
 let selPoste = "";
+let selMode = "arret";        /* arret | ligneoff | cf */
 let startEdit = false;
+const MODES = { arret:"Arrêt", ligneoff:"Ligne OFF", cf:"CF" };
+function modeTxt(m){ return MODES[m] || MODES.arret; }
+function markMode(){
+  document.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("sel", b.dataset.mode === selMode));
+  const h = $("modeHint");
+  if(!h) return;
+  h.innerHTML = selMode === "arret"
+    ? "Un arrêt = une panne avec son heure de début et de fin. La cause est obligatoire."
+    : (selMode === "ligneoff"
+      ? "Ligne OFF : le technicien choisit la machine et note les travaux qu'il a faits. Aucun arrêt à saisir."
+      : "CF (changement de format) : le technicien choisit la machine et note les travaux qu'il a faits. Aucun arrêt à saisir.");
+}
+document.querySelectorAll("[data-mode]").forEach(b => {
+  b.onclick = () => { selMode = b.dataset.mode; markMode(); };
+});
 function openStart(edit){
   startEdit = !!edit && !!F;
   $("startHead").textContent = startEdit ? "Corriger la fiche" : "Nouvelle fiche de poste";
@@ -1862,7 +1891,9 @@ function openStart(edit){
   $("fDate").disabled = startEdit;
   $("fDate").value = startEdit ? F.date : todayISO();
   selPoste = startEdit ? F.poste : (SET.poste || "");
+  selMode = startEdit ? (F.mode || "arret") : "arret";
   markPoste();
+  markMode();
   pickFiche.set(startEdit ? fTechs(F).slice()
     : (MOI && MOI.nom ? [MOI.nom] : (SET.techs && SET.techs.length ? SET.techs : (SET.tech ? [SET.tech] : []))));
   if($("startMoi")) $("startMoi").innerHTML = (MOI && MOI.nom)
@@ -1943,6 +1974,8 @@ $("btnStart").onclick = () => {
     const d = [];
     if(F.poste !== selPoste) d.push("poste " + F.poste + " -> " + selPoste);
     if(techRaw(fTechs(F)) !== techRaw(techs)) d.push("technicien(s) " + (techTxt(fTechs(F)) || "-") + " -> " + techTxt(techs));
+    if((F.mode || "arret") !== selMode) d.push("type " + modeTxt(F.mode) + " -> " + modeTxt(selMode));
+    F.mode = selMode;
     F.poste = selPoste; F.techs = techs.slice(); F.tech = techs[0];
     if(d.length) logModif(d.join(", "));
     saveDraft(); renderFiche(); setStack(["home","fiche"], "fiche");
@@ -1952,6 +1985,7 @@ $("btnStart").onclick = () => {
   }
   SET.poste = selPoste; SET.techs = techs.slice(); SET.tech = techs[0]; lsSet(K_SET, SET);
   F = emptyFiche(date, selPoste, techs);
+  F.mode = selMode;
   F.id = "FP-" + date.replace(/-/g,"") + "-" + pad2(nextSeq(date));
   saveDraft();
   renderFiche();
@@ -1969,8 +2003,11 @@ $("btnStart").onclick = () => {
    ============================================================ */
 function renderFiche(){
   if(!F) return;
+  const mode = F.mode || "arret";
+  const off = mode !== "arret";
   $("ficheHead").innerHTML =
     '<div class="r"><span class="k">N°</span><span class="v">' + esc(F.id) + ' <span class="man">' + CODE_MAN + '</span></span></div>' +
+    '<div class="r"><span class="k">Type</span><span class="v">' + esc(modeTxt(mode)) + '</span></div>' +
     '<div class="r"><span class="k">Date</span><span class="v">' + esc(isoToFR(F.date)) + '</span></div>' +
     '<div class="r"><span class="k">Poste</span><span class="v">' + esc(F.poste) +
       '<button class="lnk" id="btnEditFicheHead">Modifier</button></span></div>' +
@@ -1981,9 +2018,20 @@ function renderFiche(){
   const ebh = $("btnEditFicheHead");
   if(ebh) ebh.onclick = () => openStart(true);
   const tot = totalMin(F);
-  $("ficheTot").innerHTML =
-    '<div><div class="n">' + F.entries.length + '</div><div class="l">Arrêts</div></div>' +
-    '<div><div class="n">' + esc(durTxt(tot)) + '</div><div class="l">Temps d\'arrêt</div></div>';
+  $("ficheTot").innerHTML = off
+    ? '<div><div class="n">' + (F.travaux || []).length + '</div><div class="l">Travaux</div></div>' +
+      '<div><div class="n">' + esc(durTxt(totalTrav(F))) + '</div><div class="l">Temps travaillé</div></div>'
+    : '<div><div class="n">' + F.entries.length + '</div><div class="l">Arrêts</div></div>' +
+      '<div><div class="n">' + esc(durTxt(tot)) + '</div><div class="l">Temps d\'arrêt</div></div>';
+  /* en Ligne OFF / CF : pas d'arret du tout, la machine et les travaux prennent la place */
+  if($("entSec")) $("entSec").hidden = off;
+  if($("travHead")) $("travHead").innerHTML = (off ? ("Travaux pendant " + modeTxt(mode)) : "Travaux CIP / Ligne OFF") +
+    ' <span id="travCount"></span>';
+  if($("btnTravMach")){
+    $("btnTravMach").hidden = !off;
+    $("btnTravMach").innerHTML = 'Machine : <b>' + esc(F.travMachine || "à choisir") + '</b><span class="arw">&#8250;</span>';
+    $("btnTravMach").onclick = () => { TRAV_MACH = true; go("machine"); };
+  }
   /* tableau récapitulatif : une ligne par arrêt, la validation visible */
   const tt = $("entTable");
   if(tt){
@@ -2042,14 +2090,17 @@ function renderFiche(){
   const th = $("travList");
   th.innerHTML = "";
   const trav = F.travaux || [];
-  $("travCount").textContent = trav.length ? trav.length + " travail(x) · " + durTxt(totalTrav(F)) : "";
+  $("travCount").textContent = trav.length ? durTxt(totalTrav(F)) : "";
   if(!trav.length){
-    th.innerHTML = '<div class="empty" style="padding:18px 10px">Aucun travail noté pendant un CIP ou une ligne OFF.</div>';
+    th.innerHTML = '<div class="empty" style="padding:18px 10px">' +
+      (off ? "Aucun travail noté pour le moment. Touchez « + Ajouter un travail »."
+           : "Aucun travail noté pendant un CIP ou une ligne OFF.") + '</div>';
   } else {
     trav.forEach((t, i) => {
       const b = document.createElement("button");
       b.className = "ent";
       b.innerHTML = '<div class="l1"><span class="tk">' + esc(t.tache) + '</span><span class="tm">' + esc(durTxt(+t.duree || 0)) + '</span></div>' +
+        (t.machine ? '<div class="l2">' + esc(t.machine) + '</div>' : '') +
         (t.remarque ? '<div class="l2">' + esc(t.remarque) + '</div>' : '') +
         (t.technicien || (t.techs && t.techs.length) ? '<div class="l2">' + esc(techTxt(fTechs(t))) + '</div>' : '') +
         '<div class="mod">Modifier</div>';
@@ -2072,13 +2123,16 @@ function renderFiche(){
   $("ficheHint").textContent = F.entries.length
     ? "Touchez un arrêt, ou « Modifier », pour le corriger. Le PDF reprend les valeurs corrigées."
     : "";
-  $("btnClose").disabled = !F.entries.length;
+  $("btnClose").disabled = !(F.entries.length || (F.travaux || []).length);   /* une fiche Ligne OFF / CF n'a que des travaux */
 }
 $("btnAdd").onclick = () => addEntry();
 $("btnPreHome").onclick = () => openPre(todayISO());
 $("btnPreFiche").onclick = () => openPre(todayISO());
 $("btnClose").onclick = () => {
-  if(!F || !F.entries.length){ toast("Ajoutez au moins un arrêt."); return; }
+  if(!F || (!F.entries.length && !(F.travaux || []).length)){
+    toast((F && (F.mode || "arret") !== "arret") ? "Ajoutez au moins un travail." : "Ajoutez au moins un arrêt.");
+    return;
+  }
   openClose();
 };
 
@@ -2329,7 +2383,8 @@ async function buildFichePDF(f){
   doc.text("RAPPORT JOURNALIER MAINTENANCE", PM + 14, y - 22, 13.5, true, CLR.blanc);
   doc.text("OJO Industriel Settat — service maintenance", PM + 14, y - 37, 7.6, false, CLR.vertClair);
   doc.text("N° " + f.id + "   ·   " + CODE_MAN, PM + PCW - 14, y - 22, 9.5, true, CLR.blanc, "right", 0);
-  doc.text("Poste " + f.poste + "   ·   " + isoToFR(f.date), PM + PCW - 14, y - 37, 7.6, false, CLR.vertClair, "right", 0);
+  doc.text("Poste " + f.poste + ((f.mode && f.mode !== "arret") ? "  ·  " + modeTxt(f.mode) : "") +
+           "   ·   " + isoToFR(f.date), PM + PCW - 14, y - 37, 7.6, false, CLR.vertClair, "right", 0);
   y -= bandH;
 
   if(f.envoye && (f.modifs || []).some(m => m.at > f.envoye)){
@@ -2568,11 +2623,15 @@ async function buildFichePDF(f){
   if((f.travaux || []).length){
     need(46);
     doc.rect(PM, y - 20, PCW, 20, CLR.vert);
-    doc.text("TRAVAUX PENDANT CIP / LIGNE OFF", PM + 12, y - 13.5, 8.6, true, CLR.blanc);
+    const titreTrav = (f.mode === "cf") ? "TRAVAUX PENDANT CF"
+                     : (f.mode === "ligneoff") ? "TRAVAUX PENDANT LIGNE OFF"
+                     : "TRAVAUX PENDANT CIP / LIGNE OFF";
+    doc.text(titreTrav, PM + 12, y - 13.5, 8.6, true, CLR.blanc);
     doc.text(durTxt(totalTrav(f)), PM + PCW - 12, y - 13.5, 8.6, true, CLR.blanc, "right", 0);
     y -= 20;
     f.travaux.forEach((t, i) => {
-      cardBlock(i + 1, t.tache, t.remarque || "", durTxt(+t.duree || 0), "", [], []);
+      cardBlock(i + 1, t.tache, (t.machine ? t.machine + (t.remarque ? " — " : "") : "") + (t.remarque || ""),
+                durTxt(+t.duree || 0), "", [], []);
     });
   }
 
@@ -2787,7 +2846,14 @@ function editEntry(i){
   cur = JSON.parse(JSON.stringify(F.entries[i]));
   openEntry();
 }
+let TRAV_MACH = false;         /* on choisit la machine des travaux (Ligne OFF / CF) */
 function pickMachine(m){
+  if(TRAV_MACH){
+    TRAV_MACH = false;
+    if(F){ F.travMachine = m; saveDraft(); renderFiche(); }
+    setStack(["home","fiche"], "fiche");
+    return;
+  }
   if(PREP.mode){
     PREP.machine = m; PREP.panne = null;
     PREP.mode = false; prepMachineUIoff(); preRecap(); renderPre(); go("pre", false);
@@ -2959,6 +3025,16 @@ function saveEntry(){
     return;
   }
   if(!cur.machine || !cur.panne){ toast("Choisissez la machine et la panne."); return; }
+  if(!(cur.cause || "").trim()){
+    toast("Choisissez la cause de la panne (ou « Non déterminée »).");
+    const bc = $("btnCause");
+    if(bc) bc.scrollIntoView({ block:"center" });
+    openChoice("Cause de la panne", CAUSES, "", v => {
+      if(!cur) return;
+      cur.cause = v; $("causeVal").textContent = v;
+    });
+    return;
+  }
   if(!cur.debut || !cur.fin){ toast("Entrez l'heure de début et de fin."); return; }
   const e = {
     debut:cur.debut, fin:cur.fin, duree:durMin(cur.debut, cur.fin),
@@ -3269,7 +3345,8 @@ function ficheHTML(f){
   p.push('</div><div class="d-meta">');
   p.push('N° <b>' + esc(f.id) + '</b> · <b>' + CODE_MAN + '</b><br>');
   p.push('Date : <b>' + esc(isoToFR(f.date)) + '</b><br>');
-  p.push('Poste : <b>' + esc(f.poste) + '</b><br>');
+  p.push('Poste : <b>' + esc(f.poste) + '</b>' +
+    ((f.mode && f.mode !== "arret") ? ' · <b>' + esc(modeTxt(f.mode)) + '</b>' : '') + '<br>');
   p.push('Technicien(s) : <b>' + esc(techTxt(fTechs(f))) + '</b>');
   p.push('</div></div>');
   if(corrigeApresEnvoi(f)){
@@ -3321,7 +3398,8 @@ function ficheHTML(f){
   p.push('<td colspan="3">' + f.entries.length + ' arrêt(s)</td></tr>');
   p.push('</tbody></table>');
   if(f.travaux && f.travaux.length){
-    p.push('<div class="d-sub">Travaux pendant CIP / Ligne OFF</div>');
+    p.push('<div class="d-sub">' + ((f.mode === "cf") ? "Travaux pendant CF"
+      : (f.mode === "ligneoff") ? "Travaux pendant Ligne OFF" : "Travaux pendant CIP / Ligne OFF") + '</div>');
     p.push('<table class="d-tab"><thead><tr>');
     p.push('<th style="width:7mm">N°</th><th>Tâche</th><th style="width:15mm">Durée</th>');
     p.push('<th style="width:42mm">Remarque</th><th style="width:24mm">Technicien</th>');
@@ -3329,13 +3407,14 @@ function ficheHTML(f){
     f.travaux.forEach((t, i) => {
       p.push('<tr>');
       p.push('<td class="num">' + (i+1) + '</td>');
-      p.push('<td>' + esc(t.tache) + '</td>');
+      p.push('<td>' + esc(t.tache) + (t.machine ? ' <span style="color:#555">(' + esc(t.machine) + ')</span>' : '') + '</td>');
       p.push('<td class="num">' + esc(durTxt(+t.duree || 0)) + '</td>');
       p.push('<td class="work">' + (t.remarque ? esc(t.remarque) : '—') + '</td>');
       p.push('<td>' + esc(techTxt(fTechs(t))) + '</td>');
       p.push('</tr>');
     });
-    p.push('<tr class="sum"><td colspan="2">TOTAL CIP / LIGNE OFF</td>');
+    p.push('<tr class="sum"><td colspan="2">TOTAL ' + ((f.mode === "cf") ? "CF"
+      : (f.mode === "ligneoff") ? "LIGNE OFF" : "CIP / LIGNE OFF") + '</td>');
     p.push('<td class="num">' + esc(durTxt(totalTrav(f))) + '</td>');
     p.push('<td colspan="2">' + f.travaux.length + ' travail(x)</td></tr>');
     p.push('</tbody></table>');
@@ -3355,7 +3434,8 @@ function ficheText(f){
   const L = [];
   L.push("*RAPPORT JOURNALIER MAINTENANCE — OJO SETTAT*");
   L.push("N° : " + f.id + " · " + CODE_MAN);
-  L.push("Date : " + isoToFR(f.date) + " — Poste : " + f.poste);
+  L.push("Date : " + isoToFR(f.date) + " — Poste : " + f.poste +
+    ((f.mode && f.mode !== "arret") ? " — " + modeTxt(f.mode) : ""));
   L.push("Technicien(s) : " + techTxt(fTechs(f)));
   L.push("");
   f.entries.forEach((e, i) => {
@@ -3998,6 +4078,9 @@ function saveTravail(){
   if(!d || d <= 0 || d > 1440){ toast("Entrez la durée en minutes."); $("tDuree").focus(); return; }
   const t = { tache:tsel, duree:d, remarque:$("tRemarque").value.trim(), techs:pickTrav.get(),
               photos:(tPhotos || []).slice() };
+  const mTrav = (F && (F.mode || "arret") !== "arret") ? (F.travMachine || "") : "";
+  if(mTrav) t.machine = mTrav;
+  else if(TEDIT >= 0 && F.travaux[TEDIT] && F.travaux[TEDIT].machine) t.machine = F.travaux[TEDIT].machine;
   if(TEDIT >= 0){
     const o = F.travaux[TEDIT] || {};
     const d = [];
@@ -4046,6 +4129,8 @@ function renderMoi(){
     : "Code perdu : demandez-le au responsable maintenance.";
   $("moiErr").textContent = "";
   $("moiCode").value = "";
+  /* un code magasin contient des lettres : le clavier doit les donner */
+  try{ $("moiCode").setAttribute("inputmode", apiActif() ? "text" : "numeric"); }catch(e){}
 }
 function renderQui(){
   const host = $("quiGrid");
@@ -4094,6 +4179,30 @@ $("btnMoiChange").onclick = () => openMoi("home");
 $("btnMoiOk").onclick = async () => {
   const v = $("moiCode").value.trim();
   if(!v){ $("moiErr").textContent = "Entrez votre code."; return; }
+  /* mode service : c'est le service qui vérifie le code et rend le nom */
+  if(apiActif()){
+    const b = $("btnMoiOk"); b.disabled = true;
+    $("moiErr").textContent = "";
+    try{
+      const id = await apiAuth(v);
+      API = { url:apiUrl(), code:v, tech:id.tech, nom:id.nom, role:id.role };
+      apiSave();
+      API_CACHE = { at:0, fichiers:null, err:"" };
+      $("moiCode").value = "";
+      RESP = (id.role === "responsable");
+      updateRespChip();
+      applyMoi(id.nom, true);
+      if(id.role === "magasin" && typeof openMag === "function") openMag();
+      else if(RESP) impAuto();
+      else if(PUB.fmt !== PUB_FMT || pubARepublier()){ PUB.queue = true; lsSet(K_PUB, PUB); }
+      return;
+    }catch(e){
+      $("moiErr").textContent = "Code refusé : " + ((e && e.message) || "service injoignable") + ".";
+      $("moiCode").value = "";
+      $("moiCode").focus();
+      return;
+    }finally{ b.disabled = false; }
+  }
   const nom = CODES[v];
   if(nom){ applyMoi(nom); return; }
   /* le code du responsable ouvre l'application à son nom et ouvre ses droits */
@@ -5777,7 +5886,7 @@ document.addEventListener("visibilitychange", () => {
    ============================================================ */
 const PUB_DIR = "fiches";
 const PUB_INDEX = "index.json";
-const PUB_FMT = 3;                        /* version du format publie : 3 = pieces detaillees (designation, reference, quantite, bon) */
+const PUB_FMT = 4;                        /* version du format publie : 4 = ajoute le type de fiche (arret / ligne OFF / CF) et les travaux */
 const PUB_JOURS = 120;                    /* fiches gardees dans le fichier publie */
 const K_PUB = "ojo.pub.v1";
 const K_PUB_CACHE = "ojo.pub.cache.v1";
@@ -5798,6 +5907,62 @@ function pubDev(){
   }
   return PUB.dev;
 }
+/* ============================================================
+   SERVICE OJO — Worker Cloudflare + D1 (mode « service »)
+   Tant que l'adresse du service est vide, l'application se comporte
+   exactement comme avant : publication GitHub, lien de configuration,
+   jeton collé une fois. Dès que l'adresse est renseignée, le téléphone
+   passe par le service : un code personnel, et plus aucun jeton.
+   ============================================================ */
+const API_URL_DEFAUT = "";   /* ex. « https://ojo-fiches.jamal.workers.dev » — rempli au déploiement */
+const K_API = "ojo.api.v1";
+const API_VIDE = { url:"", code:"", tech:"", nom:"", role:"" };
+let API = Object.assign({}, API_VIDE, lsGet(K_API, null) || {});
+let API_CACHE = { at:0, fichiers:null, err:"" };
+function apiUrl(){ return String(API.url || API_URL_DEFAUT || "").replace(/\/+$/, ""); }
+function apiActif(){ return !!apiUrl(); }
+function apiSave(){ lsSet(K_API, API); }
+function apiOublier(){ API = Object.assign({}, API_VIDE, { url:API.url || API_URL_DEFAUT }); apiSave(); API_CACHE = { at:0, fichiers:null, err:"" }; }
+function apiEntete(){ const h = { "Content-Type":"application/json" }; if(API.code) h.Authorization = "Bearer " + API.code; return h; }
+async function apiFetch(chemin, options){
+  const o = options || {};
+  let r;
+  try{
+    r = await fetch(apiUrl() + chemin, { method:o.method || "GET", headers:apiEntete(),
+      body:o.body, cache:"no-store" });
+  }catch(e){ throw new Error("service injoignable"); }
+  let j = null;
+  try{ j = await r.json(); }catch(e){ j = null; }
+  if(!r.ok) throw new Error((j && j.erreur) ? j.erreur : ("service " + r.status));
+  return j || {};
+}
+/* le code personnel est vérifié par le service : il donne le nom, et les droits */
+async function apiAuth(code){
+  const j = await apiFetch("/v1/auth", { method:"POST", body:JSON.stringify({ code:String(code || "").trim() }) });
+  return { tech:j.tech || "", nom:j.nom || "", role:j.role || "technicien" };
+}
+/* toutes les fiches publiées, en une seule lecture (responsable, magasin) */
+async function apiFichiers(force){
+  if(!force && API_CACHE.fichiers && (Date.now() - API_CACHE.at) < 20000) return API_CACHE.fichiers;
+  let out = {};
+  if(API.role === "technicien" && API.tech){
+    const j = await apiFetch("/v1/fiches/" + encodeURIComponent(API.tech));
+    out[API.tech + ".json"] = { tech:(j.tech || API.tech), updated:(j.updated || ""), del:(j.del || []), fiches:(j.fiches || []) };
+  }else{
+    const j = await apiFetch("/v1/tout");
+    const f = j.fichiers || {};
+    Object.keys(f).forEach(nom => { out[nom] = { tech:(f[nom].tech || nom), updated:(f[nom].updated || ""),
+      del:(f[nom].del || []), fiches:(f[nom].fiches || []) }; });
+  }
+  API_CACHE = { at:Date.now(), fichiers:out, err:"" };
+  return out;
+}
+async function apiPublier(){
+  const corps = pubSnapshot();
+  return await apiFetch("/v1/fiches", { method:"POST",
+    body:JSON.stringify({ v:1, fmt:PUB_FMT, fiches:corps.fiches, del:corps.del }) });
+}
+function pubPret(){ return apiActif() ? !!API.code : !!pubToken(); }
 function pubCle(f){ return ((f && f.dev) ? f.dev : "x") + "|" + ((f && f.id) ? f.id : ""); }
 function pubFichier(){ return pubSlug(pubMoi()) + ".json"; }
 function pubToken(){ return (SYNC.token || "").trim(); }
@@ -5842,23 +6007,30 @@ function pubE(e){
 function pubFiche(f){
   return { id:(f.id || ""), dev:pubDev(), date:(f.date || ""), poste:(f.poste || ""), techs:fTechs(f),
            cree:(f.cree || ""), envoye:(f.envoye || ""), visa:!!f.visa,
-           entries:(f.entries || []).map(pubE) };
+           mode:(f.mode || "arret"), travMachine:(f.travMachine || ""),
+           entries:(f.entries || []).map(pubE),
+           travaux:(f.travaux || []).map(t => ({ tache:String(t.tache || "").slice(0, 120),
+             duree:(+t.duree || 0), machine:(t.machine || f.travMachine || ""),
+             remarque:String(t.remarque || "").slice(0, 300), techs:fTechs(t).slice(),
+             nph:((t.photos || []).length) })) };
 }
 function pubSnapshot(){
   /* une fiche recue d'un autre telephone ne se republie jamais depuis cet appareil */
-  const loc = FICHES.filter(f => !f.imp && (f.entries || []).length && pubDansFenetre(f)).map(pubFiche);
+  const loc = FICHES.filter(f => !f.imp && ((f.entries || []).length || (f.travaux || []).length) && pubDansFenetre(f)).map(pubFiche);
   return { v:1, fmt:PUB_FMT, tech:(pubMoi() || "technicien"), fichier:pubFichier(),
            updated:new Date().toISOString(), del:(PUB.del || []).slice(-200), fiches:loc };
 }
 function pubEtatCourt(){
-  if(!pubToken()) return "Pas encore activé : le responsable doit envoyer le lien à ce téléphone. En attendant, les fiches restent dans le téléphone.";
+  if(!pubPret()) return apiActif()
+    ? "Pas encore activé : entrez votre code personnel. En attendant, les fiches restent dans le téléphone."
+    : "Pas encore activé : le responsable doit envoyer le lien à ce téléphone. En attendant, les fiches restent dans le téléphone.";
   if(PUB.dernierEnvoiErr) return "en attente — réessai automatique dès que le réseau revient";
   if(PUB.queue) return "en attente d'envoi";
   if(PUB.dernierEnvoi) return "à jour " + syncHeure(PUB.dernierEnvoi);
   return "prêt";
 }
 function pubEtatTxt(){
-  if(!pubToken()) return "pas encore (le jeton se colle une seule fois)";
+  if(!pubPret()) return apiActif() ? "pas encore (le code personnel se saisit une fois)" : "pas encore (le jeton se colle une seule fois)";
   if(PUB.dernierEnvoiErr) return "en attente — " + PUB.dernierEnvoiErr;
   if(PUB.queue) return "en attente d'envoi";
   if(PUB.dernierEnvoi) return "à jour " + syncHeure(PUB.dernierEnvoi);
@@ -5882,7 +6054,7 @@ function pubLienPour(nom){
 function pubAfficherLien(){
   const box = $("pubShareBox");
   if(!box) return;
-  const montre = !!(RESP && pubToken());
+  const montre = !!(RESP && pubToken() && !apiActif());
   box.hidden = !montre;
   if(!montre) return;
   const g = $("pubTechGrid");
@@ -5908,12 +6080,12 @@ function pubAfficherLien(){
 function pubAfficher(){
   pubAfficherLien();
   if($("homePubEtat")) $("homePubEtat").textContent = pubEtatCourt();
-  if($("btnHomePub")) $("btnHomePub").hidden = !pubToken();
+  if($("btnHomePub")) $("btnHomePub").hidden = !pubPret();
   if(!$("pubEtat")) return;
   $("pubEtat").textContent = "Fiches publiées : " + pubEtatTxt();
-  const t = !!pubToken();
-  if($("pubTokenBox")) $("pubTokenBox").hidden = t;
-  if($("pubTokenOk")) $("pubTokenOk").hidden = !t;
+  const t = pubPret();
+  if($("pubTokenBox")) $("pubTokenBox").hidden = t || apiActif();
+  if($("pubTokenOk")) $("pubTokenOk").hidden = !t || apiActif();   /* en mode service, il n'y a pas de jeton GitHub */
   if($("pubLast")) $("pubLast").textContent = PUB.dernierEnvoi
     ? "Dernier envoi : " + syncHeure(PUB.dernierEnvoi) + (PUB.dernierEnvoiErr ? " · échec : " + PUB.dernierEnvoiErr : "")
     : (PUB.dernierEnvoiErr ? "Dernière tentative : échec (" + PUB.dernierEnvoiErr + ")" : "Pas encore publié.");
@@ -5951,7 +6123,37 @@ function pubFusionner(distant){
   while(JSON.stringify(out).length > 700000 && out.fiches.length > 1) out.fiches.shift();
   return out;
 }
+async function pubEnvoyerApi(silencieux){
+  if(PUB_ENVOI) return false;
+  if(!API.code){ pubAfficher(); if(!silencieux) toast("Entrez d'abord votre code personnel."); return false; }
+  PUB_ENVOI = true;
+  const b = $("btnPubNow"), txt = b ? b.textContent : "";
+  if(b && !silencieux){ b.disabled = true; b.textContent = "Publication..."; }
+  let ok = false;
+  try{
+    const j = await apiPublier();
+    PUB.queue = false;
+    PUB.fmt = PUB_FMT;
+    PUB.dernierEnvoi = new Date().toISOString();
+    PUB.dernierEnvoiErr = "";
+    ok = true;
+    API_CACHE = { at:0, fichiers:null, err:"" };
+    if(j && j.n != null) PUB.publiees = j.n;
+  }catch(e){
+    PUB.dernierEnvoiErr = (e && e.message) ? e.message : "réseau";
+    PUB.queue = true;
+    if(!silencieux) toast("Publication impossible : " + PUB.dernierEnvoiErr);
+  }finally{
+    PUB_ENVOI = false;
+    lsSet(K_PUB, PUB);
+    if(b){ b.disabled = false; b.textContent = txt; }
+    pubAfficher();
+  }
+  if(ok && !silencieux) toast("Fiches publiées : le responsable les voit.");
+  return ok;
+}
 async function pubEnvoyer(silencieux){
+  if(apiActif()) return pubEnvoyerApi(silencieux);
   if(PUB_ENVOI) return false;
   const token = pubToken();
   if(!token){ pubAfficher(); if(!silencieux) toast("Collez d'abord le jeton GitHub, une seule fois."); return false; }
@@ -6030,6 +6232,13 @@ async function pubLireStatique(nom){
   return "";
 }
 async function pubLireFichier(nom){
+  if(apiActif()){
+    try{
+      const f = await apiFichiers();
+      const o = f[nom];
+      return o ? JSON.stringify(o) : "";
+    }catch(e){ API_CACHE.err = (e && e.message) || "service"; return ""; }
+  }
   const t = await pubLireStatique(nom);
   if(t) return t;
   try{
@@ -6045,6 +6254,15 @@ async function pubLireFichier(nom){
 async function pubListerFiches(){
   const noms = [];
   let raison = "", ok = false;
+  if(apiActif()){
+    try{
+      const f = await apiFichiers(true);
+      Object.keys(f).forEach(n => { if(noms.indexOf(n) < 0) noms.push(n); });
+      return { noms:noms, raison:"", ok:true };
+    }catch(e){
+      return { noms:[], raison:(e && e.message) || "service injoignable", ok:false };
+    }
+  }
   const ajouter = n => { if(n && /\.json$/i.test(n) && n !== PUB_INDEX && noms.indexOf(n) < 0) noms.push(n); };
   const t = await pubLireStatique(PUB_INDEX);
   if(t){
@@ -6164,12 +6382,12 @@ function pubInit(){
          pour qu'elles arrivent completes sur les autres appareils
      2. une fiche enregistree avant que ce telephone ait le jeton part des
          que le jeton est la, sans attendre la fiche suivante */
-  if(pubToken() && (PUB.fmt !== PUB_FMT || pubARepublier())) PUB.queue = true;
-  if(PUB.queue && pubToken()) setTimeout(() => { pubEnvoyer(true); }, 1200);
+  if(pubPret() && (PUB.fmt !== PUB_FMT || pubARepublier())) PUB.queue = true;
+  if(PUB.queue && pubPret()) setTimeout(() => { pubEnvoyer(true); }, 1200);
 }
 $("btnPubNow").onclick = () => pubEnvoyer(false);
 if($("btnHomePub")) $("btnHomePub").onclick = async () => {
-  if(!pubToken()){ toast("Ce téléphone n'est pas encore relié au responsable."); return; }
+  if(!pubPret()){ toast(apiActif() ? "Entrez votre code personnel une fois." : "Ce téléphone n'est pas encore relié au responsable."); return; }
   const b = $("btnHomePub"), t = b.textContent;
   b.disabled = true; b.textContent = "Envoi...";
   await pubEnvoyer(false);
@@ -6229,11 +6447,11 @@ if($("btnDashReload")) $("btnDashReload").onclick = async () => {
   dashRender();
   toast("Fiches relues.");
 };
-window.addEventListener("online", () => { if(PUB.queue && pubToken()) pubEnvoyer(true); });
+window.addEventListener("online", () => { if(PUB.queue && pubPret()) pubEnvoyer(true); });
 document.addEventListener("visibilitychange", () => {
-  if(!document.hidden && PUB.queue && pubToken()) pubEnvoyer(true);
+  if(!document.hidden && PUB.queue && pubPret()) pubEnvoyer(true);
 });
-setInterval(() => { if(PUB.queue && pubToken() && !PUB_ENVOI) pubEnvoyer(true); }, 300000);
+setInterval(() => { if(PUB.queue && pubPret() && !PUB_ENVOI) pubEnvoyer(true); }, 300000);
 setTimeout(pubInit, 60);
 
 
@@ -6338,10 +6556,15 @@ function impFiche(f, tech){
     obs:(e.obs || ""), photos:[], nph:(+e.nph || 0), techs:(e.techs || [])
   }));
   const techs = Array.isArray(f.techs) ? f.techs.slice() : [];
+  const ts = (f.travaux || []).map(t => ({
+    tache:(t.tache || ""), duree:(+t.duree || 0), machine:(t.machine || ""),
+    remarque:(t.remarque || ""), techs:(t.techs || []), photos:[], nph:(+t.nph || 0)
+  }));
   return { id:(f.id || ""), date:(f.date || ""), poste:(f.poste || ""),
            techs:techs, technicien:techRaw(techs),
            visa:null, visaRecu:!!f.visa, cree:(f.cree || ""), envoye:(f.envoye || ""),
-           entries:es, travaux:[], imp:true, impDev:(f.dev || ""), impTech:(tech || ""),
+           mode:(f.mode || "arret"), travMachine:(f.travMachine || ""),
+           entries:es, travaux:ts, imp:true, impDev:(f.dev || ""), impTech:(tech || ""),
            impSig:impSigPublie(f) };
 }
 async function impSync(silencieux){
