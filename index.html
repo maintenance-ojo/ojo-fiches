@@ -123,6 +123,8 @@ input:focus, textarea:focus, select:focus{outline:2px solid #9dc0a9; outline-off
 .ent .bad{margin-top:5px; font-size:11px; letter-spacing:.5px; color:var(--ocre); font-weight:700}
 .ent .mod{display:inline-block; margin-top:7px; font-size:11.5px; letter-spacing:.5px; font-weight:700;
   color:var(--vert); border:1px solid #cfdcd4; background:#f4f8f5; padding:4px 9px; border-radius:2px}
+.fh .man{font-size:11.5px; font-weight:700; letter-spacing:.6px; color:var(--vert); border:1px solid #cfdcd4;
+  background:#f4f8f5; padding:1px 5px; border-radius:2px; margin-left:4px; vertical-align:1px}
 .fh .lnk{background:none; border:0; color:var(--vert); font-size:12px; font-weight:700; text-decoration:underline;
   padding:2px 0 2px 8px; font-family:inherit}
 .d-cor{background:#8b5c0b; color:#fff; font-size:10.5px; letter-spacing:.4px; padding:5px 7px; margin-top:8px; border-radius:2px; line-height:1.4}
@@ -1138,6 +1140,7 @@ const MACHINES_OTHER = [
 const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakaria","Mohati",
   "Ayoub","Kamal","Jaouad","Anas","Hatim"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
+const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
 
 function techTxt(a){ return (a && a.length) ? a.join(" + ") : ""; }
 function fTechs(o){ return (o && Array.isArray(o.techs) && o.techs.length) ? o.techs : (o && o.technicien ? [o.technicien] : []); }
@@ -1503,7 +1506,7 @@ $("btnStart").onclick = () => {
 function renderFiche(){
   if(!F) return;
   $("ficheHead").innerHTML =
-    '<div class="r"><span class="k">N°</span><span class="v">' + esc(F.id) + '</span></div>' +
+    '<div class="r"><span class="k">N°</span><span class="v">' + esc(F.id) + ' <span class="man">' + CODE_MAN + '</span></span></div>' +
     '<div class="r"><span class="k">Date</span><span class="v">' + esc(isoToFR(F.date)) + '</span></div>' +
     '<div class="r"><span class="k">Poste</span><span class="v">' + esc(F.poste) +
       '<button class="lnk" id="btnEditFicheHead">Modifier</button></span></div>' +
@@ -1796,7 +1799,7 @@ async function buildFichePDF(f){
   function contHeader(){
     doc.addPage();
     y = PH - PM;
-    doc.text("RAPPORT JOURNALIER MAINTENANCE — N° " + f.id + " (suite)", PM, y - 10, 8, true, CLR.vert);
+    doc.text("RAPPORT JOURNALIER MAINTENANCE — N° " + f.id + " · " + CODE_MAN + " (suite)", PM, y - 10, 8, true, CLR.vert);
     doc.text("OJO Industriel Settat", PM + PCW, y - 10, 7.5, false, CLR.gris, "right", 0);
     doc.line(PM, y - 15, PM + PCW, y - 15, CLR.vert, 0.8);
     y -= 26;
@@ -1882,7 +1885,7 @@ async function buildFichePDF(f){
   doc.rect(PM, PH - PM - bandH, PCW, bandH, CLR.vert);
   doc.text("RAPPORT JOURNALIER MAINTENANCE", PM + 12, PH - PM - 21, 12, true, CLR.blanc);
   doc.text("OJO Industriel Settat — service maintenance", PM + 12, PH - PM - 35, 7.4, false, CLR.vertClair);
-  doc.text("N° " + f.id, PM + PCW - 12, PH - PM - 21, 9, true, CLR.blanc, "right", 0);
+  doc.text("N° " + f.id + "  ·  " + CODE_MAN, PM + PCW - 12, PH - PM - 21, 9, true, CLR.blanc, "right", 0);
   doc.text("Poste " + f.poste, PM + PCW - 12, PH - PM - 35, 7.4, false, CLR.vertClair, "right", 0);
   y = PH - PM - bandH - 22;
   if(f.envoye && (f.modifs || []).some(m => m.at > f.envoye)){
@@ -2463,7 +2466,7 @@ const pickTrav = techPicker({ grid:"tTechGrid", hint:"tTechHint" });
 function openClose(){
   const tot = totalMin(F);
   $("closeHead").innerHTML =
-    '<div class="fh"><div class="r"><span class="k">N°</span><span class="v">' + esc(F.id) + '</span></div>' +
+    '<div class="fh"><div class="r"><span class="k">N°</span><span class="v">' + esc(F.id) + ' <span class="man">' + CODE_MAN + '</span></span></div>' +
     '<div class="r"><span class="k">Date</span><span class="v">' + esc(isoToFR(F.date)) + '</span></div>' +
     '<div class="r"><span class="k">Poste</span><span class="v">' + esc(F.poste) + '</span></div>' +
     '<div class="r"><span class="k">Technicien(s)</span><span class="v">' + esc(techTxt(fTechs(F))) + '</span></div></div>';
@@ -2585,7 +2588,7 @@ function ficheHTML(f){
   p.push('<div class="d-site">OJO INDUSTRIEL — SETTAT</div>');
   p.push('<div class="d-ttl">RAPPORT JOURNALIER MAINTENANCE</div>');
   p.push('</div><div class="d-meta">');
-  p.push('N° <b>' + esc(f.id) + '</b><br>');
+  p.push('N° <b>' + esc(f.id) + '</b> · <b>' + CODE_MAN + '</b><br>');
   p.push('Date : <b>' + esc(isoToFR(f.date)) + '</b><br>');
   p.push('Poste : <b>' + esc(f.poste) + '</b><br>');
   p.push('Technicien(s) : <b>' + esc(techTxt(fTechs(f))) + '</b>');
@@ -2661,7 +2664,7 @@ function ficheHTML(f){
 function ficheText(f){
   const L = [];
   L.push("*RAPPORT JOURNALIER MAINTENANCE — OJO SETTAT*");
-  L.push("N° : " + f.id);
+  L.push("N° : " + f.id + " · " + CODE_MAN);
   L.push("Date : " + isoToFR(f.date) + " — Poste : " + f.poste);
   L.push("Technicien(s) : " + techTxt(fTechs(f)));
   L.push("");
@@ -2898,7 +2901,7 @@ function renderList(){
       d.innerHTML =
         '<div class="l1"><span>' + esc(isoToFR(f.date)) + ' — poste ' + esc(f.poste) + '</span>' +
         '<span>' + esc(durTxt(totalMin(f))) + '</span></div>' +
-        '<div class="l2">' + esc(techTxt(fTechs(f))) + ' · ' + f.entries.length + ' arrêt(s) · ' + esc(f.id) +
+        '<div class="l2">' + esc(techTxt(fTechs(f))) + ' · ' + f.entries.length + ' arrêt(s) · ' + esc(f.id) + ' · ' + CODE_MAN +
         (f.modifs && f.modifs.length ? '<span class="mod">corrigée</span>' : '') +
         (f.envoye ? '<span class="mod">envoyée</span>' : '') + '</div>';
       const bar = document.createElement("div");
