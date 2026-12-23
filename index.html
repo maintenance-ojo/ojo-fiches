@@ -387,6 +387,12 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   </div>
 
   <div class="sec">
+    <div class="h">Envoi au responsable</div>
+    <div class="hint" id="homePubEtat" style="margin-bottom:8px">—</div>
+    <button class="btn sm" id="btnHomePub" hidden>Envoyer mes fiches maintenant</button>
+  </div>
+
+  <div class="sec">
     <div class="h">Aide</div>
     <button class="btn" id="btnAide">Aide et diagnostic<span class="arw">&#8250;</span></button>
     <div class="hint">À ouvrir si les photos, le PDF ou l'envoi ne marchent pas.</div>
@@ -5329,6 +5335,13 @@ function pubSnapshot(){
   return { v:1, fmt:PUB_FMT, tech:(pubMoi() || "technicien"), fichier:pubFichier(),
            updated:new Date().toISOString(), del:(PUB.del || []).slice(-200), fiches:loc };
 }
+function pubEtatCourt(){
+  if(!pubToken()) return "Pas encore activé : le responsable doit envoyer le lien à ce téléphone. En attendant, les fiches restent dans le téléphone.";
+  if(PUB.dernierEnvoiErr) return "en attente — réessai automatique dès que le réseau revient";
+  if(PUB.queue) return "en attente d'envoi";
+  if(PUB.dernierEnvoi) return "à jour " + syncHeure(PUB.dernierEnvoi);
+  return "prêt";
+}
 function pubEtatTxt(){
   if(!pubToken()) return "pas encore (le jeton se colle une seule fois)";
   if(PUB.dernierEnvoiErr) return "en attente — " + PUB.dernierEnvoiErr;
@@ -5379,6 +5392,8 @@ function pubAfficherLien(){
 }
 function pubAfficher(){
   pubAfficherLien();
+  if($("homePubEtat")) $("homePubEtat").textContent = pubEtatCourt();
+  if($("btnHomePub")) $("btnHomePub").hidden = !pubToken();
   if(!$("pubEtat")) return;
   $("pubEtat").textContent = "Fiches publiées : " + pubEtatTxt();
   const t = !!pubToken();
@@ -5562,15 +5577,36 @@ function pubLien(){
   }
   return fait;
 }
+function pubARepublier(){
+  /* une fiche enregistree (ou corrigee) apres le dernier envoi doit partir */
+  const mesFiches = FICHES.filter(f => !f.imp && (f.entries || []).length);
+  if(!mesFiches.length) return false;
+  const dernier = PUB.dernierEnvoi ? Date.parse(PUB.dernierEnvoi) : 0;
+  if(!dernier) return true;
+  return mesFiches.some(f => {
+    const t = Date.parse(f.envoye || f.cree || "") || 0;
+    const m = (f.modifs && f.modifs.length) ? (Date.parse(f.modifs[f.modifs.length - 1].at) || 0) : 0;
+    return Math.max(t, m) > dernier;
+  });
+}
 function pubInit(){
   pubAfficher();
-  pubLien();
-  /* une nouvelle version de l'application renvoie les fiches une fois,
-     pour qu'elles arrivent completes sur les autres appareils */
-  if(pubToken() && PUB.fmt !== PUB_FMT) PUB.queue = true;
+  pubLien();                       /* le lien met le jeton : on regarde apres */
+  /* 1. une nouvelle version de l'application renvoie les fiches une fois,
+         pour qu'elles arrivent completes sur les autres appareils
+     2. une fiche enregistree avant que ce telephone ait le jeton part des
+         que le jeton est la, sans attendre la fiche suivante */
+  if(pubToken() && (PUB.fmt !== PUB_FMT || pubARepublier())) PUB.queue = true;
   if(PUB.queue && pubToken()) setTimeout(() => { pubEnvoyer(true); }, 1200);
 }
 $("btnPubNow").onclick = () => pubEnvoyer(false);
+if($("btnHomePub")) $("btnHomePub").onclick = async () => {
+  if(!pubToken()){ toast("Ce téléphone n'est pas encore relié au responsable."); return; }
+  const b = $("btnHomePub"), t = b.textContent;
+  b.disabled = true; b.textContent = "Envoi...";
+  await pubEnvoyer(false);
+  b.disabled = false; b.textContent = t;
+};
 if($("btnPubLienShare")) $("btnPubLienShare").onclick = async () => {
   if(!PUB_LIEN){ toast("Choisissez d'abord le technicien."); return; }
   const txt = "Ouvre ce lien une seule fois sur ton téléphone, l'application se prépare toute seule : " + PUB_LIEN;
