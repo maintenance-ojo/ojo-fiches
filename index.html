@@ -942,6 +942,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <button class="btn" id="btnCopy" style="margin-top:8px">Copier le texte</button>
     <button class="btn" id="btnPrint" style="margin-top:8px">Imprimer / Enregistrer en PDF</button>
     <button class="btn" id="btnEditFiche" style="margin-top:8px" hidden>Modifier la fiche</button>
+    <button class="btn" id="btnHideFiche" style="margin-top:8px" hidden>Retirer de ce poste</button>
     <div class="hint" id="printHint" hidden>Si l'impression ne s'ouvre pas : la page est dans l'aperçu de l'application. Ouvrez le fichier avec Chrome.</div>
   </div>
 </section>
@@ -956,6 +957,12 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   <div class="sec">
     <div class="h">Fiches terminées <span id="listCount"></span></div>
     <div id="recList"></div>
+  </div>
+  <div class="sec" id="hideBox" hidden>
+    <div class="h">Fiches retirées</div>
+    <div id="hideList"></div>
+    <div class="hint">Retirées de ce poste seulement : elles restent sur le téléphone qui les a
+    enregistrées, et « Remettre » les fait revenir ici.</div>
   </div>
   <div class="sec">
     <button class="btn" id="btnCsv2">Exporter pour Excel (.csv)</button>
@@ -3327,6 +3334,17 @@ function renderPreview(f, from){
   }
   $("previewWarn").hidden = storeOK;
   if(!storeOK) $("previewWarn").textContent = "Rien n'est gardé sur ce téléphone. Envoyez le PDF maintenant, avant de fermer la page.";
+  if($("btnHideFiche")){
+    const peut = !!(RESP && f && f.imp);
+    $("btnHideFiche").hidden = !peut;
+    if(peut){
+      $("btnHideFiche").onclick = () => {
+        if(!confirm("Retirer la fiche " + f.id + " de ce poste ?\nElle reste sur le téléphone qui l'a enregistrée.")) return;
+        cacherFiche(f);
+        setStack(["home", "list"], "list");
+      };
+    }
+  }
   $("paper").innerHTML = ficheHTML(f);
   majPreviewEtat(f);
   PDF_READY = null;
@@ -3510,7 +3528,7 @@ function renderTechSel(){
   if(!RESP){ FILTRE_TECH = ""; box.hidden = true; return; }
   box.hidden = false;
   const par = {};
-  FICHES.forEach(f => { const k = techProprietaire(f); par[k] = (par[k] || 0) + 1; });
+  fichesVues().forEach(f => { const k = techProprietaire(f); par[k] = (par[k] || 0) + 1; });
   if(FILTRE_TECH && par[FILTRE_TECH] === undefined) FILTRE_TECH = "";
   host.innerHTML = "";
   const mk = (label, val, n) => {
@@ -3521,7 +3539,7 @@ function renderTechSel(){
     b.onclick = () => { FILTRE_TECH = val; renderList(); };
     host.appendChild(b);
   };
-  mk("Tous", "", FICHES.length);
+  mk("Tous", "", fichesVues().length);
   Object.keys(par).sort().forEach(k => mk(nomCourt(k), k, par[k]));
   if($("techSelFoot")) $("techSelFoot").textContent = Object.keys(par).length > 1
     ? "Ce que chaque technicien a enregistré sur son téléphone. Lecture seule : une fiche se corrige sur son téléphone."
@@ -3531,7 +3549,8 @@ function renderList(){
   const host = $("recList");
   host.innerHTML = "";
   renderTechSel();
-  const liste = FILTRE_TECH ? FICHES.filter(f => techProprietaire(f) === FILTRE_TECH) : FICHES;
+  const VUES = fichesVues();
+  const liste = FILTRE_TECH ? VUES.filter(f => techProprietaire(f) === FILTRE_TECH) : VUES;
   $("listCount").textContent = liste.length + (liste.length > 1 ? " fiches" : " fiche");
   if(!liste.length){
     host.innerHTML = '<div class="empty">' + (FILTRE_TECH
@@ -3566,15 +3585,27 @@ function renderList(){
       };
       bar.appendChild(bOpen); bar.appendChild(bTxt);
       if(RESP && !f.imp) bar.appendChild(bDel);   /* une fiche recue se supprime sur son telephone */
+      if(RESP && f.imp){                          /* une fiche recue se retire de ce poste, sans la toucher */
+        const bHide = document.createElement("button");
+        bHide.textContent = "Retirer";
+        bHide.onclick = () => {
+          if(!confirm("Retirer la fiche " + f.id + " de ce poste ?\nElle reste sur le téléphone qui l'a enregistrée.")) return;
+          cacherFiche(f);
+        };
+        bar.appendChild(bHide);
+      }
       d.appendChild(bar);
       host.appendChild(d);
     });
   }
   const ko = Math.round(new Blob([JSON.stringify(FICHES)]).size / 1024);
+  const nCache = FICHES.length - VUES.length;
   $("listFoot").textContent = (FILTRE_TECH ? liste.length + " fiche(s) affichée(s) · " : "") +
-    FICHES.length + " fiche(s) · environ " + ko + " Ko utilisés dans le téléphone.";
+    VUES.length + " fiche(s)" + (nCache ? " (" + nCache + " retirée(s) de ce poste)" : "") +
+    " · environ " + ko + " Ko utilisés dans le téléphone.";
   /* le bouton Suppr. n'existe pas hors mode responsable : on dit où l'ouvrir */
-  if($("listLock")) $("listLock").hidden = RESP || !FICHES.length;
+  if($("listLock")) $("listLock").hidden = RESP || !VUES.length;
+  renderHide();
   if($("btnImpLoad")) $("btnImpLoad").hidden = !RESP;
   if($("impFoot")){
     $("impFoot").hidden = !RESP;
@@ -3611,13 +3642,14 @@ function pdrLigne(e, bonOK){
   return out;
 }
 function exportCsv(){
-  if(!FICHES.length){ toast("Aucune fiche à exporter."); return; }
+  const EXP = fichesVues();
+  if(!EXP.length){ toast("Aucune fiche à exporter."); return; }
   const head = ["N° fiche","Date","Poste","Type","N°","Heure début","Heure fin","Temps d'arrêt (min)",
                 "Ligne","Machine","Panne","Nouvelle panne",
                 "Travail effectué / tâche","Pièces / remarque","Cause","Action corrective","Priorité","Panne répétitive",
                 "Remise en production","Essai","Observations","Technicien(s)","Photos","Visa"].concat(pdrEnTete());
   const rows = [head.map(csvCell).join(";")];
-  FICHES.forEach(f => {
+  EXP.forEach(f => {
     /* le n° de bon de sortie magasin ne sort que pour les personnes autorisées */
     const bonOK = bonAutorise({ nomAff:(typeof MOI !== "undefined" && MOI && MOI.nom) || "" }) || bonAutorise(f);
     f.entries.forEach((e, i) => {
@@ -4454,7 +4486,11 @@ async function magCharger(){
       try{ j = JSON.parse(t); }catch(e){ return; }
       if(!j || !Array.isArray(j.fiches)) return;          /* config.json et autres fichiers sans fiches */
       (j.del || []).forEach(k => del[k] = 1);
-      j.fiches.forEach(f => { if(f && f.id) parCle[(f.dev || "x") + "|" + f.id] = f; });
+      j.fiches.forEach(f => {
+        if(!f || !f.id) return;
+        if(HIDE.indexOf(clePubliee(f)) >= 0) return;   /* retiree de ce poste */
+        parCle[clePubliee(f)] = f;
+      });
     });
     const lignes = [];
     Object.keys(parCle).forEach(k => {
@@ -5827,6 +5863,7 @@ function pubFiches(){
     (o.fiches || []).forEach(f => {
       if(!f || !f.id) return;
       if(nom === moi && ici[f.id]) return;   /* deja ici en propre : ne pas compter deux fois */
+      if(HIDE.indexOf(clePubliee(f)) >= 0) return;   /* retiree de ce poste */
       out.push({ f:f, src:(o.tech || nom) });
     });
   });
@@ -6014,6 +6051,53 @@ function impEtatTxt(){
   return "Fiches des autres téléphones : pas encore chargées.";
 }
 function impCle(f){ return (((f && (f.impDev || f.dev)) ? (f.impDev || f.dev) : "x") + "|" + ((f && f.id) ? f.id : "")); }
+/* fiches recues retirees de CE poste : rien n'est supprime, rien ne part au telephone d'origine.
+   La cle est le telephone d'origine + le numero de fiche. */
+const K_HIDE = "ojo.hide.v1";
+let HIDE = lsGet(K_HIDE, []);
+if(!Array.isArray(HIDE)) HIDE = [];
+function estCache(f){ return !!(f && f.imp && HIDE.indexOf(impCle(f)) >= 0); }
+function clePubliee(f){ return (((f && f.dev) ? f.dev : "x") + "|" + ((f && f.id) ? f.id : "")); }
+function fichesVues(){ return FICHES.filter(f => !estCache(f)); }
+function cacherFiche(f){
+  if(!f || !f.imp) return;
+  const k = impCle(f);
+  if(HIDE.indexOf(k) < 0){ HIDE.push(k); lsSet(K_HIDE, HIDE); }
+  toast("Fiche retirée de ce poste. Elle reste sur le téléphone d'origine.");
+  renderList();
+}
+function remettreFiche(k){
+  HIDE = HIDE.filter(x => x !== k);
+  lsSet(K_HIDE, HIDE);
+  toast("Fiche remise sur ce poste.");
+  renderList();
+}
+function renderHide(){
+  const box = $("hideBox");
+  if(!box) return;
+  const L = FICHES.filter(f => estCache(f));
+  box.hidden = !RESP || !L.length;
+  if(box.hidden) return;
+  const host = $("hideList");
+  host.innerHTML = "";
+  L.forEach(f => {
+    const d = document.createElement("div");
+    d.className = "rec";
+    d.innerHTML =
+      '<div class="l1"><span>' + esc(isoToFR(f.date)) + ' — poste ' + esc(f.poste) + '</span>' +
+      '<span>' + esc(durTxt(totalMin(f))) + '</span></div>' +
+      '<div class="l2">' + esc(techTxt(fTechs(f))) + ' · ' + (f.entries || []).length + ' arrêt(s) · ' +
+      esc(f.id) + ' · de ' + esc(nomAff(f.impTech) || f.impTech || "un autre téléphone") + '</div>';
+    const bar = document.createElement("div");
+    bar.className = "l3";
+    const b = document.createElement("button");
+    b.textContent = "Remettre";
+    b.onclick = () => remettreFiche(impCle(f));
+    bar.appendChild(b);
+    d.appendChild(bar);
+    host.appendChild(d);
+  });
+}
 /* les pieces d'une fiche recue, telles que son telephone les a publiees */
 function impPdr(e){
   const L = (e && e.pdr) || [];
