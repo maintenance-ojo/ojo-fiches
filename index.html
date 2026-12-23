@@ -832,6 +832,20 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   </div>
 </section>
 
+<!-- ============ JOURNAL DES SUPPRESSIONS ============ -->
+<section class="screen" id="s-journal">
+  <div class="sec">
+    <div class="h">Journal des suppressions <span id="jrnCount"></span></div>
+    <div class="hint" style="margin-bottom:10px">Tout ce qui a été retiré ou supprimé, du plus récent au plus ancien.
+    Une fiche remise reste dans le journal, avec sa date de remise.</div>
+    <div id="jrnList"></div>
+  </div>
+  <div class="sec">
+    <button class="btn" id="btnJrnCsv">Exporter le journal (.csv)</button>
+    <div class="hint" id="jrnFoot"></div>
+  </div>
+</section>
+
 <!-- ============ MODE RESPONSABLE ============ -->
 <section class="screen" id="s-code">
   <div class="sec">
@@ -994,6 +1008,12 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   <div class="sec">
     <div class="h">Fiches terminées <span id="listCount"></span></div>
     <div id="recList"></div>
+  </div>
+  <div class="sec" id="jrnBox">
+    <div class="h">Journal des suppressions <span id="jrnShort"></span></div>
+    <button class="btn" id="btnJournal">Ouvrir le journal<span class="arw">&#8250;</span></button>
+    <div class="hint">Chaque fiche retirée ou supprimée y reste notée : date, heure, personne, et la fiche
+    elle-même. Rien ne s'efface, même après une remise.</div>
   </div>
   <div class="sec" id="hideBox" hidden>
     <div class="h">Fiches retirées</div>
@@ -1470,7 +1490,7 @@ const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakar
   "Ayoub","Kamal","Jaouad","Anas"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "22";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "23";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -1712,6 +1732,7 @@ const TITLES = {
   pre:"Arrêts préparés",
   taches:"Travaux CIP / Ligne OFF", travail:"Travail CIP / Ligne OFF",
   close:"Clôture", preview:"Fiche de poste", list:"Registre", code:"Mode responsable", aide:"Aide et diagnostic",
+  journal:"Journal des suppressions",
   moi:"Technicien de ce téléphone", qui:"Qui utilise ce téléphone ?", choice:"Choisir", dash:"Tableau de bord", jour:"Journée",
   mag:"Magasin — PDR"
 };
@@ -1722,6 +1743,7 @@ function go(s, push){
   if(s === "dash" && !RESP) return;   /* tableau de bord : responsable seulement */
   if(s === "jour" && !RESP) return;   /* detail d'une journee : responsable seulement */
   if(s === "mag" && !MAG) return;     /* magasin : code magasin seulement */
+  if(s === "journal" && !RESP) return; /* journal des suppressions : responsable seulement */
   if(push !== false && stack[stack.length-1] !== s) stack.push(s);
   screen = s;
   document.querySelectorAll(".screen").forEach(el => el.classList.remove("on"));
@@ -3751,7 +3773,8 @@ function renderList(){
       bTxt.onclick = () => { lastSaved = f; copyText(ficheText(f)); };
       const bDel = document.createElement("button"); bDel.className = "del"; bDel.textContent = "Suppr.";
       bDel.onclick = () => {
-        if(!confirm("Supprimer définitivement la fiche " + f.id + " ?\nEnvoyez-la d'abord au responsable.")) return;
+        if(!confirm("Supprimer définitivement la fiche " + f.id + " ?\nEnvoyez-la d'abord au responsable.\nLa suppression reste notée dans le journal.")) return;
+        supprLog(f, "supprimée");
         FICHES = FICHES.filter(x => x.id !== f.id);
         (f.entries || []).forEach(purgePhotos);
         (f.travaux || []).forEach(purgePhotos);
@@ -3781,6 +3804,8 @@ function renderList(){
     " · environ " + ko + " Ko utilisés dans le téléphone.";
   /* le bouton Suppr. n'existe pas hors mode responsable : on dit où l'ouvrir */
   if($("listLock")) $("listLock").hidden = RESP || !VUES.length;
+  if($("jrnShort")) $("jrnShort").textContent = SUPPR.length ? SUPPR.length : "";
+  if($("jrnBox")) $("jrnBox").hidden = !RESP;
   renderHide();
   if($("btnImpLoad")) $("btnImpLoad").hidden = !RESP;
   if($("impFoot")){
@@ -3858,6 +3883,8 @@ function exportCsv(){
 }
 $("btnCsv").onclick = exportCsv;
 $("btnCsv2").onclick = exportCsv;
+if($("btnJournal")) $("btnJournal").onclick = () => openJournal();
+if($("btnJrnCsv")) $("btnJrnCsv").onclick = () => journalCsv();
 
 function download(name, content, mime){
   const blob = new Blob([content], {type:mime});
@@ -6484,6 +6511,97 @@ function impCle(f){ return (((f && (f.impDev || f.dev)) ? (f.impDev || f.dev) : 
 const K_HIDE = "ojo.hide.v1";
 let HIDE = lsGet(K_HIDE, []);
 if(!Array.isArray(HIDE)) HIDE = [];
+
+/* ============================================================
+   JOURNAL DES SUPPRESSIONS
+   Rien ne disparaît : chaque fiche retirée ou supprimée laisse une
+   ligne (date, heure, personne, fiche). Une remise ajoute sa date,
+   la ligne reste.
+   ============================================================ */
+const K_SUPPR = "ojo.suppr.v1";
+let SUPPR = lsGet(K_SUPPR, []);
+if(!Array.isArray(SUPPR)) SUPPR = [];
+function supprCle(f){
+  if(!f) return "";
+  return f.imp ? impCle(f) : ((f.dev || (typeof pubDev === "function" ? pubDev() : "x")) + "|" + (f.id || ""));
+}
+function supprLog(f, quoi){
+  if(!f || !f.id) return null;
+  const e = { at:new Date().toISOString(), by:(MOI && MOI.nom) || "",
+              cle:supprCle(f), id:f.id, date:(f.date || ""), poste:(f.poste || ""),
+              mode:(f.mode || "arret"), techs:fTechs(f).slice(),
+              nArrets:(f.entries || []).length, nTravaux:(f.travaux || []).length,
+              duree:totalMin(f) || 0, trav:totalTrav(f) || 0,
+              quoi:(quoi || "retirée"), imp:!!f.imp, impTech:(f.impTech || ""),
+              remis:"", remisAt:"" };
+  SUPPR.push(e);
+  if(SUPPR.length > 500) SUPPR = SUPPR.slice(-500);
+  lsSet(K_SUPPR, SUPPR);
+  return e;
+}
+function supprRemis(cle){
+  for(let i = SUPPR.length - 1; i >= 0; i--){
+    if(SUPPR[i].cle === cle && !SUPPR[i].remis){
+      SUPPR[i].remis = new Date().toISOString();
+      SUPPR[i].remisAt = SUPPR[i].remis;
+      SUPPR[i].remisBy = (MOI && MOI.nom) || "";
+      lsSet(K_SUPPR, SUPPR);
+      return SUPPR[i];
+    }
+  }
+  return null;
+}
+function renderJournal(){
+  const host = $("jrnList");
+  if(!host) return;
+  const L = SUPPR.slice().sort((x, y) => String(y.at).localeCompare(String(x.at)));
+  if($("jrnCount")) $("jrnCount").textContent = L.length ? L.length + " ligne(s)" : "";
+  if($("jrnShort")) $("jrnShort").textContent = SUPPR.length ? SUPPR.length : "";
+  if(!L.length){
+    host.innerHTML = '<div class="empty" style="padding:18px 10px">Aucune fiche retirée pour le moment.</div>';
+    if($("jrnFoot")) $("jrnFoot").textContent = "";
+    return;
+  }
+  host.innerHTML = "";
+  L.forEach(e => {
+    const d = document.createElement("div");
+    d.className = "rec";
+    const duree = e.nArrets ? durTxt(e.duree) + " d'arrêt" : (e.nTravaux ? durTxt(e.trav) + " de travaux" : "—");
+    d.innerHTML =
+      '<div class="l1"><span>' + esc(atTxt(e.at)) + '</span><span>' + esc(duree) + '</span></div>' +
+      '<div class="l2">' + esc(e.id) + ' · ' + esc(isoToFR(e.date)) + ' · poste ' + esc(e.poste) +
+        ((e.mode && e.mode !== "arret") ? ' · ' + esc(modeTxt(e.mode)) : '') + '</div>' +
+      '<div class="l2">' + esc(techTxt(e.techs) || "—") +
+        (e.imp ? ' · reçue de ' + esc(nomAff(e.impTech) || e.impTech || "un autre téléphone") : '') + '</div>' +
+      '<div class="l2">' + esc(e.quoi) + ' par ' + esc(nomAff(e.by) || e.by || "—") +
+        (e.remis ? ' · <b>remise le ' + esc(atTxt(e.remis)) + '</b>' : '') + '</div>';
+    host.appendChild(d);
+  });
+  if($("jrnFoot")) $("jrnFoot").textContent = L.length + " ligne(s) gardée(s) sur ce téléphone.";
+}
+function journalCsv(){
+  if(!SUPPR.length){ toast("Le journal est vide."); return; }
+  const rows = [["Date suppression","Heure","Par","Quoi","N° fiche","Date fiche","Poste","Type",
+                 "Technicien(s)","Arrêts","Travaux","Durée arrêt (min)","Durée travaux (min)",
+                 "Fiche reçue de","État","Remise le"].map(csvCell).join(";")];
+  SUPPR.slice().sort((x, y) => String(y.at).localeCompare(String(x.at))).forEach(e => {
+    const d = new Date(e.at);
+    rows.push([d.getFullYear() + "-" + pad2(d.getMonth()+1) + "-" + pad2(d.getDate()),
+               pad2(d.getHours()) + ":" + pad2(d.getMinutes()),
+               nomAff(e.by) || e.by || "", e.quoi, e.id, e.date, e.poste, modeTxt(e.mode),
+               techTxt(e.techs), e.nArrets, e.nTravaux, e.duree, e.trav,
+               e.imp ? (nomAff(e.impTech) || e.impTech || "") : "",
+               e.remis ? "remise" : "retirée",
+               e.remis ? atTxt(e.remis) : ""].map(csvCell).join(";"));
+  });
+  download("Journal_suppressions_OJO_" + todayISO() + ".csv", "\ufeff" + rows.join("\r\n"), "text/csv;charset=utf-8");
+  toast("Journal exporté.");
+}
+function openJournal(){
+  if(!RESP){ toast("Journal des suppressions : réservé au responsable."); return; }
+  renderJournal();
+  go("journal");
+}
 function estCache(f){ return !!(f && f.imp && HIDE.indexOf(impCle(f)) >= 0); }
 function clePubliee(f){ return (((f && f.dev) ? f.dev : "x") + "|" + ((f && f.id) ? f.id : "")); }
 function fichesVues(){ return FICHES.filter(f => !estCache(f)); }
@@ -6491,13 +6609,15 @@ function cacherFiche(f){
   if(!f || !f.imp) return;
   const k = impCle(f);
   if(HIDE.indexOf(k) < 0){ HIDE.push(k); lsSet(K_HIDE, HIDE); }
-  toast("Fiche retirée de ce poste. Elle reste sur le téléphone d'origine.");
+  supprLog(f, "retirée");
+  toast("Fiche retirée de ce poste. Elle reste sur le téléphone d'origine et dans le journal.");
   renderList();
 }
 function remettreFiche(k){
   HIDE = HIDE.filter(x => x !== k);
   lsSet(K_HIDE, HIDE);
-  toast("Fiche remise sur ce poste.");
+  supprRemis(k);
+  toast("Fiche remise sur ce poste. Elle reste notée dans le journal.");
   renderList();
 }
 function renderHide(){
