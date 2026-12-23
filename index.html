@@ -3531,29 +3531,56 @@ function csvCell(v){
   const s = (v == null ? "" : String(v));
   return '"' + s.replace(/"/g, '""') + '"';
 }
+/* pieces d'un arret dans le fichier Excel : 4 emplacements detailles, le reste en une colonne */
+const PDR_SLOTS = 4;
+function pdrEnTete(){
+  const h = ["Nb pièces"];
+  for(let k = 1; k <= PDR_SLOTS; k++) h.push("Pièce " + k, "Réf. " + k, "Qté " + k, "Bon de sortie " + k);
+  h.push("Autres pièces");
+  return h;
+}
+function pdrQte(p){
+  return (p.qte === "" || p.qte == null) ? 0 : (+p.qte || 0);
+}
+function pdrLigne(e, bonOK){
+  const L = (e && e.pdr) || [];
+  const out = [L.length ? L.length : ""];
+  for(let k = 0; k < PDR_SLOTS; k++){
+    const p = L[k];
+    out.push(p ? (p.des || "") : "");
+    out.push(p ? (p.ref || "") : "");
+    out.push(p ? pdrQte(p) : "");
+    out.push((p && bonOK && p.bon) ? p.bon : "");
+  }
+  out.push(L.slice(PDR_SLOTS).map(p => (p.des || "pièce") + (p.ref ? " [" + p.ref + "]" : "") +
+      " × " + pdrQte(p) + ((bonOK && p.bon) ? " — bon " + p.bon : "")).join(" ; "));
+  return out;
+}
 function exportCsv(){
   if(!FICHES.length){ toast("Aucune fiche à exporter."); return; }
   const head = ["N° fiche","Date","Poste","Type","N°","Heure début","Heure fin","Temps d'arrêt (min)",
                 "Ligne","Machine","Panne","Nouvelle panne",
                 "Travail effectué / tâche","Pièces / remarque","Cause","Action corrective","Priorité","Panne répétitive",
-                "Remise en production","Essai","Observations","Technicien(s)","Photos","Visa"];
+                "Remise en production","Essai","Observations","Technicien(s)","Photos","Visa"].concat(pdrEnTete());
   const rows = [head.map(csvCell).join(";")];
   FICHES.forEach(f => {
+    /* le n° de bon de sortie magasin ne sort que pour les personnes autorisées */
+    const bonOK = bonAutorise({ nomAff:(typeof MOI !== "undefined" && MOI && MOI.nom) || "" }) || bonAutorise(f);
     f.entries.forEach((e, i) => {
       rows.push([
         f.id, isoToFR(f.date), f.poste, "Arrêt", i+1, e.debut, e.fin,
         e.duree == null ? "" : e.duree,
-        e.ligne, e.machine, e.panne, e.panneNouvelle ? "Oui" : "Non", e.travail, pdrTxt(e),
+        e.ligne, e.machine, e.panne, e.panneNouvelle ? "Oui" : "Non", e.travail, pdrTxt(e, bonOK),
         e.cause, e.action, e.prio, e.rep, e.remise, e.essai, e.obs,
         techTxt(fTechs(e)), photosOf(e).length || "", f.visa ? "Oui" : "Non"
-      ].map(csvCell).join(";"));
+      ].concat(pdrLigne(e, bonOK)).map(csvCell).join(";"));
     });
     (f.travaux || []).forEach((t, i) => {
       rows.push([
         f.id, isoToFR(f.date), f.poste, "Travail CIP/OFF", i+1, "", "", (+t.duree || ""),
         "", "", "", "", t.tache, t.remarque, "", "", "", "", "", "", "",
         techTxt(fTechs(t)), photosOf(t).length || "", f.visa ? "Oui" : "Non"
-      ].map(csvCell).join(";"));
+      ].concat(pdrLigne(null, bonOK)).map(csvCell).join(";"));
     });
   });
   download("Fiches_poste_OJO_" + todayISO() + ".csv", "\ufeff" + rows.join("\r\n"), "text/csv;charset=utf-8");
@@ -5278,7 +5305,7 @@ document.addEventListener("visibilitychange", () => {
    s'affiche a l'ecran.
    ============================================================ */
 const PUB_DIR = "fiches";
-const PUB_FMT = 2;                        /* version du format publie : 2 = avec le travail et les pieces */
+const PUB_FMT = 3;                        /* version du format publie : 3 = pieces detaillees (designation, reference, quantite, bon) */
 const PUB_JOURS = 120;                    /* fiches gardees dans le fichier publie */
 const K_PUB = "ojo.pub.v1";
 const K_PUB_CACHE = "ojo.pub.cache.v1";
@@ -5313,13 +5340,29 @@ function pubDansFenetre(f){
   if(isNaN(t)) return true;
   return (Date.now() - t) < PUB_JOURS * 86400000;
 }
+/* les pieces partent en clair (désignation, référence, quantité) et le n° de bon à part :
+   il ne s'affiche que pour les personnes autorisées */
+function pubPdr(e){
+  return ((e && e.pdr) || []).slice(0, 12).map(p => ({
+    des:String((p && p.des) || "").slice(0, 80),
+    ref:String((p && p.ref) || "").slice(0, 40),
+    qte:((p && p.qte !== "" && p.qte != null) ? (+p.qte || 0) : 0),
+    bon:String((p && p.bon) || "").slice(0, 30)
+  }));
+}
+function pubPieces(e){
+  const L = (e && e.pdr) || [];
+  if(L.length) return pdrTxt({ pdr:L }, false).slice(0, 300);
+  return String((e && e.pieces) || "").slice(0, 300);
+}
 function pubE(e){
   return { debut:(e.debut || ""), fin:(e.fin || ""),
            duree:(e.duree === null || e.duree === undefined) ? null : e.duree,
            machine:(e.machine || ""), panne:(e.panne || ""), ligne:(e.ligne || ""),
            rep:(e.rep || ""), type:(e.type || ""), cause:(e.cause || ""), action:(e.action || ""),
            prio:(e.prio || ""), remise:(e.remise || ""), essai:(e.essai || ""),
-           travail:String(e.travail || "").slice(0, 400), pieces:String(e.pieces || "").slice(0, 300),
+           travail:String(e.travail || "").slice(0, 400), pieces:pubPieces(e),
+           pdr:pubPdr(e),
            obs:String(e.obs || "").slice(0, 300),
            nph:((e.photos || []).length),
            techs:fTechs(e).slice() };
@@ -5685,12 +5728,37 @@ function impEtatTxt(){
   return "Fiches des autres téléphones : pas encore chargées.";
 }
 function impCle(f){ return (((f && (f.impDev || f.dev)) ? (f.impDev || f.dev) : "x") + "|" + ((f && f.id) ? f.id : "")); }
+/* les pieces d'une fiche recue, telles que son telephone les a publiees */
+function impPdr(e){
+  const L = (e && e.pdr) || [];
+  if(!Array.isArray(L)) return [];
+  return L.slice(0, 12).map(p => ({
+    des:String((p && p.des) || ""),
+    ref:String((p && p.ref) || ""),
+    qte:((p && p.qte !== "" && p.qte != null) ? (+p.qte || 0) : ""),
+    bon:String((p && p.bon) || "")
+  }));
+}
+/* signature du contenu publie : sert a rafraichir une fiche recue qui a change */
+function impHash(txt){
+  let h = 5381;
+  for(let i = 0; i < txt.length; i++) h = ((h * 33) ^ txt.charCodeAt(i)) >>> 0;
+  return h.toString(36) + "-" + txt.length.toString(36);
+}
+function impSigPublie(f){
+  try{
+    return impHash(JSON.stringify({ i:(f && f.id) || "", d:(f && f.date) || "",
+      t:(f && f.techs) || [],
+      e:((f && f.entries) || []).map(e => [e.debut, e.fin, e.duree, e.machine, e.panne,
+        e.travail, e.pieces, e.pdr, e.obs, e.techs]) }));
+  }catch(e){ return ""; }
+}
 function impFiche(f, tech){
   const es = (f.entries || []).map(e => ({
     debut:(e.debut || ""), fin:(e.fin || ""),
     duree:(e.duree === null || e.duree === undefined) ? null : e.duree,
     ligne:(e.ligne || ""), machine:(e.machine || ""), panne:(e.panne || ""),
-    panneNouvelle:false, travail:(e.travail || ""), pdr:[], pieces:(e.pieces || ""),
+    panneNouvelle:false, travail:(e.travail || ""), pdr:impPdr(e), pieces:(e.pieces || ""),
     type:(e.type || ""), prio:(e.prio || ""), cause:(e.cause || ""), action:(e.action || ""),
     rep:(e.rep || ""), remise:(e.remise || ""), essai:(e.essai || ""),
     obs:(e.obs || ""), photos:[], nph:(+e.nph || 0), techs:(e.techs || [])
@@ -5699,7 +5767,8 @@ function impFiche(f, tech){
   return { id:(f.id || ""), date:(f.date || ""), poste:(f.poste || ""),
            techs:techs, technicien:techRaw(techs),
            visa:null, visaRecu:!!f.visa, cree:(f.cree || ""), envoye:(f.envoye || ""),
-           entries:es, travaux:[], imp:true, impDev:(f.dev || ""), impTech:(tech || "") };
+           entries:es, travaux:[], imp:true, impDev:(f.dev || ""), impTech:(tech || ""),
+           impSig:impSigPublie(f) };
 }
 async function impSync(silencieux){
   if(!RESP || IMP_BUSY) return null;
@@ -5741,17 +5810,21 @@ async function impSync(silencieux){
     });
     /* 2. ajouter ce qui manque, sauf ce que cet appareil a deja en propre */
     const moi = pubDev();
-    let ajout = 0;
+    let ajout = 0, maj = 0;
     Object.keys(publiees).forEach(k => {
       const o = publiees[k];
       if(del[k]) return;
       if((o.f.dev || "") === moi) return;                        /* deja ici : c'est cet appareil */
-      if(FICHES.some(f => f.imp && impCle(f) === k)) return;      /* deja recue */
+      const deja = FICHES.findIndex(f => f.imp && impCle(f) === k);
+      if(deja >= 0){                                              /* deja recue : on la remplace si elle a change */
+        if(FICHES[deja].impSig !== impSigPublie(o.f)){ FICHES[deja] = impFiche(o.f, o.tech); maj++; }
+        return;
+      }
       if(!pubDansFenetre(o.f)) return;
       FICHES.push(impFiche(o.f, o.tech));
       ajout++;
     });
-    if(ajout || retire){
+    if(ajout || retire || maj){
       FICHES.sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")) ||
                             String(a.id || "").localeCompare(String(b.id || "")));
       lsSet(K_F, FICHES);
@@ -5760,8 +5833,9 @@ async function impSync(silencieux){
     lsSet(K_IMP, { at:IMP_AT });
     if(screen === "list") renderList();
     if(!silencieux) toast(ajout ? (ajout + " fiche(s) chargée(s).")
-      : (retire ? (retire + " fiche(s) retirée(s).") : "Rien de nouveau : les fiches sont à jour."));
-    return { ajout:ajout, retire:retire };
+      : (retire ? (retire + " fiche(s) retirée(s).")
+      : (maj ? (maj + " fiche(s) mise(s) à jour.") : "Rien de nouveau : les fiches sont à jour.")));
+    return { ajout:ajout, retire:retire, maj:maj };
   }catch(e){
     if(!silencieux) toast("Chargement impossible : " + ((e && e.message) || "réseau"));
     return { ajout:0, retire:0, err:String((e && e.message) || e) };
