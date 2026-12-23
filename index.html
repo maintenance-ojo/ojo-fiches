@@ -2153,7 +2153,7 @@ function saveEntry(){
    ============================================================ */
 const MAX_PHOTOS = 10;
 /* une photo peut être retirée tant que la fiche n'est pas envoyée ; après envoi, seul le responsable */
-function peutToucherPhotos(){ return RESP || !(F && F.envoye); }
+function peutToucherPhotos(){ return RESP || !(F && F.envoye) || (dansFenetre(F) && estMon(F)); }
 
 function shrinkPhotoFile(file){
   return new Promise((res, rej) => {
@@ -2562,27 +2562,46 @@ function corrigeApresEnvoi(f){
   return !!(f && f.envoye && (f.modifs || []).some(m => m.at > f.envoye));
 }
 function majPreviewEtat(f){
+  const ok = peutEditer(f);
   const eb = $("btnEditFiche");
   if(eb){
-    eb.hidden = !peutEditer(f);
-    eb.textContent = f.envoye ? "Corriger la fiche (responsable)" : "Modifier la fiche";
+    eb.hidden = !ok;
+    eb.textContent = (RESP && f.envoye) ? "Corriger la fiche (responsable)" : "Modifier la fiche";
   }
   const lk = $("previewLock");
   if(lk){
-    lk.hidden = !f.envoye;
-    if(f.envoye) lk.innerHTML = corrigeApresEnvoi(f)
-      ? "<b>Version corrigée.</b> Ce PDF remplace celui envoyé le <b>" + esc(atTxt(f.envoye)) + "</b>. " +
-        "Il porte la mention « VERSION CORRIGÉE » et l'heure de la correction."
-      : "Fiche envoyée le <b>" + esc(atTxt(f.envoye)) + "</b>" + (f.envoyePar ? " par " + esc(f.envoyePar) : "") +
-        ". Un technicien ne peut plus la modifier ; le responsable peut encore la corriger, et la correction est notée sur la fiche.";
+    let txt = "";
+    if(!ok && estMon(f)){
+      txt = "Correction possible pendant 24 h après la fiche. Passé ce délai, seul le responsable peut la corriger.";
+    } else if(!ok){
+      txt = "Cette fiche n'est pas la vôtre : seul son technicien, pendant 24 h, ou le responsable peut la corriger.";
+    } else if(corrigeApresEnvoi(f)){
+      txt = "<b>Version corrigée.</b> Ce PDF remplace celui envoyé le <b>" + esc(atTxt(f.envoye)) + "</b>. " +
+            "Il porte la mention « VERSION CORRIGÉE » et l'heure de la correction.";
+    } else if(f.envoye){
+      txt = "Fiche envoyée le <b>" + esc(atTxt(f.envoye)) + "</b>" + (f.envoyePar ? " par " + esc(f.envoyePar) : "") +
+            ". Correction possible pendant 24 h après la fiche : le nouveau PDF portera la mention « VERSION CORRIGÉE ».";
+    }
+    lk.hidden = !txt;
+    if(txt) lk.innerHTML = txt;
   }
+}
+const CORR_MS = 24 * 3600 * 1000;   /* correction du technicien : 24 h a partir de la fiche */
+function baseCorrection(f){
+  const t = Date.parse((f && f.cree) ? f.cree : "");
+  if(!isNaN(t)) return t;
+  const d = Date.parse(((f && f.date) ? f.date : "") + "T00:00:00");
+  return isNaN(d) ? 0 : d;
+}
+function dansFenetre(f){ return (Date.now() - baseCorrection(f)) < CORR_MS; }
+function estMon(f){
+  const n = (MOI && MOI.nom) ? MOI.nom : "";
+  return !n || fTechs(f).indexOf(n) >= 0;
 }
 function peutEditer(f){
   if(!f) return false;
   if(RESP) return true;
-  if(f.envoye) return false;
-  const n = (MOI && MOI.nom) ? MOI.nom : "";
-  return !n || fTechs(f).indexOf(n) >= 0;
+  return estMon(f) && dansFenetre(f);
 }
 function markEnvoye(f){
   if(!f || f.envoye) return;
@@ -2595,7 +2614,8 @@ function markEnvoye(f){
 $("btnEditFiche").onclick = () => {
   if(!lastSaved) return;
   if(!peutEditer(lastSaved)){
-    toast(lastSaved.envoye ? "Fiche déjà envoyée : seul le responsable peut la corriger." : "Cette fiche n'est pas la vôtre : demandez au responsable.");
+    toast(!estMon(lastSaved) ? "Cette fiche n'est pas la vôtre : demandez à son technicien ou au responsable."
+                             : "Correction possible pendant 24 h après la fiche : demandez au responsable.");
     return;
   }
   F = JSON.parse(JSON.stringify(lastSaved));
