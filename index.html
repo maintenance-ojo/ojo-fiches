@@ -900,6 +900,8 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <button class="btn" id="btnBackup" style="margin-top:8px">Sauvegarde de sécurité (.json)</button>
     <button class="btn" id="btnRestore" style="margin-top:8px">Restaurer une sauvegarde</button>
     <input type="file" id="fRestore" accept="application/json,.json" hidden>
+    <button class="btn" id="btnImpLoad" style="margin-top:8px" hidden>Charger les fiches des autres téléphones</button>
+    <div class="hint" id="impFoot" hidden></div>
     <div class="hint" id="listFoot"></div>
     <div class="hint" id="listLock" hidden style="margin-top:6px; color:var(--ocre); font-weight:700">Supprimer une fiche : ouvrez le mode responsable.</div>
   </div>
@@ -1746,7 +1748,7 @@ $("btnDrop").onclick = () => {
   if(!confirm("Abandonner la fiche en cours ? Les arrêts saisis seront perdus.")) return;
   F = null; clearDraft(); renderHome();
 };
-$("btnList").onclick = () => { renderList(); go("list"); };
+$("btnList").onclick = () => { renderList(); go("list"); impAuto(); };
 
 /* ============================================================
    NOUVELLE FICHE
@@ -3175,7 +3177,8 @@ function ficheHTML(f){
     p.push('</tbody></table>');
   }
   p.push('<div class="d-sign">');
-  p.push('<div>Visa technicien<br>' + (f.visa ? '<img src="' + f.visa + '" alt="visa">' : '<span style="color:#999">non signé</span>') + '</div>');
+  p.push('<div>Visa technicien<br>' + (f.visa ? '<img src="' + f.visa + '" alt="visa">'
+    : (f.visaRecu ? '<span style="color:#555">signé sur le téléphone d\'origine</span>' : '<span style="color:#999">non signé</span>')) + '</div>');
   p.push('<div>Visa responsable maintenance<br>' + OWNER_LONG + '</div>');
   p.push('</div>');
   p.push('<div class="d-foot">Fiche établie le ' + esc(isoToFR((f.cree || "").slice(0,10))) + ' à ' + esc((f.cree || "").slice(11,16)) +
@@ -3220,7 +3223,7 @@ function ficheText(f){
     L.push("");
   }
   L.push("*Total du poste : " + f.entries.length + " arrêt(s) — " + durTxt(totalMin(f)) + "*");
-  L.push(f.visa ? "Visa : signé sur le PDF" : "Visa : non signé");
+  L.push(f.visa ? "Visa : signé sur le PDF" : (f.visaRecu ? "Visa : signé sur le téléphone d'origine" : "Visa : non signé"));
   return L.join("\n");
 }
 
@@ -3297,6 +3300,7 @@ function estMon(f){
 }
 function peutEditer(f){
   if(!f) return false;
+  if(f.imp) return false;          /* fiche recue d'un autre telephone : elle se corrige chez elle */
   if(RESP) return true;
   return estMon(f) && dansFenetre(f);
 }
@@ -3312,8 +3316,9 @@ function markEnvoye(f){
 $("btnEditFiche").onclick = () => {
   if(!lastSaved) return;
   if(!peutEditer(lastSaved)){
-    toast(!estMon(lastSaved) ? "Cette fiche n'est pas la vôtre : demandez à son technicien ou au responsable."
-                             : "Correction possible pendant 24 h après la fiche : demandez au responsable.");
+    toast(lastSaved.imp ? "Fiche reçue d'un autre téléphone : elle se corrige sur son téléphone d'origine."
+      : !estMon(lastSaved) ? "Cette fiche n'est pas la vôtre : demandez à son technicien ou au responsable."
+                           : "Correction possible pendant 24 h après la fiche : demandez au responsable.");
     return;
   }
   F = JSON.parse(JSON.stringify(lastSaved));
@@ -3422,7 +3427,8 @@ function renderList(){
   host.innerHTML = "";
   $("listCount").textContent = FICHES.length + (FICHES.length > 1 ? " fiches" : " fiche");
   if(!FICHES.length){
-    host.innerHTML = '<div class="empty">Aucune fiche terminée pour le moment.</div>';
+    host.innerHTML = '<div class="empty">Aucune fiche terminée pour le moment.' +
+      (RESP ? '<br>Sur cet appareil, touchez « Charger les fiches des autres téléphones ».' : '') + '</div>';
   } else {
     FICHES.slice().reverse().forEach(f => {
       const d = document.createElement("div");
@@ -3432,7 +3438,8 @@ function renderList(){
         '<span>' + esc(durTxt(totalMin(f))) + '</span></div>' +
         '<div class="l2">' + esc(techTxt(fTechs(f))) + ' · ' + f.entries.length + ' arrêt(s) · ' + esc(f.id) + ' · ' + CODE_MAN +
         (f.modifs && f.modifs.length ? '<span class="mod">corrigée</span>' : '') +
-        (f.envoye ? '<span class="mod">envoyée</span>' : '') + '</div>';
+        (f.envoye ? '<span class="mod">envoyée</span>' : '') +
+        (f.imp ? '<span class="mod">reçue</span>' : '') + '</div>';
       const bar = document.createElement("div");
       bar.className = "l3";
       const bOpen = document.createElement("button"); bOpen.textContent = "Ouvrir";
@@ -3450,7 +3457,7 @@ function renderList(){
         renderList();
       };
       bar.appendChild(bOpen); bar.appendChild(bTxt);
-      if(RESP) bar.appendChild(bDel);
+      if(RESP && !f.imp) bar.appendChild(bDel);   /* une fiche recue se supprime sur son telephone */
       d.appendChild(bar);
       host.appendChild(d);
     });
@@ -3459,6 +3466,11 @@ function renderList(){
   $("listFoot").textContent = FICHES.length + " fiche(s) · environ " + ko + " Ko utilisés dans le téléphone.";
   /* le bouton Suppr. n'existe pas hors mode responsable : on dit où l'ouvrir */
   if($("listLock")) $("listLock").hidden = RESP || !FICHES.length;
+  if($("btnImpLoad")) $("btnImpLoad").hidden = !RESP;
+  if($("impFoot")){
+    $("impFoot").hidden = !RESP;
+    if(RESP) $("impFoot").textContent = impEtatTxt();
+  }
 }
 function csvCell(v){
   const s = (v == null ? "" : String(v));
@@ -3815,6 +3827,7 @@ $("btnMoiOk").onclick = async () => {
     RESP = true;
     updateRespChip();
     applyMoi("Jamal");
+    impAuto();
     return;
   }
   $("moiErr").textContent = "Code inconnu. Vérifiez auprès du responsable maintenance.";
@@ -4139,6 +4152,7 @@ $("btnCodeSave").onclick = async () => {
   CODE = { s:salt, a:algo, h:await hashCode(a, salt, algo) };
   lsSet(K_CODE, CODE);
   RESP = true;
+  impAuto();
   toast("Code enregistré.");
   closeCode();
 };
@@ -4157,6 +4171,7 @@ $("btnCodeOk").onclick = async () => {
   RESP = true;
   toast("Mode responsable ouvert.");
   closeCode();
+  impAuto();
 };
 $("codeIn").addEventListener("keydown", e => { if(e.key === "Enter") $("btnCodeOk").click(); });
 
@@ -4356,8 +4371,7 @@ function dashCle(r){
 function dashTout(){
   /* toutes les entrees, sans filtre de periode, deja dedoublonnees */
   const out = [];
-  const tout = FICHES.slice();
-  /* la fiche en cours compte aussi : le responsable voit la journee en direct */
+  const tout = FICHES.filter(f => !f.imp).slice();   /* les fiches recues viennent des fichiers publies */
   if(F && (F.entries || []).length && !tout.some(x => x.id && x.id === F.id)) tout.push(F);
   const ajouter = (f, src) => { (f.entries || []).forEach(e => out.push({ f:f, e:e, src:src || "" })); };
   tout.forEach(f => ajouter(f, ""));
@@ -4531,13 +4545,19 @@ function dashSources(){
   /* les memes chiffres que le tableau : chaque arret compte une seule fois */
   const par = {};
   dashEntrees().forEach(r => { const k = r.src || ""; par[k] = (par[k] || 0) + 1; });
-  const lignes = [{ nom:"Ce téléphone", n:(par[""] || 0), at:"", moi:true }];
-  Object.keys(dist.fichiers || {}).forEach(nom => {
-    if(nom === moi) return;
-    const o = dist.fichiers[nom] || {};
-    lignes.push({ nom:(o.tech || nom), n:(par[o.tech || nom] || 0), at:(o.updated || ""), moi:false });
+  const lignes = [];
+  if(par[""]) lignes.push({ nom:"Ce téléphone", n:par[""], at:"", moi:true });
+  Object.keys(par).forEach(k => {
+    if(!k) return;
+    let at = "";
+    Object.keys(dist.fichiers || {}).forEach(nom => {
+      const o = dist.fichiers[nom] || {};
+      if((o.tech || nom) === k && o.updated) at = o.updated;
+    });
+    lignes.push({ nom:k, n:par[k], at:at, moi:false });
   });
   $("dashSrcCnt").textContent = lignes.length + " téléphone(s)";
+  if(!lignes.length) lignes.push({ nom:"Aucune fiche pour le moment", n:0, at:"", moi:true });
   $("dashSrc").innerHTML = lignes.map(l =>
     '<div class="dcard"><div class="dl1"><span>' + esc(l.nom) + '</span><span>' + l.n + ' arrêt(s)</span></div>' +
     '<div class="dl2"><span>' + (l.moi ? "fiches enregistrées ici" : "reçu " + (syncHeure(l.at) || "date inconnue")) +
@@ -5203,6 +5223,7 @@ document.addEventListener("visibilitychange", () => {
    s'affiche a l'ecran.
    ============================================================ */
 const PUB_DIR = "fiches";
+const PUB_FMT = 2;                        /* version du format publie : 2 = avec le travail et les pieces */
 const PUB_JOURS = 120;                    /* fiches gardees dans le fichier publie */
 const K_PUB = "ojo.pub.v1";
 const K_PUB_CACHE = "ojo.pub.cache.v1";
@@ -5241,7 +5262,9 @@ function pubE(e){
   return { debut:(e.debut || ""), fin:(e.fin || ""),
            duree:(e.duree === null || e.duree === undefined) ? null : e.duree,
            machine:(e.machine || ""), panne:(e.panne || ""), ligne:(e.ligne || ""),
-           rep:(e.rep || ""), type:(e.type || ""), cause:(e.cause || ""), techs:fTechs(e).slice() };
+           rep:(e.rep || ""), type:(e.type || ""), cause:(e.cause || ""), action:(e.action || ""),
+           travail:String(e.travail || "").slice(0, 400), pieces:String(e.pieces || "").slice(0, 300),
+           techs:fTechs(e).slice() };
 }
 function pubFiche(f){
   return { id:(f.id || ""), dev:pubDev(), date:(f.date || ""), poste:(f.poste || ""), techs:fTechs(f),
@@ -5249,8 +5272,9 @@ function pubFiche(f){
            entries:(f.entries || []).map(pubE) };
 }
 function pubSnapshot(){
-  const loc = FICHES.filter(f => (f.entries || []).length && pubDansFenetre(f)).map(pubFiche);
-  return { v:1, tech:(pubMoi() || "technicien"), fichier:pubFichier(),
+  /* une fiche recue d'un autre telephone ne se republie jamais depuis cet appareil */
+  const loc = FICHES.filter(f => !f.imp && (f.entries || []).length && pubDansFenetre(f)).map(pubFiche);
+  return { v:1, fmt:PUB_FMT, tech:(pubMoi() || "technicien"), fichier:pubFichier(),
            updated:new Date().toISOString(), del:(PUB.del || []).slice(-200), fiches:loc };
 }
 function pubEtatTxt(){
@@ -5373,6 +5397,7 @@ async function pubEnvoyer(silencieux){
       body: JSON.stringify(put) });
     if(!r2.ok){ const t2 = await r2.text(); throw new Error("refus " + r2.status + " " + String(t2).slice(0, 60)); }
     PUB.queue = false;
+    PUB.fmt = PUB_FMT;
     PUB.dernierEnvoi = new Date().toISOString();
     PUB.dernierEnvoiErr = "";
     ok = true;
@@ -5398,10 +5423,16 @@ function pubFiches(){
   const d = pubDist();
   const moi = pubFichier();
   const out = [];
+  /* ce que cet appareil a en propre (une fiche recue vient deja d'un fichier) */
+  const ici = {};
+  FICHES.forEach(f => { if(!f.imp && f.id) ici[f.id] = 1; });
   Object.keys(d.fichiers || {}).forEach(nom => {
-    if(nom === moi) return;                  /* mes propres fiches sont deja ici */
     const o = d.fichiers[nom] || {};
-    (o.fiches || []).forEach(f => { if(f && f.id) out.push({ f:f, src:(o.tech || nom) }); });
+    (o.fiches || []).forEach(f => {
+      if(!f || !f.id) return;
+      if(nom === moi && ici[f.id]) return;   /* deja ici en propre : ne pas compter deux fois */
+      out.push({ f:f, src:(o.tech || nom) });
+    });
   });
   return out;
 }
@@ -5482,6 +5513,9 @@ function pubLien(){
 function pubInit(){
   pubAfficher();
   pubLien();
+  /* une nouvelle version de l'application renvoie les fiches une fois,
+     pour qu'elles arrivent completes sur les autres appareils */
+  if(pubToken() && PUB.fmt !== PUB_FMT) PUB.queue = true;
   if(PUB.queue && pubToken()) setTimeout(() => { pubEnvoyer(true); }, 1200);
 }
 $("btnPubNow").onclick = () => pubEnvoyer(false);
@@ -5545,6 +5579,115 @@ document.addEventListener("visibilitychange", () => {
 });
 setInterval(() => { if(PUB.queue && pubToken() && !PUB_ENVOI) pubEnvoyer(true); }, 300000);
 setTimeout(pubInit, 60);
+
+
+/* ============================================================
+   FICHES RECUES DES AUTRES TELEPHONES
+   Un appareil qui n'a pas les fiches (le PC par exemple) les relit
+   depuis fiches/*.json et les ajoute au registre, marquees "imp" :
+   elles s'ouvrent et s'impriment, mais ne se modifient pas ici et
+   ne se republient jamais depuis cet appareil.
+   Reserve au mode responsable : un technicien ne voit que ses fiches.
+   ============================================================ */
+const K_IMP = "ojo.imp.v1";
+let IMP_AT = (lsGet(K_IMP, {}) || {}).at || "";
+let IMP_BUSY = false;
+function impEtatTxt(){
+  if(IMP_AT) return "Fiches des autres téléphones : chargées " + syncHeure(IMP_AT) + ".";
+  return "Fiches des autres téléphones : pas encore chargées.";
+}
+function impCle(f){ return (((f && (f.impDev || f.dev)) ? (f.impDev || f.dev) : "x") + "|" + ((f && f.id) ? f.id : "")); }
+function impFiche(f, tech){
+  const es = (f.entries || []).map(e => ({
+    debut:(e.debut || ""), fin:(e.fin || ""),
+    duree:(e.duree === null || e.duree === undefined) ? null : e.duree,
+    ligne:(e.ligne || ""), machine:(e.machine || ""), panne:(e.panne || ""),
+    panneNouvelle:false, travail:(e.travail || ""), pdr:[], pieces:(e.pieces || ""),
+    type:(e.type || ""), prio:"", cause:(e.cause || ""), action:(e.action || ""),
+    rep:(e.rep || ""), remise:"", essai:"", obs:"", photos:[], techs:(e.techs || [])
+  }));
+  const techs = Array.isArray(f.techs) ? f.techs.slice() : [];
+  return { id:(f.id || ""), date:(f.date || ""), poste:(f.poste || ""),
+           techs:techs, technicien:techRaw(techs),
+           visa:null, visaRecu:!!f.visa, cree:(f.cree || ""), envoye:(f.envoye || ""),
+           entries:es, travaux:[], imp:true, impDev:(f.dev || ""), impTech:(tech || "") };
+}
+async function impSync(silencieux){
+  if(!RESP || IMP_BUSY) return null;
+  IMP_BUSY = true;
+  try{
+    let noms = null;
+    try{
+      const r = await fetch("https://api.github.com/repos/" + SYNC_REPO + "/contents/" + PUB_DIR + "?t=" + Date.now(),
+        { headers:pubEntete(false), cache:"no-store" });
+      if(r.ok){
+        const j = await r.json();
+        if(Array.isArray(j)){ noms = []; j.forEach(x => { if(x && x.name && /\.json$/i.test(x.name)) noms.push(x.name); }); }
+      } else if(r.status === 404){ noms = []; }
+    }catch(e){ noms = null; }
+    if(!noms){
+      if(!silencieux) toast("Pas de réseau : les fiches n'ont pas pu être chargées.");
+      return { ajout:0, retire:0, horsLigne:true };
+    }
+    const textes = await Promise.all(noms.map(n => pubLireFichier(n)));
+    const publiees = {};        /* cle -> { f, tech } */
+    const del = {};             /* cles supprimees par leur telephone */
+    noms.forEach((nom, i) => {
+      const t = textes[i];
+      if(!t) return;
+      let j = null;
+      try{ j = JSON.parse(t); }catch(e){ return; }
+      if(!j || !Array.isArray(j.fiches)) return;
+      const tech = j.tech || nom;
+      (j.del || []).forEach(k => { del[k] = 1; });
+      j.fiches.forEach(f => { if(f && f.id) publiees[((f.dev || "x") + "|" + f.id)] = { f:f, tech:tech }; });
+    });
+    /* 1. retirer les fiches recues qui n'existent plus en face (supprimees sur leur telephone) */
+    let retire = 0;
+    FICHES = FICHES.filter(f => {
+      if(!f.imp) return true;
+      const k = impCle(f);
+      if(del[k] || !publiees[k]){ retire++; return false; }
+      return true;
+    });
+    /* 2. ajouter ce qui manque, sauf ce que cet appareil a deja en propre */
+    const moi = pubDev();
+    let ajout = 0;
+    Object.keys(publiees).forEach(k => {
+      const o = publiees[k];
+      if(del[k]) return;
+      if((o.f.dev || "") === moi) return;                        /* deja ici : c'est cet appareil */
+      if(FICHES.some(f => f.imp && impCle(f) === k)) return;      /* deja recue */
+      if(!pubDansFenetre(o.f)) return;
+      FICHES.push(impFiche(o.f, o.tech));
+      ajout++;
+    });
+    if(ajout || retire){
+      FICHES.sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")) ||
+                            String(a.id || "").localeCompare(String(b.id || "")));
+      lsSet(K_F, FICHES);
+    }
+    IMP_AT = new Date().toISOString();
+    lsSet(K_IMP, { at:IMP_AT });
+    if(screen === "list") renderList();
+    if(!silencieux) toast(ajout ? (ajout + " fiche(s) chargée(s).")
+      : (retire ? (retire + " fiche(s) retirée(s).") : "Rien de nouveau : les fiches sont à jour."));
+    return { ajout:ajout, retire:retire };
+  }catch(e){
+    if(!silencieux) toast("Chargement impossible : " + ((e && e.message) || "réseau"));
+    return { ajout:0, retire:0, err:String((e && e.message) || e) };
+  }finally{
+    IMP_BUSY = false;
+  }
+}
+function impAuto(){
+  /* a l'ouverture du registre, si le mode responsable est ouvert */
+  if(!RESP || IMP_BUSY) return;
+  const t = IMP_AT ? Date.parse(IMP_AT) : 0;
+  if(t && (Date.now() - t) < 5 * 60 * 1000) return;
+  impSync(true);
+}
+if($("btnImpLoad")) $("btnImpLoad").onclick = () => impSync(false);
 
 </script>
 </body>
