@@ -140,6 +140,9 @@ input:focus, textarea:focus, select:focus{outline:2px solid #9dc0a9; outline-off
 .tname{position:relative; background:#fff; border:1px solid var(--bord); border-radius:2px; color:var(--txt);
   font-size:13.5px; padding:10px 6px; text-align:center; font-family:inherit}
 .tname.sel{background:var(--vert); border-color:var(--vert); color:#fff; font-weight:700}
+.tname.tfunc{grid-column:1 / -1; text-align:left; padding:7px 10px 8px; line-height:1.25}
+.tname.tfunc .fn{display:block; font-size:9px; letter-spacing:.05em; text-transform:uppercase; opacity:.72; margin-bottom:1px}
+.tname.tfunc.sel .fn{opacity:.85}
 .tname .ord{position:absolute; top:2px; right:3px; font-size:9.5px; font-weight:700; opacity:.85}
 .drow{display:flex; justify-content:space-between; gap:12px; padding:9px 0; border-bottom:1px solid var(--bord2); font-size:14px; line-height:1.3}
 .drow:last-child{border-bottom:0}
@@ -1142,7 +1145,22 @@ const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakar
 const POSTES = ["Normal","07h00","15h00","23h00"];
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
 
-function techTxt(a){ return (a && a.length) ? a.join(" + ") : ""; }
+/* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
+const OWNER_NOM = "Jamal";
+/* Fonctions affichees avec le nom. Les autres techniciens restent au prenom seul. */
+const FONCTIONS = {
+  "Jamal":    { long:"RESPONSABLE MAINTENANCE : ELBOUAMRI", court:"ELBOUAMRI", fn:"RESPONSABLE MAINTENANCE" },
+  "Anas":     { long:"DIRECTEUR INDUSTRIEL : MR ANAS",       court:"ANAS",      fn:"DIRECTEUR INDUSTRIEL" },
+  "Soufiane": { long:"RESPONSABLE MÉTHODE : MR SOUFIANE",    court:"SOUFIANE",  fn:"RESPONSABLE MÉTHODE" }
+};
+/* les autres techniciens : "TS Prenom", en capitales */
+const TS = "TS ";
+const OWNER_LONG = FONCTIONS.Jamal.long;
+const OWNER_COURT = FONCTIONS.Jamal.court;
+function nomAff(n){ const f = FONCTIONS[n]; return f ? f.long : (n ? TS + String(n).toUpperCase() : n); }
+function nomCourt(n){ const f = FONCTIONS[n]; return f ? f.court : (n ? String(n).toUpperCase() : n); }
+function techTxt(a){ return (a && a.length) ? a.map(nomAff).join(" + ") : ""; }
+function techRaw(a){ return (a && a.length) ? a.join(" + ") : ""; }
 function fTechs(o){ return (o && Array.isArray(o.techs) && o.techs.length) ? o.techs : (o && o.technicien ? [o.technicien] : []); }
 
 /* ============================================================
@@ -1291,7 +1309,7 @@ let FICHES = lsGet(K_F, []);
     (f.travaux || []).forEach(mig);
     (f.entries || []).forEach(e => { if(!Array.isArray(e.techs)) e.techs = f.techs.slice(); });
     (f.travaux || []).forEach(t => { if(!Array.isArray(t.techs)) t.techs = f.techs.slice(); });
-    f.technicien = techTxt(f.techs);
+    f.technicien = techRaw(f.techs);
   };
   FICHES.forEach(migT);
   const d = lsGet(K_DRAFT, null);
@@ -1375,7 +1393,7 @@ let sigDirty = false;
 function saveDraft(){ lsSet(K_DRAFT, F); }
 function clearDraft(){ lsDel(K_DRAFT); }
 function emptyFiche(date, poste, techs){
-  return { id:"", date:date, poste:poste, techs:techs.slice(), technicien:techTxt(techs), visa:null,
+  return { id:"", date:date, poste:poste, techs:techs.slice(), technicien:techRaw(techs), visa:null,
            cree:new Date().toISOString(), entries:[], travaux:[] };
 }
 function nextSeq(date){
@@ -1399,7 +1417,7 @@ function renderMoiLine(){
   const l = $("moiLine"), b = $("btnMoiChange");
   if(!l) return;
   if(MOI && MOI.nom){
-    l.innerHTML = "Bonjour <b>" + esc(MOI.nom) + "</b>.<br><span class=\"hint\" style=\"display:inline\">Les fiches et les arrêts portent votre nom ; vous pouvez ajouter un collègue.</span>";
+    l.innerHTML = "Bonjour <b>" + esc(nomCourt(MOI.nom)) + "</b>.<br><span class=\"hint\" style=\"display:inline\">Les fiches et les arrêts portent votre nom ; vous pouvez ajouter un collègue.</span>";
     b.textContent = "Changer de technicien";
   } else {
     l.innerHTML = "Aucun code entré.<br><span class=\"hint\" style=\"display:inline\">Sans code, il faut choisir les noms à chaque fiche.</span>";
@@ -1478,7 +1496,7 @@ $("btnStart").onclick = () => {
   if(startEdit && F){
     const d = [];
     if(F.poste !== selPoste) d.push("poste " + F.poste + " -> " + selPoste);
-    if(techTxt(fTechs(F)) !== techTxt(techs)) d.push("technicien(s) " + (techTxt(fTechs(F)) || "-") + " -> " + techTxt(techs));
+    if(techRaw(fTechs(F)) !== techRaw(techs)) d.push("technicien(s) " + (techTxt(fTechs(F)) || "-") + " -> " + techTxt(techs));
     F.poste = selPoste; F.techs = techs.slice(); F.tech = techs[0];
     if(d.length) logModif(d.join(", "));
     saveDraft(); renderFiche(); setStack(["home","fiche"], "fiche");
@@ -1512,7 +1530,7 @@ function renderFiche(){
       '<button class="lnk" id="btnEditFicheHead">Modifier</button></span></div>' +
     '<div class="r"><span class="k">Technicien(s)</span><span class="v">' + esc(techTxt(fTechs(F))) + '</span></div>' +
     (F.modifs && F.modifs.length ? '<div class="d-mod">Corrigée : ' + esc(atTxt(F.modifs[F.modifs.length-1].at)) +
-      ' par ' + esc(F.modifs[F.modifs.length-1].by) + '</div>' : '');
+      ' par ' + esc(nomAff(F.modifs[F.modifs.length-1].by)) + '</div>' : '');
   const ebh = $("btnEditFicheHead");
   if(ebh) ebh.onclick = () => openStart(true);
   const tot = totalMin(F);
@@ -1765,12 +1783,15 @@ async function buildFichePDF(f){
       if(!im) continue;
       const name = "Im" + (++nImg);
       doc.imgs.push({ name, w: im.w, h: im.h, data: im.data });
-      photos.push({ kind: "e", label: "Photo " + (i + 1) + "." + (j + 1), idx: i, name, w: im.w, h: im.h });
+      photos.push({ kind: "e", label: "Photo " + (i + 1) + "." + (j + 1), idx: i, name, w: im.w, h: im.h,
+                    cap: "Photo " + (i + 1) + "." + (j + 1) + "  ·  " + f.entries[i].machine +
+                         (f.entries[i].debut ? "  ·  " + f.entries[i].debut + "–" + f.entries[i].fin : "") });
     }
   }
   const travPhotos = [];
   (f.travaux || []).forEach((t, i) => {
-    photosOf(t).forEach((src, j) => { travPhotos.push({ kind: "t", src, label: "Photo T" + (i + 1) + "." + (j + 1), idx: i }); });
+    photosOf(t).forEach((src, j) => { travPhotos.push({ kind: "t", src, label: "Photo T" + (i + 1) + "." + (j + 1), idx: i,
+      cap: "Photo T" + (i + 1) + "." + (j + 1) + "  ·  " + t.tache }); });
   });
   for(const tp of travPhotos){
     let im = null;
@@ -1793,213 +1814,211 @@ async function buildFichePDF(f){
 
   /* ---------- mise en page ---------- */
   let y = PH - PM;
-  const lineH = 9.8;
-  const size = 8;
+  const BAS = PM + 34;          /* marge basse utile */
+  const FOND2 = "0.972 0.980 0.972";
+  const VERT_PALE = "0.906 0.937 0.918";
 
   function contHeader(){
     doc.addPage();
     y = PH - PM;
-    doc.text("RAPPORT JOURNALIER MAINTENANCE — N° " + f.id + " · " + CODE_MAN + " (suite)", PM, y - 10, 8, true, CLR.vert);
-    doc.text("OJO Industriel Settat", PM + PCW, y - 10, 7.5, false, CLR.gris, "right", 0);
-    doc.line(PM, y - 15, PM + PCW, y - 15, CLR.vert, 0.8);
-    y -= 26;
+    doc.rect(PM, y - 22, PCW, 22, CLR.vert);
+    doc.text("RAPPORT JOURNALIER MAINTENANCE", PM + 10, y - 14.5, 9, true, CLR.blanc);
+    doc.text("N° " + f.id + " · " + CODE_MAN, PM + PCW - 10, y - 14.5, 8, true, CLR.blanc, "right", 0);
+    y -= 34;
   }
   function need(h){
-    if(y - h < PM + 30) contHeader();
+    if(y - h < BAS) contHeader();
   }
-  function section(t){
-    need(46);
-    y -= 6;
-    doc.line(PM, y, PM + PCW, y, CLR.lig, 0.6);
-    y -= 12;
-    doc.text(t, PM, y, 8.4, true, CLR.vert);
-    y -= 8;
-  }
-  function tableHead(cols){
-    const h = 15;
-    need(h + 16);
-    doc.rect(PM, y - h, PCW, h, CLR.fond);
-    let x = PM;
-    cols.forEach(c => {
-      doc.text(c.label, x + 4, y - h + 4.6, 6.6, true, CLR.vert);
-      x += c.w;
-    });
-    doc.line(PM, y - h, PM + PCW, y - h, CLR.lig, 0.6);
-    y -= h;
-  }
-  function gridRow(cells, cols, opt){
-    opt = opt || {};
-    const cs = opt.size || size;
-    const lh = opt.lh || lineH;
-    const wrapped = cells.map((c, i) => wrapText(c == null ? "" : c, cols[i].w - 8, cs, !!opt.bold));
-    let n = 1;
-    wrapped.forEach(l => { if(l.length > n) n = l.length; });
-    const h = n * lh + 6;
-    if(y - h < PM + 30){ contHeader(); tableHead(cols); }
-    if(opt.fill) doc.rect(PM, y - h, PCW, h, opt.fill);
-    doc.line(PM, y, PM, y - h, CLR.lig, 0.5);
-    doc.line(PM + PCW, y, PM + PCW, y - h, CLR.lig, 0.5);
-    let x = PM;
-    cols.forEach((c, i) => {
-      if(i) doc.line(x, y, x, y - h, CLR.lig, 0.5);
-      wrapped[i].forEach((ln, li) => {
-        const isNum = c.align === "num";
-        if(isNum) doc.text(ln, x + c.w - 4, y - 4 - cs * 0.82 - li * lh, cs, !!opt.bold, opt.color || CLR.ink, "right", 0);
-        else doc.text(ln, x + 4, y - 4 - cs * 0.82 - li * lh, cs, !!opt.bold, opt.color || CLR.ink);
-      });
-      x += c.w;
-    });
-    doc.line(PM, y - h, PM + PCW, y - h, CLR.lig, 0.5);
-    y -= h;
-  }
-  function sumRow(cols, idxVal, label, valTxt, tailTxt){
-    const h = 16;
-    if(y - h < PM + 30){ contHeader(); tableHead(cols); }
-    doc.rect(PM, y - h, PCW, h, CLR.fond);
-    let x = PM;
-    for(let i = 0; i < idxVal; i++) x += cols[i].w;
-    doc.text(label, PM + 4, y - 10.6, 8, true, CLR.ink);
-    doc.text(valTxt, x + cols[idxVal].w - 4, y - 10.6, 8, true, CLR.ink, "right", 0);
-    doc.text(tailTxt, x + cols[idxVal].w + 4, y - 10.6, 8, true, CLR.ink);
-    doc.line(x, y, x, y - h, CLR.lig, 0.5);
-    doc.line(x + cols[idxVal].w, y, x + cols[idxVal].w, y - h, CLR.lig, 0.5);
-    doc.line(PM, y - h, PM + PCW, y - h, CLR.lig, 0.5);
-    y -= h;
-  }
-  function fullRow(txt, opt){
-    opt = opt || {};
-    const cs = opt.size || 7.6;
-    const lines = wrapText(txt, PCW - 10, cs, false);
-    const h = lines.length * (cs + 2) + 5;
-    if(y - h < PM + 30){ contHeader(); }
-    if(opt.fill) doc.rect(PM, y - h, PCW, h, opt.fill);
-    lines.forEach((ln, li) => doc.text(ln, PM + 5, y - 3.5 - cs * 0.82 - li * (cs + 2), cs, !!opt.bold, opt.color || CLR.ink));
-    doc.line(PM, y - h, PM + PCW, y - h, CLR.lig, 0.5);
-    y -= h;
+  function label(t, x, yy, col){
+    doc.text(t, x, yy, 6.6, true, col || CLR.gris);
   }
 
-  /* --- bandeau --- */
+  /* ---------- bandeau ---------- */
   doc.addPage();
   y = PH - PM;
-  const bandH = 46;
-  doc.rect(PM, PH - PM - bandH, PCW, bandH, CLR.vert);
-  doc.text("RAPPORT JOURNALIER MAINTENANCE", PM + 12, PH - PM - 21, 12, true, CLR.blanc);
-  doc.text("OJO Industriel Settat — service maintenance", PM + 12, PH - PM - 35, 7.4, false, CLR.vertClair);
-  doc.text("N° " + f.id + "  ·  " + CODE_MAN, PM + PCW - 12, PH - PM - 21, 9, true, CLR.blanc, "right", 0);
-  doc.text("Poste " + f.poste, PM + PCW - 12, PH - PM - 35, 7.4, false, CLR.vertClair, "right", 0);
-  y = PH - PM - bandH - 22;
+  const bandH = 54;
+  doc.rect(PM, y - bandH, PCW, bandH, CLR.vert);
+  doc.text("RAPPORT JOURNALIER MAINTENANCE", PM + 14, y - 22, 13.5, true, CLR.blanc);
+  doc.text("OJO Industriel Settat — service maintenance", PM + 14, y - 37, 7.6, false, CLR.vertClair);
+  doc.text("N° " + f.id + "   ·   " + CODE_MAN, PM + PCW - 14, y - 22, 9.5, true, CLR.blanc, "right", 0);
+  doc.text("Poste " + f.poste + "   ·   " + isoToFR(f.date), PM + PCW - 14, y - 37, 7.6, false, CLR.vertClair, "right", 0);
+  y -= bandH;
+
   if(f.envoye && (f.modifs || []).some(m => m.at > f.envoye)){
     const lm = f.modifs[f.modifs.length - 1];
-    const bh = 20;
-    y -= 4;
-    doc.rect(PM, y - bh + 9, PCW, bh, CLR.ocre);
-    doc.text("VERSION CORRIGÉE le " + atTxt(lm.at) + " par " + lm.by +
-      " — remplace la version envoyée le " + atTxt(f.envoye), PM + 8, y, 8, true, CLR.blanc);
-    y -= bh + 6;
+    const bh = 18;
+    doc.rect(PM, y - bh, PCW, bh, CLR.ocre);
+    doc.text("VERSION CORRIGÉE le " + atTxt(lm.at) + " par " + nomAff(lm.by) +
+      " — remplace la version envoyée le " + atTxt(f.envoye), PM + 10, y - 12, 7.8, true, CLR.blanc);
+    y -= bh;
   }
 
-  /* --- méta --- */
+  /* coupe une ligne "FONCTION : NOM" sur les deux points, pas au milieu */
+  function cellLines(txt, width, size){
+    const m = /^(.*?) : (.*)$/.exec(txt || "");
+    if(m && strW(m[1] + " :", size, true) <= width){
+      const out = [m[1] + " :"];
+      wrapText(m[2], width, size, true).forEach(l => out.push(l));
+      return out;
+    }
+    return wrapText(txt || "", width, size, true);
+  }
+
+  /* ---------- bandeau des informations ---------- */
   const colW = PCW / 3;
-  const meta = [
+  const cells = [
     ["DATE", isoToFR(f.date)],
     ["POSTE", f.poste],
     ["TECHNICIEN(S)", techTxt(fTechs(f))]
-  ];
-  meta.forEach((m, i) => {
-    const x = PM + i * colW;
-    doc.text(m[0], x, y, 6.4, false, CLR.gris);
-    doc.text(m[1], x, y - 12, 10, true, CLR.ink);
+  ].map(m => ({ lab: m[0], lines: cellLines(m[1], colW - 24, 8.8).slice(0, 3) }));
+  const maxL = Math.max(1, cells[0].lines.length, cells[1].lines.length, cells[2].lines.length);
+  const infoH = 22 + maxL * 10.5;
+  doc.rect(PM, y - infoH, PCW, infoH, FOND2);
+  doc.line(PM, y - infoH, PM + PCW, y - infoH, CLR.lig, 0.6);
+  cells.forEach((c, i) => {
+    const x = PM + i * colW + 12;
+    label(c.lab, x, y - 12);
+    c.lines.forEach((ln, k) => doc.text(ln, x, y - 25 - k * 10, 8.8, true, CLR.ink));
   });
-  y -= 24;
-  doc.text("Arrêts : " + f.entries.length + "   ·   Temps d'arrêt : " + durTxt(totalMin(f)) +
-    "   ·   Travaux CIP / OFF : " + (f.travaux || []).length + " (" + durTxt(totalTrav(f)) + ")",
-    PM, y, 7.6, false, CLR.gris);
+  y -= infoH + 10;
+
+  /* ---------- résumé ---------- */
+  const sumTxt = f.entries.length + (f.entries.length > 1 ? " arrêts" : " arrêt") + "   ·   " +
+    durTxt(totalMin(f)) + " d'arrêt" +
+    ((f.travaux || []).length ? "   ·   CIP / Ligne OFF : " + durTxt(totalTrav(f)) : "");
+  doc.rect(PM, y - 20, PCW, 20, VERT_PALE);
+  doc.text(sumTxt, PM + 12, y - 13.5, 8.4, true, CLR.vert);
+  y -= 20;
   if(f.modifs && f.modifs.length){
     const last = f.modifs[f.modifs.length - 1];
-    const txt = "Fiche corrigée le " + atTxt(last.at) + " par " + last.by + " : " + last.txt +
+    const txt = "Fiche corrigée le " + atTxt(last.at) + " par " + nomAff(last.by) + " : " + last.txt +
       (f.modifs.length > 1 ? "  (+" + (f.modifs.length - 1) + ")" : "");
-    wrapText(txt, PCW - 10, 7.2, false).forEach(ln => { y -= 9; doc.text(ln, PM, y, 7.2, false, CLR.gris); });
+    wrapText(txt, PCW - 24, 7, false).forEach(ln => { y -= 8.6; doc.text(ln, PM + 12, y, 7, false, CLR.gris); });
   }
+  y -= 12;
 
-  /* --- tableau 1 : arrêts --- */
-  const C1 = [
-    { w: 16, label: "N°", align: "num" },
-    { w: 34, label: "Début", align: "num" },
-    { w: 34, label: "Fin", align: "num" },
-    { w: 34, label: "Durée", align: "num" },
-    { w: 100, label: "Machine" },
-    { w: PCW - 353, label: "Panne" },
-    { w: 135, label: "Technicien(s)" }
-  ];
-  section("ARRÊTS DU POSTE");
-  tableHead(C1);
-  f.entries.forEach((e, i) => {
-    gridRow([
-      String(i + 1), e.debut, e.fin, durTxt(e.duree),
-      e.machine + (e.ligne ? " — " + e.ligne : ""),
-      e.panne + (e.panneNouvelle ? " (nouvelle)" : ""),
-      techTxt(fTechs(e))
-    ], C1);
-    let sub = "Travail effectué : " + (e.travail || "à compléter");
-    if(e.pieces) sub += "   ·   Pièces : " + e.pieces;
-    fullRow(sub, { size: 7.4 });
-  });
-  sumRow(C1, 3, "TOTAL DU POSTE", durTxt(totalMin(f)), f.entries.length + " arrêt(s)");
-
-  /* --- tableau 2 : CIP / ligne OFF --- */
-  if((f.travaux || []).length){
-    const C2 = [
-      { w: 16, label: "N°", align: "num" },
-      { w: 200, label: "Tâche" },
-      { w: 42, label: "Durée", align: "num" },
-      { w: PCW - 358, label: "Remarque" },
-      { w: 100, label: "Technicien(s)" }
-    ];
-    section("TRAVAUX PENDANT CIP / LIGNE OFF");
-    tableHead(C2);
-    f.travaux.forEach((t, i) => {
-      gridRow([
-        String(i + 1), t.tache, durTxt(+t.duree || 0),
-        t.remarque || "—", techTxt(fTechs(t))
-      ], C2);
-    });
-    sumRow(C2, 2, "TOTAL CIP / LIGNE OFF", durTxt(totalTrav(f)), (f.travaux.length) + " travail(x)");
-  }
-
-  /* --- photos --- */
-  const allPhotos = photos.concat(travPhotos.filter(p => p.name));
-  if(allPhotos.length){
-    section("PHOTOS");
-    const gap = 10;
-    const cellW = (PCW - gap) / 2;
-    const maxH = 168;
-    let k = 0;
-    while(k < allPhotos.length){
-      const rowItems = allPhotos.slice(k, k + 2);
-      const heights = rowItems.map(p => {
+  /* ---------- une carte par arrêt ---------- */
+  function photoRows(list, cellW, maxH){
+    const rows = [];
+    for(let k = 0; k < list.length; k += 2) rows.push(list.slice(k, k + 2));
+    return rows.map(row => {
+      const hs = row.map(p => {
         let w = cellW, h = w * p.h / p.w;
         if(h > maxH){ h = maxH; w = h * p.w / p.h; }
         return { w, h };
       });
-      const rowH = Math.max.apply(null, heights.map(h => h.h)) + 13;
-      if(y - rowH < PM + 30) contHeader();
-      rowItems.forEach((p, j) => {
-        const x = PM + j * (cellW + gap);
-        const d = heights[j];
-        const ix = x + (cellW - d.w) / 2;
+      return { row, hs, h: Math.max.apply(null, hs.map(x => x.h)) + 15 };
+    });
+  }
+  const GAP = 12;
+  const CELLW = (PCW - GAP - 24) / 2;
+
+  function cardBlock(num, title, sub, rightTop, rightSub, lines, photos){
+    const innerW = PCW - 24;
+    const subLignes = sub ? wrapText(sub, PCW - 60, 9.2, false).length : 0;
+    const headH = 34 + Math.max(0, subLignes - 1) * 11.4;
+    const bodyLines = [];
+    lines.forEach(L => {
+      if(!L || !L.v) return;
+      if(L.lab) bodyLines.push({ lab: L.lab, v: "" });
+      wrapText(L.v, innerW - (L.indent || 0), L.size || 8.6, false).forEach(t => bodyLines.push({ txt: t, size: L.size || 8.6, indent: L.indent || 0 }));
+      bodyLines.push({ gap: 3 });
+    });
+    const bodyH = bodyLines.reduce((a, b) => a + (b.gap ? b.gap : (b.lab ? 10 : (b.size + 2.6))), 0);
+    const rows = photos && photos.length ? photoRows(photos, CELLW, 138) : [];
+    const textH = headH + bodyH + 10;
+
+    /* le texte de la carte reste d'un seul bloc ; les photos suivent, jamais coupées */
+    if(y - textH < BAS) contHeader();
+
+    /* cadre */
+    const topY = y;
+    doc.rect(PM, y - textH, PCW, textH, CLR.blanc);
+    doc.line(PM, y - textH, PM + PCW, y - textH, CLR.lig, 0.7);
+    doc.line(PM, y, PM + PCW, y, CLR.lig, 0.7);
+    doc.rect(PM, y - textH, 3.5, textH, CLR.vert);
+
+    /* entête de carte */
+    doc.rect(PM + 12, y - 24, 17, 17, CLR.vert);
+    doc.text(String(num), PM + 12, y - 19.4, 9.5, true, CLR.blanc, "center", 17);
+    doc.text(title, PM + 36, y - 19.5, 11, true, CLR.ink);
+    let badgeW = 0;
+    if(rightTop){
+      badgeW = strW(rightTop, 8.6, true) + 16;
+      doc.rect(PM + PCW - 12 - badgeW, y - 24, badgeW, 17, VERT_PALE);
+      doc.text(rightTop, PM + PCW - 12 - badgeW / 2, y - 19.4, 8.6, true, CLR.vert, "center", badgeW);
+    }
+    if(rightSub) doc.text(rightSub, PM + PCW - 22 - badgeW, y - 19.5, 8.4, false, CLR.gris, "right", 0);
+    if(sub){
+      const l2 = wrapText(sub, PCW - 60, 9.2, false);
+      l2.forEach((ln, k) => doc.text(ln, PM + 36, y - 31 - k * 11.4, 9.2, false, CLR.ink));
+    }
+    let yy = y - headH;
+
+    bodyLines.forEach(b => {
+      if(b.gap){ yy -= b.gap; return; }
+      if(b.lab){ label(b.lab, PM + 12, yy - 6); yy -= 10; return; }
+      doc.text(b.txt, PM + 12 + (b.indent || 0), yy - b.size * 0.82, b.size, false, CLR.ink);
+      yy -= b.size + 2.6;
+    });
+    y = topY - textH - 10;
+
+    /* photos, deux par ligne, jamais coupées */
+    rows.forEach(r => {
+      if(y - r.h < BAS) contHeader();
+      r.row.forEach((p, j) => {
+        const x = PM + 12 + j * (CELLW + GAP);
+        const d = r.hs[j];
+        const ix = x + (CELLW - d.w) / 2;
         doc.image(p.name, ix, y - d.h, d.w, d.h);
         doc.rect(ix, y - d.h, d.w, d.h, null, CLR.lig);
-        const e = p.kind === "e" ? f.entries[p.idx] : null;
-        const t = p.kind === "t" ? f.travaux[p.idx] : null;
-        let cap = p.label;
-        if(e) cap += "   ·   " + e.machine + (e.ligne ? " — " + e.ligne : "") + "   ·   " + e.debut + "–" + e.fin;
-        if(t) cap += "   ·   " + t.tache;
-        doc.text(cap, x, y - d.h - 9, 6.8, false, CLR.gris);
+        doc.text(p.cap, x, y - d.h - 9, 6.6, false, CLR.gris);
       });
-      y -= rowH;
-      k += 2;
-    }
+      y -= r.h;
+    });
+    y -= 8;
   }
+
+  f.entries.forEach((e, i) => {
+    const ph = photos.filter(p => p.kind === "e" && p.idx === i);
+    cardBlock(i + 1,
+      e.machine + (e.ligne ? "  —  " + e.ligne : ""),
+      e.panne + (e.panneNouvelle ? "   (nouvelle panne)" : ""),
+      durTxt(e.duree),
+      e.debut + " – " + e.fin,
+      [
+        { lab: "TRAVAIL EFFECTUÉ", v: e.travail || "à compléter" },
+        { lab: "PIÈCES DE RECHANGE", v: (!e.pieces || /^0$/.test(e.pieces.trim())) ? "0 — rien n'est sorti du magasin" : e.pieces },
+        { lab: "TECHNICIEN(S)", v: techTxt(fTechs(e)) || "—" }
+      ],
+      ph);
+  });
+
+  /* ---------- CIP / ligne OFF ---------- */
+  if((f.travaux || []).length){
+    need(46);
+    doc.rect(PM, y - 20, PCW, 20, CLR.vert);
+    doc.text("TRAVAUX PENDANT CIP / LIGNE OFF", PM + 12, y - 13.5, 8.6, true, CLR.blanc);
+    doc.text(durTxt(totalTrav(f)), PM + PCW - 12, y - 13.5, 8.6, true, CLR.blanc, "right", 0);
+    y -= 20;
+    f.travaux.forEach((t, i) => {
+      const ph = travPhotos.filter(p => p.name && p.idx === i);
+      cardBlock(i + 1, t.tache, t.remarque || "", durTxt(+t.duree || 0), "", [], ph);
+    });
+  }
+
+  /* ---------- totaux ---------- */
+  need(46);
+  y -= 4;
+  doc.rect(PM, y - 34, PCW, 34, CLR.vert);
+  doc.text("TOTAL DU POSTE", PM + 14, y - 14, 8.2, true, CLR.vertClair);
+  doc.text(durTxt(totalMin(f)), PM + 14, y - 27, 14, true, CLR.blanc);
+  doc.text(f.entries.length + (f.entries.length > 1 ? " arrêts" : " arrêt"), PM + 120, y - 27, 9, false, CLR.blanc);
+  if((f.travaux || []).length){
+    doc.text("CIP / LIGNE OFF", PM + PCW - 14, y - 14, 8.2, true, CLR.vertClair, "right", 0);
+    doc.text(durTxt(totalTrav(f)), PM + PCW - 14, y - 27, 12, true, CLR.blanc, "right", 0);
+  }
+  y -= 34;
 
   /* --- visas --- */
   need(96);
@@ -2007,7 +2026,7 @@ async function buildFichePDF(f){
   const bw = (PCW - 12) / 2, bh = 66;
   const boxes = [
     { x: PM, t: "VISA TECHNICIEN", who: techTxt(fTechs(f)), im: visa },
-    { x: PM + bw + 12, t: "VISA RESPONSABLE MAINTENANCE", who: "Jamal Elbouamri", im: null }
+    { x: PM + bw + 12, t: "VISA RESPONSABLE MAINTENANCE", who: OWNER_COURT, im: null }
   ];
   boxes.forEach(b => {
     doc.rect(b.x, y - bh, bw, bh, null, CLR.lig);
@@ -2018,19 +2037,22 @@ async function buildFichePDF(f){
       if(h > maxH){ h = maxH; w = h * b.im.w / b.im.h; }
       doc.image(b.im.name, b.x + 8, y - bh + 6, w, h);
     } else {
-      doc.text(b.who, b.x + 8, y - bh + 8, 7.4, false, CLR.gris);
+      const wl = wrapText(b.who, bw - 16, 6.9, false);
+      wl.forEach((ln, k) => doc.text(ln, b.x + 8, y - 25 - k * 8, 6.9, false, CLR.gris));
     }
   });
   y -= bh;
 
   /* --- pied de page --- */
-  const foot = "Fiche établie le " + isoToFR((f.cree || "").slice(0, 10)) + " à " + (f.cree || "").slice(11, 16) +
-    " — document local, aucune donnée envoyée sur Internet.";
+  const footG = "OJO Industriel Settat  ·  " + f.id + "  ·  " + CODE_MAN;
+  const footD = "établie le " + isoToFR((f.cree || "").slice(0, 10)) + " à " + (f.cree || "").slice(11, 16) +
+    "  —  aucune donnée envoyée sur Internet  ·  page ";
   doc.pages.forEach((p, i) => {
-    p.ops.push(CLR.lig + " RG 0.6 w " + PM + " " + (PM + 18) + " m " + (PM + PCW) + " " + (PM + 18) + " l S");
-    p.ops.push(CLR.gris + " rg BT /F1 6.8 Tf 1 0 0 1 " + PM + " " + (PM + 7) + " Tm (" + txtEsc(txtEnc(foot)) + ") Tj ET");
-    p.ops.push(CLR.gris + " rg BT /F1 6.8 Tf 1 0 0 1 " + (PM + PCW - 40) + " " + (PM + 7) + " Tm (" +
-      txtEsc(txtEnc("page " + (i + 1) + " / " + doc.pages.length)) + ") Tj ET");
+    p.ops.push(CLR.lig + " RG 0.6 w " + PM + " " + (PM + 20) + " m " + (PM + PCW) + " " + (PM + 20) + " l S");
+    p.ops.push(CLR.gris + " rg BT /F1 6.8 Tf 1 0 0 1 " + PM + " " + (PM + 8) + " Tm (" + txtEsc(txtEnc(footG)) + ") Tj ET");
+    const fin = footD + (i + 1) + " / " + doc.pages.length;
+    p.ops.push(CLR.gris + " rg BT /F1 6.8 Tf 1 0 0 1 " + (PM + PCW - strW(txtEnc(fin), 6.8, false)).toFixed(2) + " " + (PM + 8) + " Tm (" +
+      txtEsc(txtEnc(fin)) + ") Tj ET");
   });
 
   return doc.build();
@@ -2061,7 +2083,7 @@ function pdrNom(f){
   return (!s || s.length > 28) ? "PDR" : s;
 }
 function pdfFileName(f){
-  const techs = fTechs(f).map(sansAccent).filter(Boolean).join("-") || "Technicien";
+  const techs = fTechs(f).map(n => sansAccent(nomCourt(n))).filter(Boolean).join("-") || "Technicien";
   const p = String((f && f.date) || "").split("-");
   const date = p.length === 3 ? (p[2] + "-" + p[1] + "-" + p[0]) : sansAccent(f && f.date);
   const pdr = pdrNom(f);
@@ -2435,8 +2457,12 @@ function techPicker(cfg){
       const i = sel.indexOf(n);
       const b = document.createElement("button");
       b.type = "button";
-      b.className = "tname" + (i >= 0 ? " sel" : "");
-      b.innerHTML = esc(n) + (i >= 0 ? '<span class="ord">' + (i + 1) + '</span>' : "");
+      const fo = FONCTIONS[n];
+      b.className = "tname" + (fo ? " tfunc" : "") + (i >= 0 ? " sel" : "");
+      const lbl = fo
+        ? '<span class="fn">' + esc(fo.fn) + '</span>' + esc(fo.court)
+        : esc(nomAff(n));
+      b.innerHTML = lbl + (i >= 0 ? '<span class="ord">' + (i + 1) + '</span>' : "");
       b.onclick = () => {
         const k = sel.indexOf(n);
         if(k >= 0) sel.splice(k, 1); else sel.push(n);
@@ -2446,7 +2472,7 @@ function techPicker(cfg){
       g.appendChild(b);
     });
     if(cfg.hint) $(cfg.hint).textContent = sel.length
-      ? "Principal : " + sel[0] + (sel.length > 1 ? "  ·  avec " + sel.slice(1).join(", ") : "")
+      ? "Principal : " + nomCourt(sel[0]) + (sel.length > 1 ? "  ·  avec " + sel.slice(1).map(nomCourt).join(", ") : "")
       : "Touchez un ou plusieurs noms. Le premier choisi est le principal.";
   }
   return {
@@ -2501,7 +2527,7 @@ function entryDiff(o, n, i){
   if((o.pieces||"") !== (n.pieces||"")) L.push("pièces corrigées");
   if(JSON.stringify(o.photos||[]) !== JSON.stringify(n.photos||[]))
     L.push("photos : " + (o.photos||[]).length + " -> " + (n.photos||[]).length);
-  if(techTxt(fTechs(o)) !== techTxt(fTechs(n)))
+  if(techRaw(fTechs(o)) !== techRaw(fTechs(n)))
     L.push("technicien(s) " + (techTxt(fTechs(o))||"-") + " -> " + techTxt(fTechs(n)));
   return L.length ? ("arrêt n°" + (i+1) + " : " + L.join(", ")) : "";
 }
@@ -2595,13 +2621,13 @@ function ficheHTML(f){
   p.push('</div></div>');
   if(corrigeApresEnvoi(f)){
     const lm = f.modifs[f.modifs.length - 1];
-    p.push('<div class="d-cor"><b>VERSION CORRIGÉE</b> le ' + esc(atTxt(lm.at)) + ' par ' + esc(lm.by) +
+    p.push('<div class="d-cor"><b>VERSION CORRIGÉE</b> le ' + esc(atTxt(lm.at)) + ' par ' + esc(nomAff(lm.by)) +
       ' — remplace la version envoyée le ' + esc(atTxt(f.envoye)) + '</div>');
   }
   if(f.modifs && f.modifs.length){
     const last = f.modifs.slice(-4);
     p.push('<div class="d-mod"><b>Corrections apportées :</b> ' +
-      last.map(m => esc(atTxt(m.at)) + ' — ' + esc(m.by) + ' — ' + esc(m.txt)).join('<br>') +
+      last.map(m => esc(atTxt(m.at)) + ' — ' + esc(nomAff(m.by)) + ' — ' + esc(m.txt)).join('<br>') +
       (f.modifs.length > 4 ? '<br>(' + (f.modifs.length - 4) + ' correction(s) plus ancienne(s))' : '') + '</div>');
   }
   p.push('<div class="d-sub">Arrêts du poste</div>');
@@ -2653,7 +2679,7 @@ function ficheHTML(f){
   }
   p.push('<div class="d-sign">');
   p.push('<div>Visa technicien<br>' + (f.visa ? '<img src="' + f.visa + '" alt="visa">' : '<span style="color:#999">non signé</span>') + '</div>');
-  p.push('<div>Visa responsable maintenance<br>Jamal Elbouamri</div>');
+  p.push('<div>Visa responsable maintenance<br>' + OWNER_LONG + '</div>');
   p.push('</div>');
   p.push('<div class="d-foot">Fiche établie le ' + esc(isoToFR((f.cree || "").slice(0,10))) + ' à ' + esc((f.cree || "").slice(11,16)) +
          ' — application locale, aucune donnée envoyée sur Internet.</div>');
@@ -2688,7 +2714,7 @@ function ficheText(f){
   }
   if(f.modifs && f.modifs.length){
     L.push("*Corrections :*");
-    f.modifs.slice(-4).forEach(m => L.push(atTxt(m.at) + " — " + m.by + " — " + m.txt));
+    f.modifs.slice(-4).forEach(m => L.push(atTxt(m.at) + " — " + nomAff(m.by) + " — " + m.txt));
     L.push("");
   }
   L.push("*Total du poste : " + f.entries.length + " arrêt(s) — " + durTxt(totalMin(f)) + "*");
@@ -2849,7 +2875,7 @@ $("btnPdf").onclick = async () => {
       "<li>Ouvrir <b>Téléchargements</b> : Chrome, menu &#8942; → Téléchargements (ou l'application Fichiers).</li>" +
       "<li>Toucher <b>" + esc(name) + "</b> : le PDF s'ouvre.</li>" +
       "<li>Toucher <b>Partager</b> (ou menu &#8942; → Partager), puis <b>WhatsApp</b>.</li>" +
-      "<li>Choisir <b>Jamal</b> ou le groupe, puis envoyer.</li>" +
+      "<li>Choisir <b>le responsable</b> ou le groupe, puis envoyer.</li>" +
       "</ol>" +
       '<div class="hint" style="margin-top:8px">Si le téléphone ne trouve pas le fichier, utiliser « Envoyer le texte » juste en dessous.</div>';
     toast("PDF enregistré dans Téléchargements.");
@@ -2912,7 +2938,7 @@ function renderList(){
       bTxt.onclick = () => { lastSaved = f; copyText(ficheText(f)); };
       const bDel = document.createElement("button"); bDel.className = "del"; bDel.textContent = "Suppr.";
       bDel.onclick = () => {
-        if(!confirm("Supprimer définitivement la fiche " + f.id + " ?\nEnvoyez-la d'abord à Jamal.")) return;
+        if(!confirm("Supprimer définitivement la fiche " + f.id + " ?\nEnvoyez-la d'abord au responsable.")) return;
         FICHES = FICHES.filter(x => x.id !== f.id);
         (f.entries || []).forEach(purgePhotos);
         (f.travaux || []).forEach(purgePhotos);
@@ -2954,7 +2980,7 @@ function exportCsv(){
     });
   });
   download("Fiches_poste_OJO_" + todayISO() + ".csv", "\ufeff" + rows.join("\r\n"), "text/csv;charset=utf-8");
-  toast("Fichier .csv téléchargé. Envoyez-le à Jamal.");
+  toast("Fichier .csv téléchargé. Envoyez-le au responsable.");
 }
 $("btnCsv").onclick = exportCsv;
 $("btnCsv2").onclick = exportCsv;
@@ -3246,7 +3272,7 @@ function applyMoi(nom){
   }
   SET.techs = [nom]; SET.tech = nom; lsSet(K_SET, SET);
   renderHome();
-  toast("Bonjour " + nom + ".");
+  toast("Bonjour " + nomCourt(nom) + ".");
   const dest = moiFrom || "home";
   moiFrom = "home";
   if(stack[stack.length - 1] === "moi") stack.pop();
