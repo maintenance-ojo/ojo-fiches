@@ -176,6 +176,18 @@ input:focus, textarea:focus, select:focus{outline:2px solid #9dc0a9; outline-off
 .dbig > div{flex:1 1 0; padding:10px 8px; text-align:center}
 .dbig > div + div{border-left:1px solid var(--bord)}
 .dbig .n{font-size:20px; font-weight:700; color:var(--vert); font-variant-numeric:tabular-nums; line-height:1.1}
+.ttab{width:100%; table-layout:fixed; border-collapse:collapse; background:#fff; border:1px solid var(--bord); font-size:10px}
+.ttab th{background:var(--vert); color:#fff; font-size:7.5px; letter-spacing:0; text-transform:uppercase;
+  font-weight:700; padding:5px 3px; text-align:left; vertical-align:bottom; line-height:1.15; white-space:nowrap}
+.ttab td{padding:4px 2px; border-top:1px solid var(--bord2); vertical-align:top; line-height:1.25;
+  overflow-wrap:break-word; word-break:break-word}
+.ttab td.num, .ttab th.num{text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums}
+.ttab td.ok{color:var(--vert); font-weight:700}
+.ttab td.ko{color:var(--rouge); font-weight:700}
+.ttab .sub{color:var(--txt2); font-size:10px}
+.ttot{display:flex; justify-content:space-between; align-items:baseline; gap:10px; background:var(--vert3);
+  border:1px solid var(--bord); border-top:2px solid var(--vert); padding:7px 8px; font-size:12px; font-weight:700}
+.ttot b{font-size:15px; color:var(--vert); font-variant-numeric:tabular-nums}
 .dbig .l{font-size:10.5px; text-transform:uppercase; letter-spacing:.6px; color:var(--txt2); font-weight:600; margin-top:2px}
 .drow{display:flex; justify-content:space-between; gap:12px; padding:9px 0; border-bottom:1px solid var(--bord2); font-size:14px; line-height:1.3}
 .drow:last-child{border-bottom:0}
@@ -393,6 +405,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
 
   <div class="sec" style="margin-top:14px">
     <div class="h">Arrêts du poste <span id="entCount"></span></div>
+    <div id="entTable" style="margin-bottom:10px"></div>
     <div id="entryList"></div>
     <button class="btn primary" id="btnAdd" style="margin-top:4px">+ Ajouter un arrêt</button>
     <button class="btn" id="btnPreFiche" style="margin-top:8px">Arrêts préparés<span class="arw">&#8250;</span></button>
@@ -1715,6 +1728,32 @@ function renderFiche(){
   $("ficheTot").innerHTML =
     '<div><div class="n">' + F.entries.length + '</div><div class="l">Arrêts</div></div>' +
     '<div><div class="n">' + esc(durTxt(tot)) + '</div><div class="l">Temps d\'arrêt</div></div>';
+  /* tableau récapitulatif : une ligne par arrêt, la validation visible */
+  const tt = $("entTable");
+  if(tt){
+    if(!F.entries.length) tt.innerHTML = "";
+    else {
+      let h = '<table class="ttab"><colgroup><col style="width:7%"><col style="width:13%"><col style="width:13%">' +
+        '<col style="width:14%"><col style="width:20%"><col style="width:22%"><col style="width:11%"></colgroup><thead><tr><th>N°</th><th class="num">Début</th><th class="num">Fin</th>' +
+        '<th class="num">Durée</th><th>Machine</th><th>Cause</th><th>Validé</th></tr></thead><tbody>';
+      F.entries.forEach((e, i) => {
+        h += '<tr>' +
+          '<td class="num">' + (i + 1) + '</td>' +
+          '<td class="num">' + esc(e.debut || "—") + '</td>' +
+          '<td class="num">' + esc(e.fin || "—") + '</td>' +
+          '<td class="num">' + esc(durTxt(e.duree)) + '</td>' +
+          '<td>' + esc(e.machine || "") + (e.ligne ? '<br><span class="sub">' + esc(e.ligne) + '</span>' : '') + '</td>' +
+          '<td>' + esc(e.cause || "—") + '</td>' +
+          '<td class="num ' + (e.remise === "Oui" ? "ok" : (e.remise === "Non" ? "ko" : "")) + '">' +
+            esc(e.remise || "—") + '</td>' +
+          '</tr>';
+      });
+      h += '</tbody></table>' +
+        '<div class="ttot"><span>TOTAL — ' + F.entries.length + ' arrêt(s)</span><b>' + esc(durTxt(totalMin(F))) + '</b></div>';
+      tt.innerHTML = h;
+    }
+  }
+
   const host = $("entryList");
   host.innerHTML = "";
   $("entCount").textContent = F.entries.length ? F.entries.length + " arrêt(s)" : "";
@@ -2090,6 +2129,78 @@ async function buildFichePDF(f){
   }
   y -= 12;
 
+  /* ---------- tableau des arrêts ---------- */
+  const TC = [
+    { w: 16,  l: "N°",          a: "num" },
+    { w: 86,  l: "Machine" },
+    { w: 40,  l: "Ligne" },
+    { w: 30,  l: "Début",       a: "num" },
+    { w: 30,  l: "Fin",         a: "num" },
+    { w: 34,  l: "Durée",       a: "num" },
+    { w: 48,  l: "Type" },
+    { w: 199, l: "Cause" },
+    { w: 40,  l: "Remise en production", a: "center" }
+  ];
+  const TFS = 7.4, TLH = 8.8;
+  function tHead(){
+    const hh = 22;
+    if(y - hh < BAS) contHeader();
+    doc.rect(PM, y - hh, PCW, hh, CLR.fond);
+    let x = PM;
+    TC.forEach(c => {
+      const ls = wrapText(c.l, c.w - 6, 6.2, true);
+      ls.forEach((ln, k) => {
+        const ty = y - 5 - 6.2 * 0.82 - k * 7.2;
+        if(c.a === "num") doc.text(ln, x + c.w - 3, ty, 6.2, true, CLR.vert, "right", 0);
+        else if(c.a === "center") doc.text(ln, x + c.w / 2, ty, 6.2, true, CLR.vert, "center", c.w);
+        else doc.text(ln, x + 3, ty, 6.2, true, CLR.vert);
+      });
+      x += c.w;
+    });
+    doc.line(PM, y - hh, PM + PCW, y - hh, CLR.lig, 0.6);
+    y -= hh;
+  }
+  need(46);
+  doc.rect(PM, y - 20, PCW, 20, CLR.vert);
+  doc.text("TABLEAU DES ARRÊTS", PM + 12, y - 13.5, 8.6, true, CLR.blanc);
+  doc.text(f.entries.length + (f.entries.length > 1 ? " arrêts" : " arrêt") + "   ·   " + durTxt(totalMin(f)),
+    PM + PCW - 12, y - 13.5, 8.6, true, CLR.blanc, "right", 0);
+  y -= 20;
+  tHead();
+  f.entries.forEach((e, i) => {
+    const cells = [String(i + 1), e.machine || "", e.ligne || "—", e.debut || "—", e.fin || "—",
+      durTxt(e.duree), e.type || "—", e.cause || "—", e.remise || "—"];
+    const wr = cells.map((v, k) => wrapText(String(v), TC[k].w - 6, TFS, false));
+    let n = 1;
+    wr.forEach(l => { if(l.length > n) n = l.length; });
+    const h = n * TLH + 5;
+    if(y - h < BAS){ contHeader(); tHead(); }
+    let x = PM;
+    TC.forEach((c, k) => {
+      doc.line(x, y, x, y - h, CLR.lig, 0.4);
+      const ok = (k === 8 && cells[k] === "Oui");
+      wr[k].forEach((ln, li) => {
+        const ty = y - 3.6 - TFS * 0.82 - li * TLH;
+        if(c.a === "num") doc.text(ln, x + c.w - 3, ty, TFS, false, CLR.ink, "right", 0);
+        else if(c.a === "center") doc.text(ln, x + c.w / 2, ty, TFS, ok, ok ? CLR.vert : CLR.ink, "center", c.w);
+        else doc.text(ln, x + 3, ty, TFS, false, CLR.ink);
+      });
+      x += c.w;
+    });
+    doc.line(PM + PCW, y, PM + PCW, y - h, CLR.lig, 0.4);
+    doc.line(PM, y - h, PM + PCW, y - h, CLR.lig, 0.5);
+    y -= h;
+  });
+  const ht = 17;
+  if(y - ht < BAS){ contHeader(); tHead(); }
+  doc.rect(PM, y - ht, PCW, ht, CLR.fond);
+  doc.text("TOTAL", PM + 3, y - 11, 8, true, CLR.ink);
+  const xd = PM + 16 + 86 + 40 + 30 + 30 + 34;
+  doc.text(durTxt(totalMin(f)), xd - 3, y - 11, 8, true, CLR.ink, "right", 0);
+  doc.text(f.entries.length + " arrêt(s)", xd + 48 - 3, y - 11, 7.6, false, CLR.gris);
+  doc.line(PM, y - ht, PM + PCW, y - ht, CLR.lig, 0.6);
+  y -= ht + 12;
+
   /* ---------- une carte par arrêt ---------- */
   function photoRows(list, cellW, maxH){
     const rows = [];
@@ -2218,42 +2329,6 @@ async function buildFichePDF(f){
   }
   y -= 34;
 
-  /* ---------- photos : toutes rassemblées à la fin ---------- */
-  const allPh = photos.filter(p => p.name).concat(travPhotos.filter(p => p.name));
-  if(allPh.length){
-    allPh.forEach((p, k) => {
-      if(p.kind === "e"){
-        const e = f.entries[p.idx] || {};
-        p.cap = "Photo " + (k + 1) + "   ·   " + (e.machine || "") + (e.ligne ? " — " + e.ligne : "") +
-          "   ·   " + (e.debut || "—") + " – " + (e.fin || "—");
-      } else {
-        const t = (f.travaux || [])[p.idx] || {};
-        p.cap = "Photo " + (k + 1) + "   ·   " + (t.tache || "");
-      }
-    });
-    need(46);
-    y -= 4;
-    doc.rect(PM, y - 20, PCW, 20, CLR.vert);
-    doc.text("PHOTOS", PM + 12, y - 13.5, 8.6, true, CLR.blanc);
-    doc.text(allPh.length + (allPh.length > 1 ? " photos" : " photo"),
-      PM + PCW - 12, y - 13.5, 8.6, true, CLR.blanc, "right", 0);
-    y -= 26;
-    const prow = photoRows(allPh, CELLW, 168);
-    prow.forEach(r => {
-      if(y - r.h < BAS) contHeader();
-      r.row.forEach((p, j) => {
-        const x = PM + 12 + j * (CELLW + GAP);
-        const d = r.hs[j];
-        const ix = x + (CELLW - d.w) / 2;
-        doc.image(p.name, ix, y - d.h, d.w, d.h);
-        doc.rect(ix, y - d.h, d.w, d.h, null, CLR.lig);
-        doc.text(p.cap, x, y - d.h - 9, 6.6, false, CLR.gris);
-      });
-      y -= r.h;
-    });
-    y -= 6;
-  }
-
   /* --- visas --- */
   need(96);
   y -= 16;
@@ -2276,6 +2351,53 @@ async function buildFichePDF(f){
     }
   });
   y -= bh;
+
+  /* ---------- photos : toutes rassemblées à la fin ---------- */
+  const allPh = photos.filter(p => p.name).concat(travPhotos.filter(p => p.name));
+  if(allPh.length){
+    allPh.forEach((p, k) => {
+      if(p.kind === "e"){
+        const e = f.entries[p.idx] || {};
+        p.cap = "Photo " + (k + 1) + "   ·   " + (e.machine || "") + (e.ligne ? " — " + e.ligne : "") +
+          "   ·   " + (e.debut || "—") + " – " + (e.fin || "—");
+      } else {
+        const t = (f.travaux || [])[p.idx] || {};
+        p.cap = "Photo " + (k + 1) + "   ·   " + (t.tache || "");
+      }
+    });
+    /* le bloc photos reste d'un seul tenant : s'il ne tient pas ici, il passe sur une page neuve */
+    const FRESH = (PH - PM - 34) - BAS;
+    let maxH = 168;
+    let prow = photoRows(allPh, CELLW, maxH);
+    const blockH = () => 26 + prow.reduce((a, r) => a + r.h, 0) + 6;
+    /* 1. tenir sur la page courante en réduisant un peu les photos */
+    while(y - blockH() < BAS && maxH > 104){ maxH -= 10; prow = photoRows(allPh, CELLW, maxH); }
+    /* 2. sinon, bloc entier sur une page neuve, photos agrandies */
+    if(y - blockH() < BAS){
+      maxH = 168; prow = photoRows(allPh, CELLW, maxH);
+      while(blockH() > FRESH && maxH > 70){ maxH -= 10; prow = photoRows(allPh, CELLW, maxH); }
+      contHeader();
+    }
+    y -= 4;
+    doc.rect(PM, y - 20, PCW, 20, CLR.vert);
+    doc.text("PHOTOS", PM + 12, y - 13.5, 8.6, true, CLR.blanc);
+    doc.text(allPh.length + (allPh.length > 1 ? " photos" : " photo"),
+      PM + PCW - 12, y - 13.5, 8.6, true, CLR.blanc, "right", 0);
+    y -= 26;
+    prow.forEach(r => {
+      if(y - r.h < BAS) contHeader();
+      r.row.forEach((p, j) => {
+        const x = PM + 12 + j * (CELLW + GAP);
+        const d = r.hs[j];
+        const ix = x + (CELLW - d.w) / 2;
+        doc.image(p.name, ix, y - d.h, d.w, d.h);
+        doc.rect(ix, y - d.h, d.w, d.h, null, CLR.lig);
+        doc.text(p.cap, x, y - d.h - 9, 6.6, false, CLR.gris);
+      });
+      y -= r.h;
+    });
+    y -= 6;
+  }
 
   /* --- pied de page --- */
   const footG = "OJO Industriel Settat  ·  " + f.id + "  ·  " + CODE_MAN;
