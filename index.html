@@ -84,6 +84,7 @@ button{font-family:inherit}
 .panne .ct{flex:0 0 auto; font-size:11.5px; font-weight:700; color:var(--txt2); border:1px solid var(--bord); border-radius:2px; padding:2px 6px}
 .panne .nw{flex:0 0 auto; font-size:10.5px; font-weight:700; letter-spacing:.5px; color:var(--ocre); border:1px solid #e0c9ad; background:#fbf3e9; border-radius:2px; padding:2px 6px}
 /* ---------- champs ---------- */
+label.lb .req{color:var(--rouge); font-size:13px; margin-left:2px}
 label.lb{display:block; font-size:11.5px; letter-spacing:.9px; text-transform:uppercase; font-weight:700; color:var(--vert); margin:14px 0 5px}
 input[type=text], input[type=date], input[type=time], textarea, select{
   width:100%; font-family:inherit; font-size:17px; color:var(--txt); background:#fff;
@@ -428,8 +429,9 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   <label class="lb" for="eWork">Travail effectué</label>
   <textarea id="eWork" placeholder="Ce qui a été fait, réglage, pièce changée"></textarea>
 
-  <label class="lb" for="eParts">Pièces utilisées</label>
-  <textarea id="eParts" placeholder="Référence et quantité (facultatif)" style="min-height:64px"></textarea>
+  <label class="lb" for="eParts">Pièces de rechange <span class="req">*</span></label>
+  <textarea id="eParts" placeholder="Pièce sortie du magasin : référence et quantité. Si rien n'est sorti, écrivez 0." style="min-height:64px"></textarea>
+  <div class="hint">Obligatoire : la pièce prise au magasin, ou <b>0</b> si rien n'est sorti.</div>
 
   <label class="lb">Technicien(s) de cet arrêt</label>
   <div class="tgrid" id="eTechGrid"></div>
@@ -1058,7 +1060,7 @@ const MACHINES_OTHER = [
   "Mixeur", "Ligne (non précisé)"
 ];
 const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakaria","Mohati",
-  "Ayoub","Kamal","Jaouad","Anas","Chakib","Aziz","Ali","Maher","Hatim","Mohamed"];
+  "Ayoub","Kamal","Jaouad","Anas","Chakib","Aziz","Hatim"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
 
 function techTxt(a){ return (a && a.length) ? a.join(" + ") : ""; }
@@ -1701,7 +1703,7 @@ async function buildFichePDF(f){
   function contHeader(){
     doc.addPage();
     y = PH - PM;
-    doc.text("FICHE D'INTERVENTION — N° " + f.id + " (suite)", PM, y - 10, 8, true, CLR.vert);
+    doc.text("RAPPORT JOURNALIER MAINTENANCE — N° " + f.id + " (suite)", PM, y - 10, 8, true, CLR.vert);
     doc.text("OJO Industriel Settat", PM + PCW, y - 10, 7.5, false, CLR.gris, "right", 0);
     doc.line(PM, y - 15, PM + PCW, y - 15, CLR.vert, 0.8);
     y -= 26;
@@ -1785,7 +1787,7 @@ async function buildFichePDF(f){
   y = PH - PM;
   const bandH = 46;
   doc.rect(PM, PH - PM - bandH, PCW, bandH, CLR.vert);
-  doc.text("FICHE D'INTERVENTION", PM + 12, PH - PM - 21, 14.5, true, CLR.blanc);
+  doc.text("RAPPORT JOURNALIER MAINTENANCE", PM + 12, PH - PM - 21, 12, true, CLR.blanc);
   doc.text("OJO Industriel Settat — service maintenance", PM + 12, PH - PM - 35, 7.4, false, CLR.vertClair);
   doc.text("N° " + f.id, PM + PCW - 12, PH - PM - 21, 9, true, CLR.blanc, "right", 0);
   doc.text("Poste " + f.poste, PM + PCW - 12, PH - PM - 35, 7.4, false, CLR.vertClair, "right", 0);
@@ -1939,7 +1941,37 @@ async function buildFichePDF(f){
 }
 
 /* ---------- partage / téléchargement ---------- */
-function pdfFileName(f){ return "Fiche_" + f.id.replace(/[^A-Za-z0-9_-]/g, "") + ".pdf"; }
+function sansAccent(s){
+  return String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+}
+/* pièce sortie du magasin : "0" ou vide veut dire rien */
+function pdrListe(f){
+  const L = [];
+  const rien = ["0", "0.", "aucun", "aucune", "rien", "neant", "-"];
+  ((f && f.entries) || []).forEach(e => {
+    const v = ((e && e.pieces) || "").trim();
+    if(!v) return;
+    if(rien.indexOf(v.toLowerCase()) >= 0) return;
+    if(L.indexOf(v) < 0) L.push(v);
+  });
+  return L;
+}
+function pdrNom(f){
+  const L = pdrListe(f);
+  if(!L.length) return "";
+  if(L.length > 1) return "PDR";
+  const s = sansAccent(L[0]);
+  return (!s || s.length > 28) ? "PDR" : s;
+}
+function pdfFileName(f){
+  const techs = fTechs(f).map(sansAccent).filter(Boolean).join("-") || "Technicien";
+  const p = String((f && f.date) || "").split("-");
+  const date = p.length === 3 ? (p[2] + "-" + p[1] + "-" + p[0]) : sansAccent(f && f.date);
+  const pdr = pdrNom(f);
+  const suffixe = !pdr ? "" : (pdr === "PDR" ? "_PDR" : "_PDR_" + pdr);
+  return "Rapport_journalier_maintenance_" + techs + "_" + date + suffixe + ".pdf";
+}
 
 function downloadBlob(bytes, name){
   const blob = new Blob([bytes], { type: "application/pdf" });
@@ -2129,6 +2161,7 @@ function saveEntry(){
   if(!cur.machine || !cur.panne){ toast("Choisissez la machine et la panne."); return; }
   if(!cur.debut || !cur.fin){ toast("Entrez l'heure de début et de fin."); return; }
   if(!cur.travail.trim()){ toast("Écrivez le travail effectué."); $("eWork").focus(); return; }
+  if(!cur.pieces.trim()){ toast("Pièces de rechange : écrivez la pièce prise au magasin, ou 0."); $("eParts").focus(); return; }
   const e = {
     debut:cur.debut, fin:cur.fin, duree:durMin(cur.debut, cur.fin),
     ligne:cur.ligne || "", machine:cur.machine, panne:cur.panne,
@@ -2417,7 +2450,7 @@ function ficheHTML(f){
   p.push('<div class="doc">');
   p.push('<div class="d-head"><div>');
   p.push('<div class="d-site">OJO INDUSTRIEL — SETTAT</div>');
-  p.push('<div class="d-ttl">FICHE DE POSTE — MAINTENANCE</div>');
+  p.push('<div class="d-ttl">RAPPORT JOURNALIER MAINTENANCE</div>');
   p.push('</div><div class="d-meta">');
   p.push('N° <b>' + esc(f.id) + '</b><br>');
   p.push('Date : <b>' + esc(isoToFR(f.date)) + '</b><br>');
@@ -2494,7 +2527,7 @@ function ficheHTML(f){
 
 function ficheText(f){
   const L = [];
-  L.push("*FICHE DE POSTE MAINTENANCE — OJO SETTAT*");
+  L.push("*RAPPORT JOURNALIER MAINTENANCE — OJO SETTAT*");
   L.push("N° : " + f.id);
   L.push("Date : " + isoToFR(f.date) + " — Poste : " + f.poste);
   L.push("Technicien(s) : " + techTxt(fTechs(f)));
