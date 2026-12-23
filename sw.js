@@ -41,6 +41,8 @@ self.addEventListener("fetch", e => {
   try{ url = new URL(req.url); }catch(err){ return; }
   if(url.origin !== self.location.origin) return;
 
+  if(url.pathname && url.pathname.indexOf("arrets.json") >= 0) return;   /* toujours frais */
+
   if(req.mode === "navigate"){
     e.respondWith((async () => {
       try{
