@@ -406,6 +406,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
         <label class="lb" for="syncToken">Jeton GitHub (une seule fois, sur ce téléphone)</label>
         <input type="text" id="syncToken" autocomplete="off" spellcheck="false" placeholder="github_pat_...">
         <button class="btn" id="btnSyncToken" style="margin-top:8px">Enregistrer le jeton</button>
+        <div class="hint" id="syncTokenErr" hidden style="color:var(--rouge); font-weight:700; margin-top:6px"></div>
         <div class="hint">Le jeton reste dans ce téléphone, n'est jamais affiché, et n'est jamais envoyé aux autres téléphones.</div>
       </div>
       <div id="syncTokenOk" hidden style="margin-top:10px">
@@ -3988,7 +3989,8 @@ function syncJours(){
   return jours;
 }
 function syncFusionner(jours){
-  if(!jours) return 0;
+  if(!jours || typeof jours !== "object") return 0;
+  syncRelireStockage();
   let n = 0;
   Object.keys(jours).forEach(iso => {
     const locaux = PRE[iso] || [];
@@ -4023,7 +4025,22 @@ function syncEtatTxt(){
 }
 
 /* ---------- lecture : tout le monde, à l'ouverture ---------- */
+/* garde-fou : on repart toujours du stockage, et on n'ajoute que ce qui manque */
+function syncRelireStockage(){
+  const st = lsGet(K_PRE, null);
+  if(!st || typeof st !== "object") return;
+  Object.keys(st).forEach(iso => {
+    if(!Array.isArray(st[iso])) return;
+    const loc = PRE[iso] || [];
+    st[iso].forEach(it => {
+      if(!it || !it.id) return;
+      if(!loc.some(x => x.id === it.id)) loc.push(it);
+    });
+    PRE[iso] = loc;
+  });
+}
 async function syncLire(silencieux){
+  syncRelireStockage();
   let txt = "", ok = false, err = "";
   try{
     const r = await fetch(SYNC_URL + "?t=" + Date.now(), { cache:"no-store" });
@@ -4070,7 +4087,8 @@ async function syncPublier(){
   try{
     const r = await fetch(api + "?t=" + Date.now(), { headers:entetes, cache:"no-store" });
     if(r.status === 200){ const j = await r.json(); sha = j.sha; }
-    else if(r.status !== 404){ throw new Error("jeton refusé (" + r.status + ")"); }
+    else if(r.status === 401 || r.status === 403){ throw new Error("jeton refusé par GitHub (" + r.status + ") — vérifiez le jeton"); }
+    else if(r.status !== 404){ throw new Error("GitHub a répondu " + r.status); }
   }catch(e){ toast("Publication impossible : " + (e.message || "réseau")); return; }
   const corpsPut = { message:"Arrêts préparés " + todayISO(), content:btoa(unescape(encodeURIComponent(corps))) };
   if(sha) corpsPut.sha = sha;
@@ -4103,15 +4121,47 @@ function syncAfficher(){
     : (SYNC.dernierEnvoiErr ? "Dernière tentative : échec (" + SYNC.dernierEnvoiErr + ")" : "Pas encore publié.");
   if($("syncEtat")) $("syncEtat").textContent = "Arrêts du responsable : " + syncEtatTxt();
 }
-$("btnSyncToken").onclick = () => {
+$("btnSyncToken").onclick = async () => {
   const v = ($("syncToken").value || "").trim();
-  if(v.length < 20){ toast("Le jeton est trop court."); return; }
+  const err = $("syncTokenErr");
+  err.hidden = true;
+  if(v.length < 20){
+    err.hidden = false; err.textContent = "Le jeton est trop court : copiez le jeton entier.";
+    return;
+  }
+  if(v.indexOf("github_pat_") !== 0 && v.indexOf("ghp_") !== 0){
+    err.hidden = false;
+    err.textContent = "Ce texte ne ressemble pas à un jeton GitHub (il commence par github_pat_). Vérifiez que vous avez copié le jeton, pas autre chose.";
+    return;
+  }
+  const btn = $("btnSyncToken"), old = btn.textContent;
+  btn.disabled = true; btn.textContent = "Vérification...";
+  let ok = false, msg = "";
+  try{
+    const r = await fetch("https://api.github.com/repos/" + SYNC_REPO, {
+      headers: { "Authorization":"Bearer " + v, "Accept":"application/vnd.github+json" }, cache:"no-store" });
+    if(r.status === 200){
+      let j = {};
+      try{ j = await r.json(); }catch(e){}
+      if(j.permissions && j.permissions.push === false){
+        msg = "GitHub accepte le jeton, mais il n'a pas le droit d'écrire dans le dépôt (Contents : Read and write manquant).";
+      } else { ok = true; }
+    }
+    else if(r.status === 401) msg = "GitHub refuse ce jeton (401). Il est peut-être incomplet, expiré ou révoqué.";
+    else if(r.status === 403) msg = "Jeton sans les droits nécessaires (403). Il faut Contents : Read and write sur ce dépôt.";
+    else if(r.status === 404) msg = "Ce jeton ne donne pas accès au dépôt " + SYNC_REPO + " (404).";
+    else msg = "GitHub a répondu " + r.status + ". Jeton non enregistré.";
+  }catch(e){
+    msg = "Pas de réseau : impossible de vérifier le jeton. Réessayez quand le téléphone a Internet.";
+  }
+  btn.disabled = false; btn.textContent = old;
+  if(!ok){ err.hidden = false; err.textContent = msg; toast("Jeton non enregistré."); return; }
   SYNC.token = v;
   SYNC.dernierEnvoiErr = "";
   lsSet(K_SYNC, SYNC);
   $("syncToken").value = "";
   syncAfficher();
-  toast("Jeton enregistré sur ce téléphone. Il n'est jamais affiché.");
+  toast("Jeton vérifié et enregistré sur ce téléphone.");
 };
 $("btnSyncForget").onclick = () => {
   if(!confirm("Effacer le jeton de ce téléphone ? La publication ne marchera plus jusqu'à un nouveau jeton.")) return;
