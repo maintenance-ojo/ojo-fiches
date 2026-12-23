@@ -120,6 +120,16 @@ input:focus, textarea:focus, select:focus{outline:2px solid #9dc0a9; outline-off
 .ent .l2{font-size:13.5px; color:var(--txt2); margin-top:2px}
 .ent .l3{font-size:13.5px; margin-top:4px; color:var(--txt)}
 .ent .bad{margin-top:5px; font-size:11px; letter-spacing:.5px; color:var(--ocre); font-weight:700}
+.ent .mod{display:inline-block; margin-top:7px; font-size:11.5px; letter-spacing:.5px; font-weight:700;
+  color:var(--vert); border:1px solid #cfdcd4; background:#f4f8f5; padding:4px 9px; border-radius:2px}
+.fh .lnk{background:none; border:0; color:var(--vert); font-size:12px; font-weight:700; text-decoration:underline;
+  padding:2px 0 2px 8px; font-family:inherit}
+.d-cor{background:#8b5c0b; color:#fff; font-size:10.5px; letter-spacing:.4px; padding:5px 7px; margin-top:8px; border-radius:2px; line-height:1.4}
+.d-mod{font-size:10.5px; color:#555; border-top:1px solid #ddd; margin-top:7px; padding-top:5px; line-height:1.4}
+.rec .mod{display:inline-block; margin-left:6px; font-size:10px; font-weight:700; letter-spacing:.6px;
+  color:#8a5a00; text-transform:uppercase}
+.warnline{background:#fdf4f3; border:1px solid #e2c4c0; color:#7d2b22; font-size:13px; line-height:1.35;
+  padding:9px 11px; border-radius:3px; margin-bottom:10px}
 /* ---------- photo / signature ---------- */
 #respChip{background:#fff; color:var(--vert); border:1px solid #fff; font-size:10.5px; font-weight:700;
   letter-spacing:.7px; text-transform:uppercase; padding:6px 8px; border-radius:2px; align-self:center; margin-left:auto}
@@ -307,14 +317,15 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   <div class="sec">
     <div class="h">Responsable</div>
     <button class="btn" id="btnResp">Mode responsable<span class="arw">&#8250;</span></button>
-    <div class="hint">Supprimer une fiche, une photo ou une tâche de la liste demande le code du responsable.</div>
+    <div class="hint">Supprimer une fiche, une photo ou une tâche de la liste demande le code du responsable.
+    Les fiches restent dans <b>ce</b> téléphone : le mode responsable n'ouvre pas celles des autres téléphones.</div>
   </div>
 </section>
 
 <!-- ============ NOUVELLE FICHE ============ -->
 <section class="screen" id="s-start">
   <div class="sec">
-    <div class="h">Nouvelle fiche de poste</div>
+    <div class="h" id="startHead">Nouvelle fiche de poste</div>
 
     <label class="lb" for="fDate">Date</label>
     <input type="date" id="fDate">
@@ -564,6 +575,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
 <!-- ============ APERCU ============ -->
 <section class="screen" id="s-preview">
   <div id="previewWarn" class="warnbar" hidden style="margin-bottom:10px">Cette fiche n'est pas enregistrée dans le téléphone. Envoyez-la maintenant.</div>
+  <div id="previewLock" class="warnline" hidden></div>
   <div id="paper"></div>
   <div class="sec" style="margin-top:12px">
     <button class="btn primary" id="btnPdf">Envoyer le PDF</button>
@@ -572,6 +584,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <button class="btn" id="btnShare" style="margin-top:10px">Envoyer le texte</button>
     <button class="btn" id="btnCopy" style="margin-top:8px">Copier le texte</button>
     <button class="btn" id="btnPrint" style="margin-top:8px">Imprimer / Enregistrer en PDF</button>
+    <button class="btn" id="btnEditFiche" style="margin-top:8px" hidden>Modifier la fiche</button>
     <div class="hint" id="printHint" hidden>Si l'impression ne s'ouvre pas : la page est dans l'aperçu de l'application. Ouvrez le fichier avec Chrome.</div>
   </div>
 </section>
@@ -1151,6 +1164,8 @@ async function hydratePhotos(){
   };
   FICHES.forEach(scan);
   if(F) scan(F);
+  const dr = lsGet(K_DRAFT, null);   /* fiche en cours : ses photos doivent revenir apres une mise a jour */
+  if(dr && dr.entries) scan(dr);
   for(const id of ids){
     if(PHOTOS[id]) continue;
     try{ const v = await idbGet(id); if(v) PHOTOS[id] = v; }catch(e){}
@@ -1348,11 +1363,17 @@ $("btnList").onclick = () => { renderList(); go("list"); };
    NOUVELLE FICHE
    ============================================================ */
 let selPoste = "";
-function openStart(){
-  $("fDate").value = todayISO();
-  selPoste = SET.poste || "";
+let startEdit = false;
+function openStart(edit){
+  startEdit = !!edit && !!F;
+  $("startHead").textContent = startEdit ? "Corriger la fiche" : "Nouvelle fiche de poste";
+  $("btnStart").textContent = startEdit ? "Enregistrer la correction" : "Commencer la fiche";
+  $("fDate").disabled = startEdit;
+  $("fDate").value = startEdit ? F.date : todayISO();
+  selPoste = startEdit ? F.poste : (SET.poste || "");
   markPoste();
-  pickFiche.set(MOI && MOI.nom ? [MOI.nom] : (SET.techs && SET.techs.length ? SET.techs : (SET.tech ? [SET.tech] : [])));
+  pickFiche.set(startEdit ? fTechs(F).slice()
+    : (MOI && MOI.nom ? [MOI.nom] : (SET.techs && SET.techs.length ? SET.techs : (SET.tech ? [SET.tech] : []))));
   go("start");
 }
 function markPoste(){
@@ -1366,6 +1387,17 @@ $("btnStart").onclick = () => {
   const techs = pickFiche.get();
   if(!selPoste){ toast("Choisissez le poste."); return; }
   if(!techs.length){ toast("Choisissez au moins un technicien."); return; }
+  if(startEdit && F){
+    const d = [];
+    if(F.poste !== selPoste) d.push("poste " + F.poste + " -> " + selPoste);
+    if(techTxt(fTechs(F)) !== techTxt(techs)) d.push("technicien(s) " + (techTxt(fTechs(F)) || "-") + " -> " + techTxt(techs));
+    F.poste = selPoste; F.techs = techs.slice(); F.tech = techs[0];
+    if(d.length) logModif(d.join(", "));
+    saveDraft(); renderFiche(); setStack(["home","fiche"], "fiche");
+    startEdit = false;
+    $("fDate").disabled = false;
+    return;
+  }
   SET.poste = selPoste; SET.techs = techs.slice(); SET.tech = techs[0]; lsSet(K_SET, SET);
   F = emptyFiche(date, selPoste, techs);
   F.id = "FP-" + date.replace(/-/g,"") + "-" + pad2(nextSeq(date));
@@ -1382,8 +1414,13 @@ function renderFiche(){
   $("ficheHead").innerHTML =
     '<div class="r"><span class="k">N°</span><span class="v">' + esc(F.id) + '</span></div>' +
     '<div class="r"><span class="k">Date</span><span class="v">' + esc(isoToFR(F.date)) + '</span></div>' +
-    '<div class="r"><span class="k">Poste</span><span class="v">' + esc(F.poste) + '</span></div>' +
-    '<div class="r"><span class="k">Technicien(s)</span><span class="v">' + esc(techTxt(fTechs(F))) + '</span></div>';
+    '<div class="r"><span class="k">Poste</span><span class="v">' + esc(F.poste) +
+      '<button class="lnk" id="btnEditFicheHead">Modifier</button></span></div>' +
+    '<div class="r"><span class="k">Technicien(s)</span><span class="v">' + esc(techTxt(fTechs(F))) + '</span></div>' +
+    (F.modifs && F.modifs.length ? '<div class="d-mod">Corrigée : ' + esc(atTxt(F.modifs[F.modifs.length-1].at)) +
+      ' par ' + esc(F.modifs[F.modifs.length-1].by) + '</div>' : '');
+  const ebh = $("btnEditFicheHead");
+  if(ebh) ebh.onclick = () => openStart(true);
   const tot = totalMin(F);
   $("ficheTot").innerHTML =
     '<div><div class="n">' + F.entries.length + '</div><div class="l">Arrêts</div></div>' +
@@ -1403,7 +1440,8 @@ function renderFiche(){
         '<div class="l3">' + esc(e.panne) + '</div>' +
         (techTxt(fTechs(e)) && techTxt(fTechs(e)) !== techTxt(fTechs(F))
           ? '<div class="l2">Technicien(s) : ' + esc(techTxt(fTechs(e))) + '</div>' : '') +
-        (e.panneNouvelle ? '<div class="bad">NOUVELLE PANNE</div>' : '');
+        (e.panneNouvelle ? '<div class="bad">NOUVELLE PANNE</div>' : '') +
+        '<div class="mod">Modifier</div>';
       b.onclick = () => editEntry(i);
       host.appendChild(b);
     });
@@ -1421,7 +1459,8 @@ function renderFiche(){
       b.className = "ent";
       b.innerHTML = '<div class="l1"><span class="tk">' + esc(t.tache) + '</span><span class="tm">' + esc(durTxt(+t.duree || 0)) + '</span></div>' +
         (t.remarque ? '<div class="l2">' + esc(t.remarque) + '</div>' : '') +
-        (t.technicien || (t.techs && t.techs.length) ? '<div class="l2">' + esc(techTxt(fTechs(t))) + '</div>' : '');
+        (t.technicien || (t.techs && t.techs.length) ? '<div class="l2">' + esc(techTxt(fTechs(t))) + '</div>' : '') +
+        '<div class="mod">Modifier</div>';
       b.onclick = () => editTravail(i);
       th.appendChild(b);
     });
@@ -1429,7 +1468,7 @@ function renderFiche(){
   $("travHint").textContent = trav.length ? "Touchez un travail pour le corriger." : "";
 
   $("ficheHint").textContent = F.entries.length
-    ? "Touchez un arrêt pour le corriger."
+    ? "Touchez un arrêt, ou « Modifier », pour le corriger. Le PDF reprend les valeurs corrigées."
     : "";
   $("btnClose").disabled = !F.entries.length;
 }
@@ -1452,7 +1491,8 @@ const CLR = {
   gris: "0.400 0.400 0.400",
   lig: "0.788 0.824 0.796",
   fond: "0.933 0.949 0.937",
-  blanc: "1 1 1"
+  blanc: "1 1 1",
+  ocre: "0.545 0.361 0.043"
 };
 
 /* largeurs Helvetica (unités/1000), codes 32..126 */
@@ -1750,6 +1790,15 @@ async function buildFichePDF(f){
   doc.text("N° " + f.id, PM + PCW - 12, PH - PM - 21, 9, true, CLR.blanc, "right", 0);
   doc.text("Poste " + f.poste, PM + PCW - 12, PH - PM - 35, 7.4, false, CLR.vertClair, "right", 0);
   y = PH - PM - bandH - 22;
+  if(f.envoye && (f.modifs || []).some(m => m.at > f.envoye)){
+    const lm = f.modifs[f.modifs.length - 1];
+    const bh = 20;
+    y -= 4;
+    doc.rect(PM, y - bh + 9, PCW, bh, CLR.ocre);
+    doc.text("VERSION CORRIGÉE le " + atTxt(lm.at) + " par " + lm.by +
+      " — remplace la version envoyée le " + atTxt(f.envoye), PM + 8, y, 8, true, CLR.blanc);
+    y -= bh + 6;
+  }
 
   /* --- méta --- */
   const colW = PCW / 3;
@@ -1767,6 +1816,12 @@ async function buildFichePDF(f){
   doc.text("Arrêts : " + f.entries.length + "   ·   Temps d'arrêt : " + durTxt(totalMin(f)) +
     "   ·   Travaux CIP / OFF : " + (f.travaux || []).length + " (" + durTxt(totalTrav(f)) + ")",
     PM, y, 7.6, false, CLR.gris);
+  if(f.modifs && f.modifs.length){
+    const last = f.modifs[f.modifs.length - 1];
+    const txt = "Fiche corrigée le " + atTxt(last.at) + " par " + last.by + " : " + last.txt +
+      (f.modifs.length > 1 ? "  (+" + (f.modifs.length - 1) + ")" : "");
+    wrapText(txt, PCW - 10, 7.2, false).forEach(ln => { y -= 9; doc.text(ln, PM, y, 7.2, false, CLR.gris); });
+  }
 
   /* --- tableau 1 : arrêts --- */
   const C1 = [
@@ -2081,7 +2136,12 @@ function saveEntry(){
     pieces:cur.pieces.trim(), photos:(cur.photos || []).slice(),
     techs:pickEntry.get()
   };
-  if(EDIT >= 0) F.entries[EDIT] = e; else F.entries.push(e);
+  if(EDIT >= 0){
+    const o = F.entries[EDIT] || {};
+    const d = entryDiff(o, e, EDIT);
+    F.entries[EDIT] = e;
+    if(d) logModif(d);
+  } else F.entries.push(e);
   EDIT = -1;
   saveDraft();
   renderFiche();
@@ -2092,6 +2152,8 @@ function saveEntry(){
    PHOTOS — 10 maximum par arrêt et par travail
    ============================================================ */
 const MAX_PHOTOS = 10;
+/* une photo peut être retirée tant que la fiche n'est pas envoyée ; après envoi, seul le responsable */
+function peutToucherPhotos(){ return RESP || !(F && F.envoye); }
 
 function shrinkPhotoFile(file){
   return new Promise((res, rej) => {
@@ -2131,7 +2193,7 @@ function photoStrip(cfg){
       const im = document.createElement("img");
       im.src = PHOTOS[d] || d; im.alt = "photo " + (i + 1);
       w.appendChild(im);
-      if(RESP){
+      if(peutToucherPhotos()){
         const b = document.createElement("button");
         b.type = "button";
         b.innerHTML = "&#215;";
@@ -2144,7 +2206,7 @@ function photoStrip(cfg){
     cnt.textContent = arr.length ? arr.length + " / " + MAX_PHOTOS : "";
     hint.textContent = arr.length >= MAX_PHOTOS
       ? "Maximum atteint : " + MAX_PHOTOS + " photos."
-      : (arr.length ? "Encore " + (MAX_PHOTOS - arr.length) + " photo(s) possible(s)." + (RESP ? "" : " Le retrait d'une photo est réservé au responsable.")
+      : (arr.length ? "Encore " + (MAX_PHOTOS - arr.length) + " photo(s) possible(s)." + (peutToucherPhotos() ? "" : " Le retrait d'une photo est réservé au responsable : fiche déjà envoyée.")
                     : MAX_PHOTOS + " photos maximum. Chaque photo est réduite automatiquement.")
         + (detectEnv().bad ? " Si « Prendre une photo » ouvre la galerie, la page n'est pas ouverte dans Chrome : voir Accueil → Aide et diagnostic." : "");
   }
@@ -2245,11 +2307,41 @@ function openClose(){
   resetSig(F.visa || null);
   go("close");
 }
+function nowTxt(){ const d = new Date(); return pad2(d.getDate()) + "/" + pad2(d.getMonth()+1) + "/" + d.getFullYear() + " à " + pad2(d.getHours()) + ":" + pad2(d.getMinutes()); }
+function atTxt(iso){
+  if(!iso) return "";
+  const d = new Date(iso);
+  if(isNaN(d.getTime())) return "";
+  return pad2(d.getDate()) + "/" + pad2(d.getMonth()+1) + "/" + d.getFullYear() + " à " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+}
+function quiTxt(){ return ((MOI && MOI.nom) ? MOI.nom : "technicien") + (RESP ? " (responsable)" : ""); }
+function logModif(txt){
+  if(!F || !txt) return;
+  F.modifs = F.modifs || [];
+  F.modifs.push({ at:new Date().toISOString(), by:quiTxt(), txt:txt });
+  saveDraft();
+}
+function entryDiff(o, n, i){
+  const L = [];
+  if((o.debut||"") !== (n.debut||"") || (o.fin||"") !== (n.fin||""))
+    L.push("horaires " + (o.debut||"-") + " a " + (o.fin||"-") + " devenus " + n.debut + " a " + n.fin);
+  if((o.duree||0) !== (n.duree||0)) L.push("durée " + durTxt(o.duree||0) + " -> " + durTxt(n.duree||0));
+  if((o.machine||"") !== (n.machine||"")) L.push("machine " + (o.machine||"-") + " -> " + n.machine);
+  if((o.panne||"") !== (n.panne||"")) L.push("panne " + (o.panne||"-") + " -> " + n.panne);
+  if((o.travail||"") !== (n.travail||"")) L.push("travail effectué corrigé");
+  if((o.pieces||"") !== (n.pieces||"")) L.push("pièces corrigées");
+  if(JSON.stringify(o.photos||[]) !== JSON.stringify(n.photos||[]))
+    L.push("photos : " + (o.photos||[]).length + " -> " + (n.photos||[]).length);
+  if(techTxt(fTechs(o)) !== techTxt(fTechs(n)))
+    L.push("technicien(s) " + (techTxt(fTechs(o))||"-") + " -> " + techTxt(fTechs(n)));
+  return L.length ? ("arrêt n°" + (i+1) + " : " + L.join(", ")) : "";
+}
 function validateFiche(){
   if(!F) return;
   if(!F.visa && !confirm("Pas de visa (signature). Valider la fiche quand même ?")) return;
   F.visa = F.visa || null;
-  FICHES.push(F);
+  const k = FICHES.findIndex(x => x.id === F.id);
+  if(k >= 0){ FICHES[k] = F; } else { FICHES.push(F); }
   lsSet(K_F, FICHES);
   lastSaved = F;
   F = null;
@@ -2332,6 +2424,17 @@ function ficheHTML(f){
   p.push('Poste : <b>' + esc(f.poste) + '</b><br>');
   p.push('Technicien(s) : <b>' + esc(techTxt(fTechs(f))) + '</b>');
   p.push('</div></div>');
+  if(corrigeApresEnvoi(f)){
+    const lm = f.modifs[f.modifs.length - 1];
+    p.push('<div class="d-cor"><b>VERSION CORRIGÉE</b> le ' + esc(atTxt(lm.at)) + ' par ' + esc(lm.by) +
+      ' — remplace la version envoyée le ' + esc(atTxt(f.envoye)) + '</div>');
+  }
+  if(f.modifs && f.modifs.length){
+    const last = f.modifs.slice(-4);
+    p.push('<div class="d-mod"><b>Corrections apportées :</b> ' +
+      last.map(m => esc(atTxt(m.at)) + ' — ' + esc(m.by) + ' — ' + esc(m.txt)).join('<br>') +
+      (f.modifs.length > 4 ? '<br>(' + (f.modifs.length - 4) + ' correction(s) plus ancienne(s))' : '') + '</div>');
+  }
   p.push('<div class="d-sub">Arrêts du poste</div>');
   p.push('<table class="d-tab"><thead><tr>');
   p.push('<th style="width:7mm">N°</th><th style="width:14mm">Début</th><th style="width:14mm">Fin</th>');
@@ -2414,6 +2517,11 @@ function ficheText(f){
     L.push("Total CIP / OFF : " + durTxt(totalTrav(f)));
     L.push("");
   }
+  if(f.modifs && f.modifs.length){
+    L.push("*Corrections :*");
+    f.modifs.slice(-4).forEach(m => L.push(atTxt(m.at) + " — " + m.by + " — " + m.txt));
+    L.push("");
+  }
   L.push("*Total du poste : " + f.entries.length + " arrêt(s) — " + durTxt(totalMin(f)) + "*");
   L.push(f.visa ? "Visa : signé sur le PDF" : "Visa : non signé");
   return L.join("\n");
@@ -2422,10 +2530,13 @@ function ficheText(f){
 let previewFrom = "save";
 let PDF_READY = null;   /* { sig, file, name } préparé pendant l'aperçu */
 function pdfSig(f){
-  return f.id + "|" + f.entries.length + "|" + (f.travaux || []).length + "|" +
-    f.entries.reduce((a, e) => a + photosOf(e).length, 0) +
-    "|" + (f.travaux || []).reduce((a, t) => a + photosOf(t).length, 0) +
-    "|" + (f.visa ? 1 : 0) + "|" + f.entries.map(e => e.debut + e.fin + (e.duree || 0)).join(",");
+  return JSON.stringify({
+    id:f.id, poste:f.poste, techs:fTechs(f), visa:!!f.visa,
+    e:(f.entries || []).map(e => [e.debut, e.fin, e.duree, e.ligne, e.machine, e.panne, e.panneNouvelle,
+        e.travail, e.pieces, fTechs(e), photosOf(e).length]),
+    t:(f.travaux || []).map(t => [t.tache, t.duree, t.remarque, fTechs(t), photosOf(t).length]),
+    m:(f.modifs || []).length
+  });
 }
 async function preparePdf(f){
   try{
@@ -2442,10 +2553,56 @@ function renderPreview(f, from){
   $("previewWarn").hidden = storeOK;
   if(!storeOK) $("previewWarn").textContent = "Rien n'est gardé sur ce téléphone. Envoyez le PDF maintenant, avant de fermer la page.";
   $("paper").innerHTML = ficheHTML(f);
+  majPreviewEtat(f);
   PDF_READY = null;
   go("preview");
   preparePdf(f);          /* le PDF se prépare pendant qu'il lit la fiche */
 }
+function corrigeApresEnvoi(f){
+  return !!(f && f.envoye && (f.modifs || []).some(m => m.at > f.envoye));
+}
+function majPreviewEtat(f){
+  const eb = $("btnEditFiche");
+  if(eb){
+    eb.hidden = !peutEditer(f);
+    eb.textContent = f.envoye ? "Corriger la fiche (responsable)" : "Modifier la fiche";
+  }
+  const lk = $("previewLock");
+  if(lk){
+    lk.hidden = !f.envoye;
+    if(f.envoye) lk.innerHTML = corrigeApresEnvoi(f)
+      ? "<b>Version corrigée.</b> Ce PDF remplace celui envoyé le <b>" + esc(atTxt(f.envoye)) + "</b>. " +
+        "Il porte la mention « VERSION CORRIGÉE » et l'heure de la correction."
+      : "Fiche envoyée le <b>" + esc(atTxt(f.envoye)) + "</b>" + (f.envoyePar ? " par " + esc(f.envoyePar) : "") +
+        ". Un technicien ne peut plus la modifier ; le responsable peut encore la corriger, et la correction est notée sur la fiche.";
+  }
+}
+function peutEditer(f){
+  if(!f) return false;
+  if(RESP) return true;
+  if(f.envoye) return false;
+  const n = (MOI && MOI.nom) ? MOI.nom : "";
+  return !n || fTechs(f).indexOf(n) >= 0;
+}
+function markEnvoye(f){
+  if(!f || f.envoye) return;
+  f.envoye = new Date().toISOString();
+  f.envoyePar = quiTxt();
+  const k = FICHES.findIndex(x => x.id === f.id);
+  if(k >= 0){ FICHES[k] = f; lsSet(K_F, FICHES); }
+  if(lastSaved === f && screen === "preview") majPreviewEtat(f);
+}
+$("btnEditFiche").onclick = () => {
+  if(!lastSaved) return;
+  if(!peutEditer(lastSaved)){
+    toast(lastSaved.envoye ? "Fiche déjà envoyée : seul le responsable peut la corriger." : "Cette fiche n'est pas la vôtre : demandez au responsable.");
+    return;
+  }
+  F = JSON.parse(JSON.stringify(lastSaved));
+  F.modifs = F.modifs || [];
+  renderFiche();
+  setStack(["home","fiche"], "fiche");
+};
 $("btnPrint").onclick = () => {
   if(!lastSaved) return;
   $("printRoot").innerHTML = ficheHTML(lastSaved);
@@ -2481,6 +2638,7 @@ $("btnPdf").onclick = async () => {
     if(PDF_SHARE && navigator.canShare && navigator.canShare({ files:[file] })){
       try{
         await navigator.share({ files:[file], title:"Fiche " + f.id, text:"Fiche de poste " + f.id + " — " + techTxt(fTechs(f)) });
+        markEnvoye(f);
         diagSave({ at:Date.now(), txt:"partage du PDF accepté par le téléphone" });
         toast("PDF envoyé.");
         return;
@@ -2493,6 +2651,7 @@ $("btnPdf").onclick = async () => {
       }
     }
     downloadBlob(bytes, name);
+    markEnvoye(f);
     diagSave({ at:Date.now(), txt:"PDF enregistré dans Téléchargements (" + name + ")" });
     $("pdfDone").hidden = false;
     $("pdfDone").innerHTML =
@@ -2553,7 +2712,9 @@ function renderList(){
       d.innerHTML =
         '<div class="l1"><span>' + esc(isoToFR(f.date)) + ' — poste ' + esc(f.poste) + '</span>' +
         '<span>' + esc(durTxt(totalMin(f))) + '</span></div>' +
-        '<div class="l2">' + esc(techTxt(fTechs(f))) + ' · ' + f.entries.length + ' arrêt(s) · ' + esc(f.id) + '</div>';
+        '<div class="l2">' + esc(techTxt(fTechs(f))) + ' · ' + f.entries.length + ' arrêt(s) · ' + esc(f.id) +
+        (f.modifs && f.modifs.length ? '<span class="mod">corrigée</span>' : '') +
+        (f.envoye ? '<span class="mod">envoyée</span>' : '') + '</div>';
       const bar = document.createElement("div");
       bar.className = "l3";
       const bOpen = document.createElement("button"); bOpen.textContent = "Ouvrir";
@@ -2618,9 +2779,19 @@ function download(name, content, mime){
   setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
 }
 $("btnBackup").onclick = () => {
-  const data = { app:"OJO fiches de poste", v:4, date:new Date().toISOString(), fiches:FICHES, faults:CUSTOM, set:SET };
-  download("Sauvegarde_fiches_poste_" + todayISO() + ".json", JSON.stringify(data), "application/json");
-  toast("Sauvegarde téléchargée.");
+  const photos = {};
+  let n = 0;
+  const add = o => ((o && o.photos) || []).forEach(id => {
+    if(isPhotoId(id) && PHOTOS[id] && !photos[id]){ photos[id] = PHOTOS[id]; n++; }
+  });
+  FICHES.forEach(f => { (f.entries || []).forEach(add); (f.travaux || []).forEach(add); });
+  const data = { app:"OJO fiches de poste", v:5, date:new Date().toISOString(),
+                 fiches:FICHES, faults:CUSTOM, set:SET, photos:photos };
+  const txt = JSON.stringify(data);
+  const mo = Math.round(txt.length / 10485.76) / 100;
+  if(mo > 12 && !confirm("La sauvegarde fait environ " + mo + " Mo, photos comprises.\nLe téléchargement peut être long. Continuer ?")) return;
+  download("Sauvegarde_fiches_poste_" + todayISO() + ".json", txt, "application/json");
+  toast("Sauvegarde téléchargée : " + FICHES.length + " fiche(s), " + n + " photo(s).");
 };
 $("btnRestore").onclick = () => $("fRestore").click();
 $("fRestore").addEventListener("change", e => {
@@ -2636,9 +2807,17 @@ $("fRestore").addEventListener("change", e => {
       (data.faults || []).forEach(cf => {
         if(!CUSTOM.some(x => x.m === cf.m && x.l === cf.l)) CUSTOM.push(cf);
       });
+      const ph = data.photos || {};
+      let np = 0;
+      Object.keys(ph).forEach(id => {
+        if(isPhotoId(id) && typeof ph[id] === "string"){
+          PHOTOS[id] = ph[id]; np++;
+          try{ idbPut(id, ph[id]).catch(() => {}); }catch(e){}
+        }
+      });
       lsSet(K_F, FICHES); lsSet(K_CUST, CUSTOM);
       renderList();
-      toast(added + " fiche(s) restaurée(s).");
+      toast(added + " fiche(s) restaurée(s), " + np + " photo(s).");
     }catch(err){ toast("Fichier de sauvegarde illisible."); }
   };
   rd.readAsText(file);
@@ -2808,7 +2987,16 @@ function saveTravail(){
   if(!d || d <= 0 || d > 1440){ toast("Entrez la durée en minutes."); $("tDuree").focus(); return; }
   const t = { tache:tsel, duree:d, remarque:$("tRemarque").value.trim(), techs:pickTrav.get(),
               photos:(tPhotos || []).slice() };
-  if(TEDIT >= 0) F.travaux[TEDIT] = t; else F.travaux.push(t);
+  if(TEDIT >= 0){
+    const o = F.travaux[TEDIT] || {};
+    const d = [];
+    if((o.tache||"") !== t.tache) d.push("tâche " + (o.tache||"-") + " -> " + t.tache);
+    if((+o.duree||0) !== t.duree) d.push("durée " + durTxt(+o.duree||0) + " -> " + durTxt(t.duree));
+    if((o.remarque||"") !== (t.remarque||"")) d.push("remarque corrigée");
+    if(JSON.stringify(o.photos||[]) !== JSON.stringify(t.photos||[])) d.push("photos : " + (o.photos||[]).length + " -> " + t.photos.length);
+    F.travaux[TEDIT] = t;
+    if(d.length) logModif("travail CIP n°" + (TEDIT+1) + " : " + d.join(", "));
+  } else F.travaux.push(t);
   TEDIT = -1;
   saveDraft();
   renderFiche();
@@ -3052,7 +3240,7 @@ async function renderDiag(){
     ["Technicien de ce téléphone", MOI && MOI.nom ? MOI.nom : "non défini", MOI && MOI.nom ? "ok" : ""],
     ["Dernier changement de technicien", moiLogTxt(), ""],
     ["Fiches enregistrées", String(FICHES.length), ""],
-    ["Version de l'application", "5.1 — 22/12/2026", ""]
+    ["Version de l'application", "6 — 23/12/2026", ""]
   ];
   $("diagRows").innerHTML = rows.map(r =>
     '<div class="drow"><span class="dk">' + esc(r[0]) + '</span><span class="dv ' + r[2] + '">' + esc(r[1]) + '</span></div>'
@@ -3166,13 +3354,14 @@ function renderCode(){
   $("codeAsk").hidden = !(has && !RESP);
   $("codeTitle").textContent = RESP ? "Mode responsable activé" : "Mode responsable";
   $("codeIntro").textContent = RESP
-    ? "Les suppressions sont ouvertes : fiche, photo, tâche de la liste. Le mode se referme quand vous quittez cette page."
-    : (has ? "Entrez votre code pour ouvrir les suppressions. Les techniciens n'en ont pas besoin : ils ajoutent et corrigent sans code."
-           : "Aucun code défini. Choisissez un code de 4 chiffres minimum. Il ouvrira les suppressions : fiche, photo, tâche de la liste. Il reste dans ce téléphone, jamais envoyé.");
+    ? "Les suppressions sont ouvertes : fiche, photo, tâche de la liste. Le mode se referme quand vous quittez cette page. Il agit seulement sur les fiches enregistrées dans ce téléphone."
+    : (has ? "Entrez votre code pour ouvrir les suppressions. Les techniciens n'en ont pas besoin : ils ajoutent et corrigent sans code. Le code n'ouvre que les fiches de ce téléphone."
+           : "Aucun code défini. Choisissez un code de 4 chiffres minimum. Il ouvrira les suppressions : fiche, photo, tâche de la liste. Il reste dans ce téléphone, jamais envoyé, et n'ouvre que les fiches de ce téléphone.");
   $("btnCodeSave").textContent = RESP ? "Enregistrer le nouveau code" : "Enregistrer le code";
   $("btnCodeLock").hidden = !RESP;
   $("codeFoot").innerHTML = (RESP
-      ? "Ce mode ouvre : les suppressions (fiche, photo, arrêt, travail) et la <b>liste des travaux CIP</b>."
+      ? "Ce mode ouvre : les suppressions (fiche, photo, arrêt, travail), la correction d'une fiche déjà envoyée et la <b>liste des travaux CIP</b>." +
+        "<br>Chaque téléphone garde ses propres fiches : pour voir celles des autres, demandez-leur le PDF."
       : (has ? "Code oublié : appliquez la procédure de la note du responsable, page 1." : ""));
   $("codeNew").value = ""; $("codeNew2").value = ""; $("codeIn").value = "";
 }
@@ -3275,7 +3464,7 @@ function envBanner(){
   }
   updateRespChip();
   renderHome();
-  $("homeFoot").textContent = "Version 5.1 — 22/12/2026 · fonctionne sans Internet";
+  $("homeFoot").textContent = "Version 6 — 23/12/2026 · fonctionne sans Internet";
   envBanner();
   initHorsLigne();
   if(!MOI || !MOI.nom){ openMoi("home"); } else { go("home"); }
