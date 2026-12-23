@@ -823,7 +823,13 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
       <label class="lb" for="codeIn">Code du responsable</label>
       <input type="text" id="codeIn" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" maxlength="40">
       <button class="btn primary" id="btnCodeOk" style="margin-top:12px">Déverrouiller</button>
-      <div class="hint" id="magHint" style="margin-top:10px">Magasinier : votre code s'entre dans ce même champ.</div>
+    </div>
+
+    <div id="magAsk" hidden style="margin-top:18px; border-top:1px solid var(--bord); padding-top:14px">
+      <div class="h" style="margin-bottom:6px">Accès magasin (PDR)</div>
+      <label class="lb" for="magIn">Code du magasin</label>
+      <input type="text" id="magIn" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" maxlength="24">
+      <button class="btn primary" id="btnMagOk" style="margin-top:10px">Ouvrir le magasin</button>
     </div>
 
     <button class="btn" id="btnCodeLock" style="margin-top:10px" hidden>Refermer le mode responsable</button>
@@ -4266,7 +4272,8 @@ function openCode(){
 function renderCode(){
   const has = !!CODE;
   $("codeSet").hidden = !(RESP || !has);
-  $("codeAsk").hidden = RESP ? true : false;   /* le code magasin s'entre aussi quand aucun code responsable n'est reglé */
+  $("codeAsk").hidden = RESP ? true : false;
+  if($("magAsk")) $("magAsk").hidden = RESP;   /* deux champs distincts : responsable, puis magasin */
   $("codeTitle").textContent = RESP ? "Mode responsable activé" : "Mode responsable";
   $("codeIntro").textContent = RESP
     ? "Les suppressions sont ouvertes : fiche, photo, tâche de la liste. Le mode se referme quand vous quittez cette page. Il agit seulement sur les fiches enregistrées dans ce téléphone."
@@ -4363,10 +4370,27 @@ $("btnCodeOk").onclick = async () => {
   }
   RESP = true;
   toast("Mode responsable ouvert.");
+  codeFrom = "list";                 /* on arrive sur le registre, pas sur un ecran qui ne bouge pas */
   closeCode();
-  impAuto();
+  renderList();
+  if($("impFoot")){ $("impFoot").hidden = false; $("impFoot").textContent = "Chargement des fiches des autres téléphones…"; }
+  impSync(false);
 };
 $("codeIn").addEventListener("keydown", e => { if(e.key === "Enter") $("btnCodeOk").click(); });
+$("btnMagOk").onclick = async () => {
+  const v = $("magIn").value.trim();
+  if(!v) return;
+  if(await magVerifier(v)){
+    $("magIn").value = "";
+    closeCode();
+    openMag();
+  } else {
+    toast("Code magasin incorrect.");
+    $("magIn").value = "";
+    $("magIn").focus();
+  }
+};
+$("magIn").addEventListener("keydown", e => { if(e.key === "Enter") $("btnMagOk").click(); });
 
 /* ============================================================
    MODE MAGASIN (PDR) — lecture seule, avec son propre code
@@ -4462,19 +4486,12 @@ async function magCharger(){
   if(MAG_BUSY) return;
   MAG_BUSY = true;
   try{
-    let noms = null;
-    try{
-      const r = await fetch("https://api.github.com/repos/" + SYNC_REPO + "/contents/" + PUB_DIR + "?t=" + Date.now(),
-        { headers:pubEntete(false), cache:"no-store" });
-      if(r.ok){
-        const j = await r.json();
-        if(Array.isArray(j)) noms = j.filter(x => x && /\.json$/i.test(x.name)).map(x => x.name);
-      } else if(r.status === 404) noms = [];
-    }catch(e){ noms = null; }
-    if(!noms){
+    const liste = await pubListerFiches();
+    const noms = liste.noms;
+    if(!noms.length){
       if($("magEtat")) $("magEtat").textContent = MAG_LIGNES
         ? "Pas de réseau : dernière liste chargée " + atTxt(MAG_AT) + "."
-        : "Pas de réseau : impossible de lire les fiches publiées.";
+        : ("Impossible de lire les fiches publiées" + (liste.raison ? " (" + liste.raison + ")" : "") + ".");
       return;
     }
     const textes = await Promise.all(noms.map(n => pubLireFichier(n)));
@@ -5627,6 +5644,7 @@ document.addEventListener("visibilitychange", () => {
    s'affiche a l'ecran.
    ============================================================ */
 const PUB_DIR = "fiches";
+const PUB_INDEX = "index.json";
 const PUB_FMT = 3;                        /* version du format publie : 3 = pieces detaillees (designation, reference, quantite, bon) */
 const PUB_JOURS = 120;                    /* fiches gardees dans le fichier publie */
 const K_PUB = "ojo.pub.v1";
@@ -5833,6 +5851,7 @@ async function pubEnvoyer(silencieux){
     PUB.dernierEnvoi = new Date().toISOString();
     PUB.dernierEnvoiErr = "";
     ok = true;
+    pubIndexer();          /* la liste des fiches, pour les appareils sans jeton */
   }catch(e){
     PUB.dernierEnvoiErr = (e && e.message) ? e.message : "réseau";
     PUB.queue = true;
@@ -5869,33 +5888,79 @@ function pubFiches(){
   });
   return out;
 }
-async function pubLireFichier(nom){
+/* lecture d'un fichier publie : d'abord le site (aucun quota, aucun jeton),
+   l'API GitHub seulement si le site ne le donne pas */
+async function pubLireStatique(nom){
   try{
-    const r = await fetch("https://api.github.com/repos/" + SYNC_REPO + "/contents/" + PUB_DIR + "/" + nom + "?t=" + Date.now(),
-      { headers:pubEntete(true), cache:"no-store" });
+    const r = await fetch("./" + PUB_DIR + "/" + nom + "?t=" + Date.now(), { cache:"no-store" });
     if(r.ok){ const t = await r.text(); if(t && t.indexOf("{") >= 0) return t; }
-  }catch(e){}
-  try{
-    const r2 = await fetch("./" + PUB_DIR + "/" + nom + "?t=" + Date.now(), { cache:"no-store" });
-    if(r2.ok){ const t2 = await r2.text(); if(t2 && t2.indexOf("{") >= 0) return t2; }
   }catch(e){}
   return "";
 }
-async function pubCharger(silencieux){
-  if(PUB_LECT) return pubDist();
-  PUB_LECT = true;
-  let noms = null;
+async function pubLireFichier(nom){
+  const t = await pubLireStatique(nom);
+  if(t) return t;
+  try{
+    const r = await fetch("https://api.github.com/repos/" + SYNC_REPO + "/contents/" + PUB_DIR + "/" + nom + "?t=" + Date.now(),
+      { headers:pubEntete(true), cache:"no-store" });
+    if(r.ok){ const t2 = await r.text(); if(t2 && t2.indexOf("{") >= 0) return t2; }
+  }catch(e){}
+  return "";
+}
+/* la liste des fiches publiees : l'index du site d'abord (fiches/index.json),
+   puis l'API, puis mon propre fichier. L'API sans jeton est limitee a 60 appels
+   par heure : c'est ce qui empechait le PC de charger les fiches. */
+async function pubListerFiches(){
+  const noms = [];
+  let raison = "", ok = false;
+  const ajouter = n => { if(n && /\.json$/i.test(n) && n !== PUB_INDEX && noms.indexOf(n) < 0) noms.push(n); };
+  const t = await pubLireStatique(PUB_INDEX);
+  if(t){
+    try{
+      const j = JSON.parse(t);
+      if(j && Array.isArray(j.fichiers)){ j.fichiers.forEach(ajouter); ok = true; }
+    }catch(e){}
+  }
   try{
     const r = await fetch("https://api.github.com/repos/" + SYNC_REPO + "/contents/" + PUB_DIR + "?t=" + Date.now(),
       { headers:pubEntete(false), cache:"no-store" });
     if(r.ok){
       const j = await r.json();
-      if(Array.isArray(j)){
-        noms = [];
-        j.forEach(x => { if(x && x.name && /\.json$/i.test(x.name)) noms.push(x.name); });
-      }
-    } else if(r.status === 404){ noms = []; }
-  }catch(e){ noms = null; }
+      if(Array.isArray(j)){ j.forEach(x => ajouter(x && x.name)); ok = true; }
+    }
+    else if(r.status === 403) raison = "GitHub limite les lectures (réessai plus tard)";
+    else if(r.status !== 404) raison = "GitHub a répondu " + r.status;
+  }catch(e){ raison = "réseau"; }
+  ajouter(pubFichier());
+  return { noms:noms, raison:raison, ok:ok };
+}
+/* l'index est mis a jour par chaque telephone qui publie : les autres appareils
+   lisent ensuite la liste sans passer par l'API */
+async function pubIndexer(){
+  try{
+    const t = await pubLireStatique(PUB_INDEX);
+    let noms = [];
+    if(t){ try{ const j = JSON.parse(t); if(Array.isArray(j.fichiers)) noms = j.fichiers.slice(); }catch(e){} }
+    const moi = pubFichier();
+    if(noms.indexOf(moi) < 0) noms.push(moi);
+    noms = noms.filter(n => /\.json$/i.test(n) && n !== PUB_INDEX);
+    const corps = JSON.stringify({ v:1, fichiers:noms, maj:new Date().toISOString() });
+    const api = "https://api.github.com/repos/" + SYNC_REPO + "/contents/" + PUB_DIR + "/" + PUB_INDEX;
+    let sha = null;
+    const r = await fetch(api + "?t=" + Date.now(), { headers:pubEntete(false), cache:"no-store" });
+    if(r.status === 200){ const j = await r.json(); sha = j.sha || null; }
+    const put = await fetch(api, { method:"PUT",
+      headers:Object.assign({ "Content-Type":"application/json" }, pubEntete(false)),
+      body:JSON.stringify(Object.assign({ message:"Index des fiches " + todayISO(),
+        content:btoa(unescape(encodeURIComponent(corps))) }, sha ? { sha:sha } : {})) });
+    return put.ok;
+  }catch(e){ return false; }
+}
+async function pubCharger(silencieux){
+  if(PUB_LECT) return pubDist();
+  PUB_LECT = true;
+  const liste = await pubListerFiches();
+  const noms = liste.ok ? liste.noms : null;
   if(noms){
     const fichiers = {};
     const textes = await Promise.all(noms.map(nom => pubLireFichier(nom)));
@@ -6046,7 +6111,9 @@ setTimeout(pubInit, 60);
 const K_IMP = "ojo.imp.v1";
 let IMP_AT = (lsGet(K_IMP, {}) || {}).at || "";
 let IMP_BUSY = false;
+let IMP_ERR = "";
 function impEtatTxt(){
+  if(IMP_ERR) return "Fiches des autres téléphones : chargement impossible (" + IMP_ERR + "). Touchez « Charger les fiches des autres téléphones » pour réessayer.";
   if(IMP_AT) return "Fiches des autres téléphones : chargées " + syncHeure(IMP_AT) + ".";
   return "Fiches des autres téléphones : pas encore chargées.";
 }
@@ -6144,18 +6211,14 @@ async function impSync(silencieux){
   if(!RESP || IMP_BUSY) return null;
   IMP_BUSY = true;
   try{
-    let noms = null;
-    try{
-      const r = await fetch("https://api.github.com/repos/" + SYNC_REPO + "/contents/" + PUB_DIR + "?t=" + Date.now(),
-        { headers:pubEntete(false), cache:"no-store" });
-      if(r.ok){
-        const j = await r.json();
-        if(Array.isArray(j)){ noms = []; j.forEach(x => { if(x && x.name && /\.json$/i.test(x.name)) noms.push(x.name); }); }
-      } else if(r.status === 404){ noms = []; }
-    }catch(e){ noms = null; }
-    if(!noms){
-      if(!silencieux) toast("Pas de réseau : les fiches n'ont pas pu être chargées.");
-      return { ajout:0, retire:0, horsLigne:true };
+    const liste = await pubListerFiches();
+    const noms = liste.noms;
+    if(!liste.ok) IMP_ERR = liste.raison || "la liste des fiches publiées n'a pas pu être lue";
+    if(!noms.length){
+      if(!IMP_ERR) IMP_ERR = "aucune fiche publiée pour le moment";
+      if($("impFoot") && RESP){ $("impFoot").hidden = false; $("impFoot").textContent = impEtatTxt(); }
+      if(!silencieux) toast("Fiches non chargées : " + IMP_ERR);
+      return { ajout:0, retire:0, horsLigne:true, raison:IMP_ERR };
     }
     const textes = await Promise.all(noms.map(n => pubLireFichier(n)));
     const publiees = {};        /* cle -> { f, tech } */
@@ -6200,11 +6263,13 @@ async function impSync(silencieux){
       lsSet(K_F, FICHES);
     }
     IMP_AT = new Date().toISOString();
+    if(liste.ok) IMP_ERR = "";
     lsSet(K_IMP, { at:IMP_AT });
     if(screen === "list") renderList();
-    if(!silencieux) toast(ajout ? (ajout + " fiche(s) chargée(s).")
+    if(!silencieux) toast(IMP_ERR ? ("Fiches non chargées : " + IMP_ERR)
+      : (ajout ? (ajout + " fiche(s) chargée(s).")
       : (retire ? (retire + " fiche(s) retirée(s).")
-      : (maj ? (maj + " fiche(s) mise(s) à jour.") : "Rien de nouveau : les fiches sont à jour.")));
+      : (maj ? (maj + " fiche(s) mise(s) à jour.") : "Rien de nouveau : les fiches sont à jour."))));
     return { ajout:ajout, retire:retire, maj:maj };
   }catch(e){
     if(!silencieux) toast("Chargement impossible : " + ((e && e.message) || "réseau"));
