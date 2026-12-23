@@ -399,6 +399,26 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div class="hint" id="preFoot"></div>
   </div>
 
+  <div class="sec" id="syncBlock">
+    <div class="h">Arrêts partagés</div>
+    <div class="hint" id="syncEtat" style="margin-bottom:8px">Arrêts du responsable : —</div>
+    <button class="btn" id="btnSyncRefresh">Actualiser maintenant</button>
+    <div id="syncOwner" hidden>
+      <button class="btn primary" id="btnSyncPublish" style="margin-top:8px">Publier les arrêts du jour</button>
+      <div class="hint" id="syncLast" style="margin-top:6px"></div>
+      <div id="syncTokenBox" style="margin-top:10px">
+        <label class="lb" for="syncToken">Jeton GitHub (une seule fois, sur ce téléphone)</label>
+        <input type="text" id="syncToken" autocomplete="off" spellcheck="false" placeholder="github_pat_...">
+        <button class="btn" id="btnSyncToken" style="margin-top:8px">Enregistrer le jeton</button>
+        <div class="hint">Le jeton reste dans ce téléphone, n'est jamais affiché, et n'est jamais envoyé aux autres téléphones.</div>
+      </div>
+      <div id="syncTokenOk" hidden style="margin-top:10px">
+        <div class="hint" style="color:var(--vert); font-weight:700">Jeton enregistré sur ce téléphone.</div>
+        <button class="btn sm" id="btnSyncForget" style="margin-top:6px">Effacer le jeton</button>
+      </div>
+    </div>
+  </div>
+
   <div class="sec" id="preSend" hidden>
     <div class="h">Envoyer la liste aux techniciens</div>
     <button class="btn primary" id="btnPreShare">Envoyer par WhatsApp</button>
@@ -3414,6 +3434,7 @@ async function renderDiag(){
     ["Technicien de ce téléphone", MOI && MOI.nom ? MOI.nom : "non défini", MOI && MOI.nom ? "ok" : ""],
     ["Dernier changement de technicien", moiLogTxt(), ""],
     ["Fiches enregistrées", String(FICHES.length), ""],
+    ["Arrêts partagés", (typeof syncEtatTxt === "function" ? syncEtatTxt() : "—"), ""],
     ["Version de l'application", "6 — 23/12/2026", ""]
   ];
   $("diagRows").innerHTML = rows.map(r =>
@@ -3639,6 +3660,7 @@ function envBanner(){
   updateRespChip();
   renderHome();
   $("homeFoot").textContent = "Version 6 — 23/12/2026 · fonctionne sans Internet";
+  if(typeof syncLire === "function") syncLire(true);
   envBanner();
   initHorsLigne();
   if(!MOI || !MOI.nom){ openMoi("home"); } else { go("home"); }
@@ -3741,6 +3763,7 @@ function renderPre(){
   if($("preDate")) $("preDate").value = d;
   $("preOwner").hidden = !RESP;
   $("preSend").hidden = !RESP;
+  if(typeof syncAfficher === "function") syncAfficher();
   const items = preJour(d);
   const host = $("preList");
   host.innerHTML = "";
@@ -3932,6 +3955,168 @@ $("preFileIn").addEventListener("change", e => {
   rd.readAsText(f);
 });
 $("btnPrePickFile").onclick = () => $("preFileIn").click();
+
+/* ============================================================
+   PARTAGE AUTOMATIQUE DES ARRÊTS PRÉPARÉS
+   Le responsable publie les arrêts du jour dans un petit fichier
+   arrets.json hébergé avec l'application (dépôt GitHub Pages).
+   Les téléphones des techniciens lisent ce fichier à l'ouverture :
+   rien à envoyer, rien à coller. Hors ligne, chacun garde sa copie.
+   ============================================================ */
+const SYNC_REPO = "maintenance-ojo/ojo-fiches";
+const SYNC_PATH = "arrets.json";
+const SYNC_URL = "./arrets.json";
+const K_SYNC = "ojo.sync.v1";        /* { token, dernierEnvoi, dernierEnvoiErr } */
+const K_SYNC_CACHE = "ojo.sync.cache.v1";   /* { at, jours:{date:[items]} } */
+let SYNC = lsGet(K_SYNC, { token:"", dernierEnvoi:"", dernierEnvoiErr:"" });
+let SYNC_ETAT = { at:"", ok:false, err:"", source:"" };
+
+function syncJours(){
+  /* les 7 derniers jours présents dans ce téléphone */
+  const jours = {};
+  const d = new Date();
+  for(let i = 0; i < 7; i++){
+    const iso = d.getFullYear() + "-" + pad2(d.getMonth()+1) + "-" + pad2(d.getDate());
+    const l = PRE[iso];
+    if(l && l.length){
+      jours[iso] = l.map(it => ({ id:it.id, machine:it.machine, panne:it.panne, debut:it.debut, ligne:it.ligne || "" }));
+    }
+    d.setDate(d.getDate() - 1);
+  }
+  return jours;
+}
+function syncFusionner(jours){
+  if(!jours) return 0;
+  let n = 0;
+  Object.keys(jours).forEach(iso => {
+    const locaux = PRE[iso] || [];
+    jours[iso].forEach(it => {
+      if(!it || !it.machine || !it.panne) return;
+      const id = it.id || preId(it, iso);
+      const v = locaux.filter(x => x.id === id)[0];
+      if(v){
+        if(it.pris && !v.pris) v.pris = it.pris;
+        if(it.fait) v.fait = true;
+      } else {
+        locaux.push({ id:id, machine:it.machine, panne:it.panne, debut:it.debut || "",
+                      ligne:it.ligne || "", pris:it.pris || null, fait:!!it.fait });
+        n++;
+      }
+    });
+    PRE[iso] = locaux;
+  });
+  if(n) preSave();
+  return n;
+}
+function syncHeure(iso){
+  if(!iso) return "";
+  const d = new Date(iso);
+  if(isNaN(d.getTime())) return "";
+  return pad2(d.getDate()) + "/" + pad2(d.getMonth()+1) + " à " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+}
+function syncEtatTxt(){
+  if(SYNC_ETAT.err) return "hors ligne — dernière mise à jour " + (syncHeure(SYNC_ETAT.at) || "jamais");
+  if(!SYNC_ETAT.at) return "pas encore mise à jour";
+  return "à jour " + syncHeure(SYNC_ETAT.at);
+}
+
+/* ---------- lecture : tout le monde, à l'ouverture ---------- */
+async function syncLire(silencieux){
+  let txt = "", ok = false, err = "";
+  try{
+    const r = await fetch(SYNC_URL + "?t=" + Date.now(), { cache:"no-store" });
+    if(r && r.ok){ txt = await r.text(); ok = true; }
+    else err = "fichier absent";
+  }catch(e){ err = "pas de réseau"; }
+  if(ok){
+    try{
+      const d = JSON.parse(txt);
+      const n = syncFusionner(d && d.jours);
+      SYNC_ETAT = { at:new Date().toISOString(), ok:true, err:"", source:"réseau" };
+      lsSet(K_SYNC_CACHE, { at:SYNC_ETAT.at, jours:(d && d.jours) || {} });
+      if(!silencieux && n) toast(n + " arrêt(s) reçu(s) du responsable.");
+      else if(!silencieux) toast("Liste à jour.");
+    }catch(e){
+      SYNC_ETAT = { at:"", ok:false, err:"fichier illisible", source:"réseau" };
+    }
+  } else {
+    const c = lsGet(K_SYNC_CACHE, null);
+    if(c && c.jours){
+      syncFusionner(c.jours);
+      SYNC_ETAT = { at:c.at || "", ok:false, err:err, source:"mémoire" };
+    } else {
+      SYNC_ETAT = { at:"", ok:false, err:err, source:"" };
+    }
+    if(!silencieux) toast("Pas de réseau : liste gardée dans le téléphone.");
+  }
+  if(typeof renderPre === "function") renderPre();
+  if($("syncEtat")) $("syncEtat").textContent = "Arrêts du responsable : " + syncEtatTxt();
+  return SYNC_ETAT;
+}
+
+/* ---------- écriture : le responsable, avec son jeton ---------- */
+async function syncPublier(){
+  const token = (SYNC.token || "").trim();
+  if(!token){ toast("Collez d'abord le jeton GitHub, une seule fois."); $("syncToken").focus(); return; }
+  const jours = syncJours();
+  if(!Object.keys(jours).length){ toast("Aucun arrêt préparé à publier."); return; }
+  const corps = JSON.stringify({ v:1, updated:new Date().toISOString(),
+                                 by:(MOI && MOI.nom) ? MOI.nom : "responsable", jours:jours }, null, 1);
+  const api = "https://api.github.com/repos/" + SYNC_REPO + "/contents/" + SYNC_PATH;
+  const entetes = { "Authorization":"Bearer " + token, "Accept":"application/vnd.github+json" };
+  let sha = null;
+  try{
+    const r = await fetch(api + "?t=" + Date.now(), { headers:entetes, cache:"no-store" });
+    if(r.status === 200){ const j = await r.json(); sha = j.sha; }
+    else if(r.status !== 404){ throw new Error("jeton refusé (" + r.status + ")"); }
+  }catch(e){ toast("Publication impossible : " + (e.message || "réseau")); return; }
+  const corpsPut = { message:"Arrêts préparés " + todayISO(), content:btoa(unescape(encodeURIComponent(corps))) };
+  if(sha) corpsPut.sha = sha;
+  try{
+    const r = await fetch(api, { method:"PUT",
+      headers: Object.assign({ "Content-Type":"application/json" }, entetes),
+      body: JSON.stringify(corpsPut) });
+    if(!r.ok){ const t = await r.text(); throw new Error("refus " + r.status + " " + t.slice(0, 60)); }
+    SYNC.dernierEnvoi = new Date().toISOString();
+    SYNC.dernierEnvoiErr = "";
+    lsSet(K_SYNC, SYNC);
+    toast("Publié. Les téléphones le reçoivent en ouvrant l'application.");
+    syncAfficher();
+  }catch(e){
+    SYNC.dernierEnvoiErr = e.message || "erreur";
+    lsSet(K_SYNC, SYNC);
+    toast("Publication impossible : " + SYNC.dernierEnvoiErr);
+    syncAfficher();
+  }
+}
+function syncAfficher(){
+  if(!$("syncOwner")) return;
+  $("syncOwner").hidden = !RESP;
+  const jeton = !!(SYNC.token || "").trim();
+  $("syncTokenBox").hidden = jeton;
+  $("syncTokenOk").hidden = !jeton;
+  if(jeton) $("syncTokenOk").textContent = "Jeton enregistré sur ce téléphone.";
+  $("syncLast").textContent = SYNC.dernierEnvoi
+    ? "Dernière publication : " + syncHeure(SYNC.dernierEnvoi) + (SYNC.dernierEnvoiErr ? " · échec : " + SYNC.dernierEnvoiErr : "")
+    : (SYNC.dernierEnvoiErr ? "Dernière tentative : échec (" + SYNC.dernierEnvoiErr + ")" : "Pas encore publié.");
+  if($("syncEtat")) $("syncEtat").textContent = "Arrêts du responsable : " + syncEtatTxt();
+}
+$("btnSyncToken").onclick = () => {
+  const v = ($("syncToken").value || "").trim();
+  if(v.length < 20){ toast("Le jeton est trop court."); return; }
+  SYNC.token = v;
+  SYNC.dernierEnvoiErr = "";
+  lsSet(K_SYNC, SYNC);
+  $("syncToken").value = "";
+  syncAfficher();
+  toast("Jeton enregistré sur ce téléphone. Il n'est jamais affiché.");
+};
+$("btnSyncForget").onclick = () => {
+  if(!confirm("Effacer le jeton de ce téléphone ? La publication ne marchera plus jusqu'à un nouveau jeton.")) return;
+  SYNC.token = ""; lsSet(K_SYNC, SYNC); syncAfficher();
+};
+$("btnSyncPublish").onclick = () => syncPublier();
+$("btnSyncRefresh").onclick = () => syncLire(false);
 
 </script>
 </body>
