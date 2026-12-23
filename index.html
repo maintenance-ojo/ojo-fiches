@@ -177,6 +177,16 @@ input:focus, textarea:focus, select:focus{outline:2px solid #9dc0a9; outline-off
 .pdr .qte span.vide{color:var(--rouge)}
 .pdr .qte .z{width:34px; font-size:15px; color:var(--txt2); border-left:1px solid var(--bord)}
 .pdr .perr{color:var(--rouge); font-size:12px; font-weight:700; margin-top:5px; line-height:1.3}
+.mrow{display:flex; justify-content:space-between; align-items:baseline; gap:10px; padding:7px 0; border-bottom:1px solid var(--bord); font-size:14px}
+.mrow:last-child{border-bottom:0}
+.mrow b{font-variant-numeric:tabular-nums}
+.mut{color:var(--txt2); font-weight:400}
+.mday{font-size:11px; letter-spacing:.8px; text-transform:uppercase; font-weight:700; color:var(--txt2); margin:14px 0 6px}
+.mcard{background:#fff; border:1px solid var(--bord); border-radius:3px; padding:10px; margin-bottom:8px}
+.mcard .mt{font-weight:700; font-size:14px}
+.mcard .mp{font-size:15px; margin-top:3px}
+.mcard .ms{font-size:12px; color:var(--txt2); margin-top:3px}
+.nw{white-space:nowrap}
 .hist .hrow{border-top:1px solid var(--bord2); padding:7px 0; font-size:13px; line-height:1.35}
 .hist .hrow:first-child{border-top:0}
 .hist .hw{color:var(--txt2); font-size:11.5px; font-weight:600; letter-spacing:.3px}
@@ -807,12 +817,43 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
 
     <div id="codeAsk" hidden>
       <label class="lb" for="codeIn">Code du responsable</label>
-      <input type="text" id="codeIn" inputmode="numeric" autocomplete="off" maxlength="40">
+      <input type="text" id="codeIn" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" maxlength="40">
       <button class="btn primary" id="btnCodeOk" style="margin-top:12px">Déverrouiller</button>
+      <div class="hint" id="magHint" style="margin-top:10px">Magasinier : votre code s'entre dans ce même champ.</div>
     </div>
 
     <button class="btn" id="btnCodeLock" style="margin-top:10px" hidden>Refermer le mode responsable</button>
     <div class="hint" id="codeFoot" style="margin-top:12px"></div>
+
+    <div id="magSet" hidden style="margin-top:20px; border-top:1px solid var(--bord); padding-top:14px">
+      <div class="h" style="margin-bottom:6px">Code du magasin (PDR)</div>
+      <div class="hint" id="magSetHint" style="margin-bottom:10px"></div>
+      <label class="lb" for="magNew">Nouveau code magasin (lettres et chiffres, 4 à 24)</label>
+      <input type="text" id="magNew" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" maxlength="24">
+      <button class="btn primary" id="btnMagSave" style="margin-top:10px">Enregistrer et publier</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ MAGASIN (PDR SEULEMENT) ============ -->
+<section class="screen" id="s-mag">
+  <div class="sec">
+    <div class="h">PDR sortis du magasin</div>
+    <div class="hint" id="magEtat" style="margin-bottom:10px">—</div>
+    <button class="btn" id="btnMagRefresh">Rafraîchir</button>
+    <button class="btn" id="btnMagCsv" style="margin-top:8px">Exporter pour Excel (.csv)</button>
+  </div>
+  <div class="sec" id="magTotauxBox" hidden>
+    <div class="h">Totaux par pièce</div>
+    <div id="magTotaux"></div>
+  </div>
+  <div class="sec">
+    <div class="h" id="magListeTitre">Détail</div>
+    <div id="magListe"></div>
+  </div>
+  <div class="sec">
+    <button class="btn" id="btnMagClose">Fermer le mode magasin</button>
+    <div class="hint">Lecture seule : rien ne se modifie ni ne se supprime ici.</div>
   </div>
 </section>
 
@@ -1617,11 +1658,13 @@ const TITLES = {
   pre:"Arrêts préparés",
   taches:"Travaux CIP / Ligne OFF", travail:"Travail CIP / Ligne OFF",
   close:"Clôture", preview:"Fiche de poste", list:"Registre", code:"Mode responsable", aide:"Aide et diagnostic",
-  moi:"Technicien de ce téléphone", choice:"Choisir", dash:"Tableau de bord", jour:"Journée"
+  moi:"Technicien de ce téléphone", choice:"Choisir", dash:"Tableau de bord", jour:"Journée",
+  mag:"Magasin — PDR"
 };
 function go(s, push){
   if(s === "dash" && !RESP) return;   /* tableau de bord : responsable seulement */
   if(s === "jour" && !RESP) return;   /* detail d'une journee : responsable seulement */
+  if(s === "mag" && !MAG) return;     /* magasin : code magasin seulement */
   if(push !== false && stack[stack.length-1] !== s) stack.push(s);
   screen = s;
   document.querySelectorAll(".screen").forEach(el => el.classList.remove("on"));
@@ -3155,7 +3198,9 @@ function ficheHTML(f){
     if(e.type || e.prio) p.push('<br><b>Analyse :</b> type ' + esc(e.type || "—") + ' · priorité ' + esc(e.prio || "—") +
       ' · panne répétitive ' + esc(e.rep || "—"));
     if(e.cause || e.action) p.push('<br><b>Cause :</b> ' + esc(e.cause || "—") + ' → <b>Action corrective :</b> ' + esc(e.action || "—"));
-    if(e.pieces && e.pieces !== "0") p.push('<br><b>Pièces :</b> ' + esc(e.pieces));
+    if((e.pdr && e.pdr.length) || (e.pieces && e.pieces !== "0"))
+      p.push('<br><b>Pièces :</b> ' + esc((e.pdr && e.pdr.length)
+        ? pdrTxt(e, bonAutorise(e) || bonAutorise(f)) : e.pieces));
     if(e.remise || e.essai) p.push('<br><b>Validation :</b> machine remise en production ' + esc(e.remise || "—") +
       ' · essai ' + esc(e.essai || "—"));
     if(e.obs) p.push('<br><b>Observations :</b> ' + esc(e.obs));
@@ -3214,7 +3259,7 @@ function ficheText(f){
     L.push("Type : " + (e.type || "—") + " · Priorité : " + (e.prio || "—") + " · Répétitive : " + (e.rep || "—"));
     if(e.cause || e.action) L.push("Cause : " + (e.cause || "—") + " → Action : " + (e.action || "—"));
     L.push("Travail : " + (e.travail || "à compléter"));
-    if(e.pdr && e.pdr.length) L.push("Pièces : " + pdrTxt(e));
+    if(e.pdr && e.pdr.length) L.push("Pièces : " + pdrTxt(e, bonAutorise(e) || bonAutorise(f)));
     L.push("Remise en production : " + (e.remise || "—") + " · Essai : " + (e.essai || "—"));
     if(e.obs) L.push("Observations : " + e.obs);
     if(photosOf(e).length) L.push("Photos : " + photosOf(e).length + " (dans le PDF)");
@@ -4193,6 +4238,21 @@ function renderCode(){
         "<br>Chaque téléphone garde ses propres fiches : pour voir celles des autres, demandez-leur le PDF."
       : (has ? "Code oublié : appliquez la procédure de la note du responsable, page 1." : ""));
   $("codeNew").value = ""; $("codeNew2").value = ""; $("codeIn").value = "";
+  if($("magSet")){
+    $("magSet").hidden = !RESP;
+    if(RESP){
+      $("magNew").value = "";
+      $("magSetHint").textContent = MAG_CFG
+        ? "Un code magasin est réglé (publié le " + atTxt(MAG_CFG.maj) + "). En enregistrer un nouveau le remplace partout."
+        : "Aucun code magasin réglé pour le moment : le mode magasin ne s'ouvre sur aucun téléphone.";
+      magLireConfig().then(c => {
+        if(!RESP || !$("magSet")) return;
+        $("magSetHint").textContent = c
+          ? "Un code magasin est réglé (publié le " + atTxt(c.maj) + "). En enregistrer un nouveau le remplace partout."
+          : "Aucun code magasin réglé pour le moment : le mode magasin ne s'ouvre sur aucun téléphone.";
+      });
+    }
+  }
 }
 function updateRespChip(){
   const c = $("respChip"); if(c) c.hidden = !RESP;
@@ -4206,6 +4266,7 @@ function refreshLocked(){
   else if(screen === "list") renderList();
   else if(screen === "taches") renderTaches();
   else if(screen === "fiche") renderFiche();
+  else if(screen === "mag") renderMag();
   else if(screen === "home") renderHome();
 }
 function closeCode(){
@@ -4249,13 +4310,210 @@ $("btnCodeOk").onclick = async () => {
     return;
   }
   const ok = !!CODE && (await hashCode(v, CODE.s, CODE.a)) === CODE.h;
-  if(!ok){ toast("Code incorrect."); $("codeIn").value = ""; $("codeIn").focus(); return; }
+  if(!ok){
+    /* ce n'est pas le code du responsable : peut-etre celui du magasin */
+    if(await magVerifier(v)){
+      $("codeIn").value = "";
+      closeCode();
+      openMag();
+      return;
+    }
+    toast("Code incorrect."); $("codeIn").value = ""; $("codeIn").focus(); return;
+  }
   RESP = true;
   toast("Mode responsable ouvert.");
   closeCode();
   impAuto();
 };
 $("codeIn").addEventListener("keydown", e => { if(e.key === "Enter") $("btnCodeOk").click(); });
+
+/* ============================================================
+   MODE MAGASIN (PDR) — lecture seule, avec son propre code
+   ============================================================ */
+let MAG = false;
+let MAG_CFG = null;        /* { s, a, h, maj } : le code magasin publie dans fiches/config.json */
+let MAG_LIGNES = null;     /* derniere liste chargee */
+let MAG_AT = "";
+let MAG_BUSY = false;
+const MAG_FICHIER = "config.json";
+/* Code magasin par defaut choisi par Jamal le 23/12/2026 (empreinte salée seulement,
+   le code n'est ecrit nulle part). Il peut etre remplace depuis le mode responsable :
+   le code publie dans fiches/config.json passe alors avant celui-ci. */
+const MAG_SEED = { s:"7b2d94e1f0c65a38", a:"sha256", h:"70af2d9b84dfef0d8250a347e7da1efb259e08dafd76cea434b3b9b70006e873" };
+
+function atTxt(iso){
+  if(!iso) return "—";
+  const d = new Date(iso);
+  if(isNaN(d.getTime())) return "—";
+  return pad2(d.getDate()) + "/" + pad2(d.getMonth() + 1) + " à " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+}
+/* le code magasin est publie (empreinte salée seulement) pour marcher sur tous les telephones */
+async function magLireConfig(force){
+  if(MAG_CFG && !force) return MAG_CFG;
+  const t = await pubLireFichier(MAG_FICHIER);
+  if(t){
+    try{
+      const j = JSON.parse(t);
+      if(j && j.mag && j.mag.h) MAG_CFG = { s:String(j.mag.s || ""), a:String(j.mag.a || "fnv"),
+        h:String(j.mag.h || ""), maj:j.maj || "" };
+    }catch(e){}
+  }
+  if(!MAG_CFG && MAG_SEED) MAG_CFG = { s:MAG_SEED.s, a:MAG_SEED.a, h:MAG_SEED.h, maj:"" };
+  return MAG_CFG;
+}
+async function magVerifier(v){
+  const c = await magLireConfig(true);
+  if(!c || !c.h) return false;
+  try{ return (await hashCode(String(v || "").toLowerCase(), c.s, c.a)) === c.h; }catch(e){ return false; }
+}
+async function magEnregistrer(){
+  const v = $("magNew").value.trim();
+  if(!/^[A-Za-z0-9]{4,24}$/.test(v)){ toast("Le code magasin doit faire de 4 à 24 lettres ou chiffres, sans espace."); $("magNew").focus(); return; }
+  const token = pubToken();
+  if(!token){ toast("Ce téléphone n'a pas le jeton : réglez le code depuis le téléphone du responsable."); return; }
+  const b = $("btnMagSave"), txt = b.textContent;
+  b.disabled = true; b.textContent = "Publication...";
+  try{
+    const algo = canSha() ? "sha256" : "fnv";
+    const salt = randHex(8);
+    const h = await hashCode(v.toLowerCase(), salt, algo);
+    const corps = { v:1, mag:{ s:salt, a:algo, h:h }, maj:new Date().toISOString() };
+    const api = "https://api.github.com/repos/" + SYNC_REPO + "/contents/" + PUB_DIR + "/" + MAG_FICHIER;
+    let sha = null;
+    const r = await fetch(api + "?t=" + Date.now(), { headers:pubEntete(false), cache:"no-store" });
+    if(r.status === 200){ const j = await r.json(); sha = j.sha || null; }
+    else if(r.status === 401 || r.status === 403) throw new Error("jeton refusé par GitHub (" + r.status + ")");
+    else if(r.status !== 404) throw new Error("GitHub a répondu " + r.status);
+    const contenu = btoa(unescape(encodeURIComponent(JSON.stringify(corps, null, 1))));
+    const put = await fetch(api, { method:"PUT",
+      headers:Object.assign({ "Content-Type":"application/json" }, pubEntete(false)),
+      body:JSON.stringify(Object.assign({ message:"Code magasin PDR " + todayISO(), content:contenu },
+        sha ? { sha:sha } : {})) });
+    if(!put.ok) throw new Error("GitHub a refusé l'envoi (" + put.status + ")");
+    MAG_CFG = { s:salt, a:algo, h:h, maj:corps.maj };
+    $("magNew").value = "";
+    $("magSetHint").textContent = "Un code magasin est réglé (publié le " + atTxt(corps.maj) + "). En enregistrer un nouveau le remplace partout.";
+    toast("Code magasin enregistré et publié.");
+  }catch(e){
+    toast("Le code n'a pas pu être publié : " + ((e && e.message) || "réseau"));
+  }finally{
+    b.disabled = false; b.textContent = txt;
+  }
+}
+function openMag(){
+  MAG = true;
+  setStack(["home", "mag"], "mag");
+  renderMag();
+  magCharger().then(renderMag);
+}
+/* lecture seule des fiches publiees : on ne garde que les pieces (PDR) */
+async function magCharger(){
+  if(MAG_BUSY) return;
+  MAG_BUSY = true;
+  try{
+    let noms = null;
+    try{
+      const r = await fetch("https://api.github.com/repos/" + SYNC_REPO + "/contents/" + PUB_DIR + "?t=" + Date.now(),
+        { headers:pubEntete(false), cache:"no-store" });
+      if(r.ok){
+        const j = await r.json();
+        if(Array.isArray(j)) noms = j.filter(x => x && /\.json$/i.test(x.name)).map(x => x.name);
+      } else if(r.status === 404) noms = [];
+    }catch(e){ noms = null; }
+    if(!noms){
+      if($("magEtat")) $("magEtat").textContent = MAG_LIGNES
+        ? "Pas de réseau : dernière liste chargée " + atTxt(MAG_AT) + "."
+        : "Pas de réseau : impossible de lire les fiches publiées.";
+      return;
+    }
+    const textes = await Promise.all(noms.map(n => pubLireFichier(n)));
+    const parCle = {}, del = {};
+    noms.forEach((nom, i) => {
+      const t = textes[i];
+      if(!t) return;
+      let j = null;
+      try{ j = JSON.parse(t); }catch(e){ return; }
+      if(!j || !Array.isArray(j.fiches)) return;          /* config.json et autres fichiers sans fiches */
+      (j.del || []).forEach(k => del[k] = 1);
+      j.fiches.forEach(f => { if(f && f.id) parCle[(f.dev || "x") + "|" + f.id] = f; });
+    });
+    const lignes = [];
+    Object.keys(parCle).forEach(k => {
+      if(del[k]) return;
+      const f = parCle[k];
+      (f.entries || []).forEach(e => {
+        const L = (e && e.pdr) || [];
+        L.forEach(p => lignes.push({
+          d:f.date || "", poste:f.poste || "", machine:e.machine || "", ligne:e.ligne || "",
+          debut:e.debut || "", fin:e.fin || "",
+          des:(p && p.des) || "", ref:(p && p.ref) || "",
+          qte:(p && p.qte !== "" && p.qte != null) ? (+p.qte || 0) : 0,
+          bon:(p && p.bon) || "",
+          techs:((e.techs && e.techs.length) ? e.techs : (f.techs || []))
+        }));
+      });
+    });
+    lignes.sort((a, b) => String(b.d).localeCompare(String(a.d)) ||
+      String(a.machine).localeCompare(String(b.machine)) || String(a.debut).localeCompare(String(b.debut)));
+    MAG_LIGNES = lignes;
+    MAG_AT = new Date().toISOString();
+  }catch(e){
+    if($("magEtat")) $("magEtat").textContent = "Chargement impossible : " + ((e && e.message) || "réseau");
+  }finally{
+    MAG_BUSY = false;
+  }
+}
+function renderMag(){
+  if(!$("magListe")) return;
+  const L = MAG_LIGNES;
+  if(!L){ $("magEtat").textContent = "Chargement des fiches publiées…"; return; }
+  const qte = L.reduce((a, l) => a + (+l.qte || 0), 0);
+  $("magEtat").textContent = L.length
+    ? (L.length + " ligne(s) · " + qte + " pièce(s) sortie(s)" + (MAG_AT ? " · lu " + atTxt(MAG_AT) : ""))
+    : ("Aucune pièce PDR enregistrée pour le moment" + (MAG_AT ? " · lu " + atTxt(MAG_AT) : "") + ".");
+  const tot = {};
+  L.forEach(l => { const k = (l.des || "pièce") + "|" + (l.ref || ""); tot[k] = (tot[k] || 0) + (+l.qte || 0); });
+  const tk = Object.keys(tot);
+  $("magTotauxBox").hidden = !tk.length;
+  $("magTotaux").innerHTML = tk.map(k => {
+    const p = k.split("|");
+    return '<div class="mrow"><span>' + esc(p[0]) + (p[1] ? ' <span class="mut">[' + esc(p[1]) + ']</span>' : '') +
+      '</span><b>× ' + tot[k] + '</b></div>';
+  }).join("");
+  const html = [];
+  let jour = "";
+  L.forEach(l => {
+    if(l.d !== jour){ jour = l.d; html.push('<div class="mday">' + esc(isoToFR(jour)) + '</div>'); }
+    html.push('<div class="mcard">' +
+      '<div class="mt">' + esc(l.machine || "—") + (l.ligne ? ' — ' + esc(l.ligne) : '') + '</div>' +
+      '<div class="mp">' + esc(l.des || "pièce") + (l.ref ? ' <span class="mut">[' + esc(l.ref) + ']</span>' : '') +
+      ' <b>× ' + (+l.qte || 0) + '</b>' + (l.bon ? ' · <span class="nw">bon ' + esc(l.bon) + '</span>' : '') + '</div>' +
+      '<div class="ms">' + (l.debut && l.fin ? esc(l.debut) + '–' + esc(l.fin) + ' · ' : '') +
+      (l.poste ? esc(l.poste) + ' · ' : '') + esc(techTxt(l.techs)) + '</div>' +
+      '</div>');
+  });
+  $("magListe").innerHTML = html.join("");
+}
+/* export Excel du magasin : une ligne par piece sortie */
+function magExportCsv(){
+  const L = MAG_LIGNES;
+  if(!L || !L.length){ toast("Aucune pièce PDR à exporter."); return; }
+  const head = ["Date","Poste","Machine","Ligne","Arrêt","Pièce","Référence","Quantité","Bon de sortie","Technicien(s)"];
+  const rows = [head.map(csvCell).join(";")];
+  L.forEach(l => {
+    rows.push([
+      isoToFR(l.d), l.poste, l.machine, l.ligne,
+      (l.debut || l.fin) ? ((l.debut || "—") + "–" + (l.fin || "—")) : "",
+      l.des, l.ref, (+l.qte || 0), l.bon, techTxt(l.techs)
+    ].map(csvCell).join(";"));
+  });
+  download("PDR_magasin_OJO_" + todayISO() + ".csv", "\ufeff" + rows.join("\r\n"), "text/csv;charset=utf-8");
+  toast("Fichier .csv téléchargé.");
+}
+$("btnMagCsv").onclick = magExportCsv;
+$("btnMagRefresh").onclick = () => { MAG_LIGNES = null; renderMag(); magCharger().then(renderMag); };
+$("btnMagClose").onclick = () => { MAG = false; setStack(["home"], "home"); toast("Mode magasin refermé."); };
+$("btnMagSave").onclick = magEnregistrer;
 
 /* ============================================================
    ENVIRONNEMENT + DEMARRAGE
