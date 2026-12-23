@@ -144,6 +144,39 @@ input:focus, textarea:focus, select:focus{outline:2px solid #9dc0a9; outline-off
 .tname.tfunc .fn{display:block; font-size:9px; letter-spacing:.05em; text-transform:uppercase; opacity:.72; margin-bottom:1px}
 .tname.tfunc.sel .fn{opacity:.85}
 .tname .ord{position:absolute; top:2px; right:3px; font-size:9.5px; font-weight:700; opacity:.85}
+/* --- v2 : choix par boutons, pieces, historique, tableau de bord --- */
+.seg{display:grid; gap:6px; margin-top:2px}
+.seg.c2{grid-template-columns:1fr 1fr}
+.seg.c3{grid-template-columns:repeat(3,1fr)}
+.seg.c4{grid-template-columns:repeat(4,1fr)}
+.seg button{min-height:50px; padding:8px 4px; border:1px solid var(--bord); border-radius:2px; background:#fff;
+  color:var(--txt); font-size:14px; font-weight:600; font-family:inherit; line-height:1.15}
+.seg button.on{background:var(--vert); border-color:var(--vert); color:#fff; font-weight:700}
+.seg button:active{background:#eef2ef}
+.dur .dl{display:flex; justify-content:space-between; align-items:baseline; gap:8px}
+.dur .dl + .dl{margin-top:5px; padding-top:5px; border-top:1px solid var(--bord2)}
+.pdr{background:#fff; border:1px solid var(--bord); border-radius:3px; padding:10px; margin-bottom:8px}
+.pdr .pt{display:flex; justify-content:space-between; align-items:center; font-size:11px; letter-spacing:.8px;
+  text-transform:uppercase; font-weight:700; color:var(--vert); margin-bottom:2px}
+.pdr .del{border:0; background:transparent; color:var(--rouge); font-size:22px; line-height:1; padding:0 6px; font-family:inherit}
+.pdr .row{margin-top:6px}
+.pdr .qte{display:flex; align-items:center; border:1px solid var(--bord); border-radius:3px; background:#fff; flex:0 0 auto}
+.pdr .qte button{width:42px; height:50px; border:0; background:transparent; font-size:21px; font-weight:700;
+  color:var(--vert); font-family:inherit; padding:0}
+.pdr .qte span{min-width:34px; text-align:center; font-size:17px; font-weight:700; font-variant-numeric:tabular-nums}
+.pdr .pick{justify-content:space-between; font-weight:600}
+.pdr .pl{font-size:10.5px; letter-spacing:.7px; text-transform:uppercase; font-weight:700; color:var(--txt2); margin:8px 0 4px}
+.hist .hrow{border-top:1px solid var(--bord2); padding:7px 0; font-size:13px; line-height:1.35}
+.hist .hrow:first-child{border-top:0}
+.hist .hw{color:var(--txt2); font-size:11.5px; font-weight:600; letter-spacing:.3px}
+.dcard{background:#fff; border:1px solid var(--bord); border-radius:3px; padding:10px 12px; margin-bottom:8px}
+.dcard .dl1{display:flex; justify-content:space-between; gap:8px; font-size:14.5px; font-weight:700}
+.dcard .dl2{display:flex; justify-content:space-between; gap:8px; font-size:13px; color:var(--txt2); margin-top:3px}
+.dbig{display:flex; border:1px solid var(--bord); border-radius:3px; background:#fff; margin-top:8px}
+.dbig > div{flex:1 1 0; padding:10px 8px; text-align:center}
+.dbig > div + div{border-left:1px solid var(--bord)}
+.dbig .n{font-size:20px; font-weight:700; color:var(--vert); font-variant-numeric:tabular-nums; line-height:1.1}
+.dbig .l{font-size:10.5px; text-transform:uppercase; letter-spacing:.6px; color:var(--txt2); font-weight:600; margin-top:2px}
 .drow{display:flex; justify-content:space-between; gap:12px; padding:9px 0; border-bottom:1px solid var(--bord2); font-size:14px; line-height:1.3}
 .drow:last-child{border-bottom:0}
 .drow .dk{color:var(--txt2); flex:0 0 auto}
@@ -311,6 +344,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   <div class="sec">
     <div class="h">Registre <span id="cntTxt">0 fiche</span></div>
     <button class="btn" id="btnList">Fiches terminées<span class="arw">&#8250;</span></button>
+    <button class="btn" id="btnDash" style="margin-top:8px">Tableau de bord<span class="arw">&#8250;</span></button>
     <button class="btn" id="btnCsv" style="margin-top:8px">Exporter pour Excel (.csv)</button>
     <div class="hint" id="homeFoot"></div>
   </div>
@@ -370,6 +404,11 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div id="travList"></div>
     <button class="btn" id="btnAddTrav">+ Ajouter un travail</button>
     <div class="hint" id="travHint"></div>
+  </div>
+
+  <div class="sec">
+    <div class="h">Historique <span id="histCount"></span></div>
+    <div class="card hist" id="ficheHist"></div>
   </div>
 
   <button class="btn" id="btnClose" style="margin-top:6px">Terminer la fiche<span class="arw">&#8250;</span></button>
@@ -494,25 +533,89 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
 <section class="screen" id="s-entry">
   <div class="card" id="recapEntry" style="margin-bottom:10px; font-size:14px"></div>
 
-  <label class="lb">Heure de début</label>
+  <div class="sec" style="margin:0 0 2px"><div class="h">Horaires</div></div>
+
+  <label class="lb" for="eDecl">Déclaration de la panne</label>
+  <div class="row">
+    <input type="time" id="eDecl">
+    <button class="btn fix sm" id="btnNowDecl" style="min-width:112px; justify-content:center">Maintenant</button>
+  </div>
+
+  <label class="lb" for="eArrivee">Arrivée du technicien</label>
+  <div class="row">
+    <input type="time" id="eArrivee">
+    <button class="btn fix sm" id="btnNowArrivee" style="min-width:112px; justify-content:center">Maintenant</button>
+  </div>
+
+  <label class="lb" for="eStart">Début de l'intervention</label>
   <div class="row">
     <input type="time" id="eStart">
     <button class="btn fix sm" id="btnNowStart" style="min-width:112px; justify-content:center">Maintenant</button>
   </div>
 
-  <label class="lb">Heure de fin</label>
+  <label class="lb" for="eEnd">Fin de l'intervention</label>
   <div class="row">
     <input type="time" id="eEnd">
     <button class="btn fix sm" id="btnNowEnd" style="min-width:112px; justify-content:center">Maintenant</button>
   </div>
-  <div class="dur" id="durBox">Durée <b id="durVal">—</b></div>
+  <div class="dur" id="durBox" style="display:block">
+    <div class="dl"><span>Durée d'intervention</span><b id="durVal">—</b></div>
+    <div class="dl"><span>Temps d'arrêt (déclaration → fin)</span><b id="arretVal">—</b></div>
+  </div>
 
   <label class="lb" for="eWork">Travail effectué</label>
   <textarea id="eWork" placeholder="Ce qui a été fait, réglage, pièce changée"></textarea>
 
-  <label class="lb" for="eParts">Pièces de rechange <span class="req">*</span></label>
-  <textarea id="eParts" placeholder="Pièce sortie du magasin : référence et quantité. Si rien n'est sorti, écrivez 0." style="min-height:64px"></textarea>
-  <div class="hint">Obligatoire : la pièce prise au magasin, ou <b>0</b> si rien n'est sorti.</div>
+  <div class="sec" style="margin:18px 0 2px"><div class="h">Analyse de la panne</div></div>
+
+  <label class="lb">Type d'intervention</label>
+  <div class="seg c3" id="segType">
+    <button type="button" data-v="Corrective">Corrective</button>
+    <button type="button" data-v="Préventive">Préventive</button>
+    <button type="button" data-v="Réglage">Réglage</button>
+  </div>
+
+  <label class="lb">Priorité</label>
+  <div class="seg c4" id="segPrio">
+    <button type="button" data-v="Critique">Critique</button>
+    <button type="button" data-v="Haute">Haute</button>
+    <button type="button" data-v="Moyenne">Moyenne</button>
+    <button type="button" data-v="Faible">Faible</button>
+  </div>
+
+  <label class="lb">Cause de la panne</label>
+  <button class="btn sm pick" id="btnCause"><span id="causeVal">Choisir la cause</span><span class="arw">&#8250;</span></button>
+
+  <label class="lb">Action corrective</label>
+  <button class="btn sm pick" id="btnAction"><span id="actionVal">Choisir l'action</span><span class="arw">&#8250;</span></button>
+
+  <label class="lb">Panne répétitive</label>
+  <div class="seg c2" id="segRep">
+    <button type="button" data-v="Non">Non</button>
+    <button type="button" data-v="Oui">Oui</button>
+  </div>
+
+  <div class="sec" style="margin:18px 0 2px"><div class="h">Pièces de rechange <span id="pdrCount"></span></div></div>
+  <div id="pdrList"></div>
+  <button class="btn sm wide" id="btnAddPdr">+ Ajouter une pièce</button>
+  <div class="hint" id="pdrHint"></div>
+
+  <div class="sec" style="margin:18px 0 2px"><div class="h">Validation</div></div>
+
+  <label class="lb">Machine remise en production</label>
+  <div class="seg c2" id="segRemise">
+    <button type="button" data-v="Oui">Oui</button>
+    <button type="button" data-v="Non">Non</button>
+  </div>
+
+  <label class="lb">Essai de fonctionnement</label>
+  <div class="seg c2" id="segEssai">
+    <button type="button" data-v="Conforme">Conforme</button>
+    <button type="button" data-v="Non conforme">Non conforme</button>
+  </div>
+
+  <label class="lb" for="eObs">Observations du technicien</label>
+  <textarea id="eObs" placeholder="Facultatif : remarque, point à surveiller" style="min-height:64px"></textarea>
 
   <label class="lb">Technicien(s) de cet arrêt</label>
   <div class="tgrid" id="eTechGrid"></div>
@@ -653,6 +756,45 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <button class="btn" id="btnCodeLock" style="margin-top:10px" hidden>Refermer le mode responsable</button>
     <div class="hint" id="codeFoot" style="margin-top:12px"></div>
   </div>
+</section>
+
+<!-- ============ CHOIX DANS UNE LISTE ============ -->
+<section class="screen" id="s-choice">
+  <div class="card" id="choiceHead" style="margin-bottom:12px; font-size:14px"></div>
+  <input type="text" id="choiceSearch" placeholder="Rechercher" autocomplete="off">
+  <div class="sec" style="margin-top:14px">
+    <div class="h" id="choiceTitle">Liste</div>
+    <div id="choiceList"></div>
+  </div>
+  <button class="btn" id="btnChoiceOther" style="margin-top:10px">Autre — écrire</button>
+  <div id="choiceOtherBox" hidden style="margin-top:10px">
+    <input type="text" id="choiceOtherInput" autocomplete="off">
+    <button class="btn primary" id="btnChoiceOtherOk" style="margin-top:8px">Utiliser ce texte</button>
+  </div>
+</section>
+
+<!-- ============ TABLEAU DE BORD ============ -->
+<section class="screen" id="s-dash">
+  <div class="seg c4" id="dashPer" style="margin-bottom:12px">
+    <button type="button" data-v="1">Aujourd'hui</button>
+    <button type="button" data-v="7">7 jours</button>
+    <button type="button" data-v="30">30 jours</button>
+    <button type="button" data-v="0">Tout</button>
+  </div>
+  <div class="dbig" id="dashTot"></div>
+  <div class="sec" style="margin-top:14px">
+    <div class="h">Par machine <span id="dashMachCnt"></span></div>
+    <div id="dashMach"></div>
+  </div>
+  <div class="sec">
+    <div class="h">Ligne 1 / Ligne 2</div>
+    <div id="dashLigne"></div>
+  </div>
+  <div class="sec">
+    <div class="h">Pannes répétitives <span id="dashRepCnt"></span></div>
+    <div id="dashRep"></div>
+  </div>
+  <div class="hint" id="dashFoot"></div>
 </section>
 
 <!-- ============ APERCU ============ -->
@@ -1141,7 +1283,7 @@ const MACHINES_OTHER = [
   "Mixeur", "Ligne (non précisé)"
 ];
 const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakaria","Mohati",
-  "Ayoub","Kamal","Jaouad","Anas","Hatim"];
+  "Ayoub","Kamal","Jaouad","Anas"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
 
@@ -1161,6 +1303,33 @@ function nomAff(n){ const f = FONCTIONS[n]; return f ? f.long : (n ? TS + String
 function nomCourt(n){ const f = FONCTIONS[n]; return f ? f.court : (n ? String(n).toUpperCase() : n); }
 function techTxt(a){ return (a && a.length) ? a.map(nomAff).join(" + ") : ""; }
 function techRaw(a){ return (a && a.length) ? a.join(" + ") : ""; }
+/* ordre du choeur des techniciens : les trois avec une fonction d'abord */
+const ORDRE_FONCTION = ["Jamal", "Soufiane", "Anas"];
+function rangNom(n){
+  const k = ORDRE_FONCTION.indexOf(n);
+  return k >= 0 ? k : 100 + TECHS.indexOf(n);
+}
+
+/* ---------- v2 : listes de choix ---------- */
+const CAUSES = [
+  "Usure d'une pièce mécanique", "Défaut électrique", "Défaut pneumatique", "Défaut hydraulique",
+  "Capteur / détecteur défaillant", "Automate / programmation", "Mauvais réglage", "Manque de lubrification",
+  "Corps étranger", "Changement de format", "Défaut matière / préforme", "Erreur d'opérateur",
+  "Surchauffe", "Fuite d'air", "Fuite produit", "Vibration / désalignement", "Encrassement",
+  "Non déterminée"
+];
+const ACTIONS = [
+  "Remplacement d'une pièce d'usure", "Réglage / recalage", "Nettoyage", "Lubrification / graissage",
+  "Serrage / fixation", "Réparation électrique", "Remplacement d'un capteur", "Reprogrammation automate",
+  "Remplacement flexible / joint", "Soudure", "Réparation provisoire (à suivre)", "Remise en état complète",
+  "Contrôle / essai sans pièce"
+];
+const PDR_DES = [
+  "Filtre à air", "Filtre à huile", "Courroie", "Chaîne", "Roulement", "Joint torique", "Flexible air",
+  "Électrovanne", "Vérin pneumatique", "Capteur", "Cellule photoélectrique", "Contacteur", "Relais",
+  "Disjoncteur", "Fusible", "Moteur", "Réducteur", "Variateur", "Bande de convoyeur", "Rouleau",
+  "Bouchon / bague", "Graisse", "Huile", "Autre pièce"
+];
 function fTechs(o){ return (o && Array.isArray(o.techs) && o.techs.length) ? o.techs : (o && o.technicien ? [o.technicien] : []); }
 
 /* ============================================================
@@ -1358,7 +1527,7 @@ const TITLES = {
   pre:"Arrêts préparés",
   taches:"Travaux CIP / Ligne OFF", travail:"Travail CIP / Ligne OFF",
   close:"Clôture", preview:"Fiche de poste", list:"Registre", code:"Mode responsable", aide:"Aide et diagnostic",
-  moi:"Technicien de ce téléphone"
+  moi:"Technicien de ce téléphone", choice:"Choisir", dash:"Tableau de bord"
 };
 function go(s, push){
   if(push !== false && stack[stack.length-1] !== s) stack.push(s);
@@ -1408,6 +1577,29 @@ function nextSeq(date){
   return max + 1;
 }
 function totalMin(f){ return f.entries.reduce((a, e) => a + (e.duree || 0), 0); }
+/* temps d'arret = de la declaration de la panne a la fin de l'intervention */
+function arretMin(e){
+  if(!e) return null;
+  if(e.decl && e.fin) return durMin(e.decl, e.fin);
+  if(e.debut && e.fin) return durMin(e.debut, e.fin);
+  return (e.duree === null || e.duree === undefined) ? null : e.duree;
+}
+function totalArret(f){ return (f.entries || []).reduce((a, e) => a + (arretMin(e) || 0), 0); }
+/* resume lisible des pieces d'un arret */
+function memeTexte(a, b){
+  return sansAccent(String(a || "")).toLowerCase() === sansAccent(String(b || "")).toLowerCase();
+}
+function pdrTxt(e){
+  const L = (e && e.pdr) || [];
+  if(!L.length) return "0";
+  return L.map(p => {
+    const des = (p.des || "pièce").trim();
+    const ref = p.ref ? " [" + p.ref + "]" : "";
+    const q = (+p.qte || 1);
+    const bon = p.bon ? " — bon " + p.bon : "";
+    return des + ref + " × " + q + bon;
+  }).join(" ; ");
+}
 function totalTrav(f){ return (f.travaux || []).reduce((a, t) => a + (+t.duree || 0), 0); }
 
 /* ============================================================
@@ -1536,7 +1728,8 @@ function renderFiche(){
   const tot = totalMin(F);
   $("ficheTot").innerHTML =
     '<div><div class="n">' + F.entries.length + '</div><div class="l">Arrêts</div></div>' +
-    '<div><div class="n">' + esc(durTxt(tot)) + '</div><div class="l">Temps total</div></div>';
+    '<div><div class="n">' + esc(durTxt(totalArret(F))) + '</div><div class="l">Temps d\'arrêt</div></div>' +
+    '<div><div class="n">' + esc(durTxt(tot)) + '</div><div class="l">Intervention</div></div>';
   const host = $("entryList");
   host.innerHTML = "";
   $("entCount").textContent = F.entries.length ? F.entries.length + " arrêt(s)" : "";
@@ -1546,14 +1739,20 @@ function renderFiche(){
     F.entries.forEach((e, i) => {
       const b = document.createElement("button");
       b.className = "ent";
+      const memMach = memeTexte(e.panne, e.machine);
       b.innerHTML =
         '<div class="l1"><span class="tm">' + esc(e.debut) + ' → ' + esc(e.fin) + '</span><span class="tm">' + esc(durTxt(e.duree)) + '</span></div>' +
         '<div class="l2">' + esc(e.machine) + (e.ligne ? ' — ' + esc(e.ligne) : '') + '</div>' +
-        '<div class="l3">' + esc(e.panne) + '</div>' +
+        (memMach ? '' : '<div class="l3">' + esc(e.panne) + '</div>') +
+        ((e.type || e.prio)
+          ? '<div class="l2">' + esc(e.type || "—") + (e.prio ? ' · ' + esc(e.prio) : '') +
+            (e.rep === "Oui" ? ' · répétitive' : '') +
+            (arretMin(e) !== null ? ' · arrêt ' + esc(durTxt(arretMin(e))) : '') + '</div>'
+          : (arretMin(e) !== null ? '<div class="l2">arrêt ' + esc(durTxt(arretMin(e))) + '</div>' : '')) +
         (techTxt(fTechs(e)) && techTxt(fTechs(e)) !== techTxt(fTechs(F))
           ? '<div class="l2">Technicien(s) : ' + esc(techTxt(fTechs(e))) + '</div>' : '') +
         (e.panneNouvelle ? '<div class="bad">NOUVELLE PANNE</div>' : '') +
-        (!e.travail ? '<div class="bad">À COMPLÉTER : travail et pièces</div>' : '') +
+        (!e.travail ? '<div class="bad">À COMPLÉTER : travail effectué</div>' : '') +
         (!e.duree ? '<div class="bad">À COMPLÉTER : heure de l\'arrêt</div>' : '') +
         '<div class="mod">Modifier</div>';
       b.onclick = () => editEntry(i);
@@ -1580,6 +1779,16 @@ function renderFiche(){
     });
   }
   $("travHint").textContent = trav.length ? "Touchez un travail pour le corriger." : "";
+
+  /* historique : rien n'est efface, chaque ligne dit qui et quand */
+  const hh = $("ficheHist");
+  if(hh){
+    const m = (F.modifs || []).slice().reverse();
+    $("histCount").textContent = m.length ? m.length + " ligne(s)" : "";
+    hh.innerHTML = m.length
+      ? m.map(x => '<div class="hrow"><div class="hw">' + esc(atTxt(x.at)) + ' — ' + esc(nomAff(x.by)) + '</div>' + esc(x.txt) + '</div>').join("")
+      : '<div class="note" style="margin:0">Aucune correction. Chaque modification est gardée avec son auteur et son heure.</div>';
+  }
 
   $("ficheHint").textContent = F.entries.length
     ? "Touchez un arrêt, ou « Modifier », pour le corriger. Le PDF reprend les valeurs corrigées."
@@ -1884,7 +2093,7 @@ async function buildFichePDF(f){
 
   /* ---------- résumé ---------- */
   const sumTxt = f.entries.length + (f.entries.length > 1 ? " arrêts" : " arrêt") + "   ·   " +
-    durTxt(totalMin(f)) + " d'arrêt" +
+    durTxt(totalArret(f)) + " d'arrêt" +
     ((f.travaux || []).length ? "   ·   CIP / Ligne OFF : " + durTxt(totalTrav(f)) : "");
   doc.rect(PM, y - 20, PCW, 20, VERT_PALE);
   doc.text(sumTxt, PM + 12, y - 13.5, 8.4, true, CLR.vert);
@@ -1983,13 +2192,21 @@ async function buildFichePDF(f){
     const ph = photos.filter(p => p.kind === "e" && p.idx === i);
     cardBlock(i + 1,
       e.machine + (e.ligne ? "  —  " + e.ligne : ""),
-      e.panne + (e.panneNouvelle ? "   (nouvelle panne)" : ""),
-      durTxt(e.duree),
-      e.debut + " – " + e.fin,
+      memeTexte(e.panne, e.machine) ? "" : (e.panne + (e.panneNouvelle ? "   (nouvelle panne)" : "")),
+      durTxt(arretMin(e)),
+      "intervention " + (e.debut || "—") + " – " + (e.fin || "—"),
       [
+        { lab: "HORAIRES", v: "Déclaration de la panne " + (e.decl || "—") + "   ·   Arrivée technicien " + (e.arrivee || "—") +
+            "   ·   Intervention " + (e.debut || "—") + " – " + (e.fin || "—") },
         { lab: "TRAVAIL EFFECTUÉ", v: e.travail || "à compléter" },
-        { lab: "PIÈCES DE RECHANGE", v: (!e.pieces || /^0$/.test(e.pieces.trim())) ? "0 — rien n'est sorti du magasin" : e.pieces },
-        { lab: "TECHNICIEN(S)", v: techTxt(fTechs(e)) || "—" }
+        { lab: "ANALYSE", v: "Type : " + (e.type || "—") + "   ·   Priorité : " + (e.prio || "—") +
+            "   ·   Panne répétitive : " + (e.rep || "—") },
+        { lab: "CAUSE / ACTION CORRECTIVE",
+          v: (e.cause || e.action) ? ("Cause : " + (e.cause || "—") + "   ·   Action corrective : " + (e.action || "—")) : "" },
+        { lab: "PIÈCES DE RECHANGE", v: (!e.pdr || !e.pdr.length) ? "0 — rien n'est sorti du magasin" : pdrTxt(e) },
+        { lab: "VALIDATION", v: "Machine remise en production : " + (e.remise || "—") +
+            "   ·   Essai de fonctionnement : " + (e.essai || "—") },
+        { lab: "OBSERVATIONS", v: e.obs || "" }
       ],
       ph);
   });
@@ -2012,7 +2229,7 @@ async function buildFichePDF(f){
   y -= 4;
   doc.rect(PM, y - 34, PCW, 34, CLR.vert);
   doc.text("TOTAL DU POSTE", PM + 14, y - 14, 8.2, true, CLR.vertClair);
-  doc.text(durTxt(totalMin(f)), PM + 14, y - 27, 14, true, CLR.blanc);
+  doc.text(durTxt(totalArret(f)), PM + 14, y - 27, 14, true, CLR.blanc);
   doc.text(f.entries.length + (f.entries.length > 1 ? " arrêts" : " arrêt"), PM + 120, y - 27, 9, false, CLR.blanc);
   if((f.travaux || []).length){
     doc.text("CIP / LIGNE OFF", PM + PCW - 14, y - 14, 8.2, true, CLR.vertClair, "right", 0);
@@ -2159,8 +2376,9 @@ document.querySelectorAll("[data-ligne]").forEach(b => {
 function addEntry(){
   if(!F) return;
   EDIT = -1;
-  cur = { debut:"", fin:"", duree:null, ligne:SET.ligne || "", machine:null, panne:null,
-          panneNouvelle:false, travail:"", pieces:"", photos:[],
+  cur = { decl:nowHM(), arrivee:"", debut:"", fin:"", duree:null, ligne:SET.ligne || "", machine:null, panne:null,
+          panneNouvelle:false, travail:"", pieces:"", pdr:[], type:"Corrective", prio:"Moyenne",
+          cause:"", action:"", rep:"Non", remise:"Oui", essai:"Conforme", obs:"", photos:[],
           techs:(F ? fTechs(F).slice() : []) };
   renderMachineSel();
   go("machine");
@@ -2269,11 +2487,22 @@ $("btnSaveNewFault").onclick = () => {
 function openEntry(){
   $("recapEntry").innerHTML =
     "Machine : <b>" + esc(cur.machine) + "</b>" + (cur.ligne ? " — " + esc(cur.ligne) : "") +
-    "<br>Panne : <b>" + esc(cur.panne) + "</b>" + (cur.panneNouvelle ? " (nouvelle)" : "");
+    (memeTexte(cur.panne, cur.machine) ? "" :
+      "<br>Panne : <b>" + esc(cur.panne) + "</b>" + (cur.panneNouvelle ? " (nouvelle)" : ""));
+  $("eDecl").value = cur.decl || "";
+  $("eArrivee").value = cur.arrivee || "";
   $("eStart").value = cur.debut || "";
   $("eEnd").value = cur.fin || "";
   $("eWork").value = cur.travail || "";
-  $("eParts").value = cur.pieces || "";
+  $("eObs").value = cur.obs || "";
+  segSet("segType", cur.type || "Corrective");
+  segSet("segPrio", cur.prio || "Moyenne");
+  segSet("segRep", cur.rep || "Non");
+  segSet("segRemise", cur.remise || "Oui");
+  segSet("segEssai", cur.essai || "Conforme");
+  $("causeVal").textContent = cur.cause || "Choisir la cause";
+  $("actionVal").textContent = cur.action || "Choisir l'action";
+  pdrReset(cur.pdr || []);
   stripEntry.set(cur.photos || []);
   pickEntry.set(cur.techs || (F ? fTechs(F) : []));
   $("btnDelEntry").hidden = !(RESP && EDIT >= 0);
@@ -2282,30 +2511,46 @@ function openEntry(){
 }
 function updateDur(){
   const d = durMin($("eStart").value, $("eEnd").value);
+  const a = arretMin({ decl:$("eDecl").value, debut:$("eStart").value, fin:$("eEnd").value });
   const box = $("durBox");
-  if(d === null){ $("durVal").textContent = "—"; box.classList.remove("warn"); return; }
-  const s = toMin($("eStart").value), e = toMin($("eEnd").value);
-  box.classList.toggle("warn", e < s);
-  $("durVal").textContent = durTxt(d) + (e < s ? " (après minuit)" : "");
+  const sv = toMin($("eStart").value), ev = toMin($("eEnd").value);
+  const nuit = (sv !== null && ev !== null && ev < sv);
+  box.classList.toggle("warn", nuit);
+  $("durVal").textContent = d === null ? "—" : durTxt(d) + (nuit ? " (après minuit)" : "");
+  $("arretVal").textContent = a === null ? "—" : durTxt(a);
 }
 function syncCur(){
+  if(!cur) return;
+  cur.decl = $("eDecl").value;
+  cur.arrivee = $("eArrivee").value;
   cur.debut = $("eStart").value;
   cur.fin = $("eEnd").value;
   cur.travail = $("eWork").value;
-  cur.pieces = $("eParts").value;
+  cur.obs = $("eObs").value;
+  cur.type = segGet("segType");
+  cur.prio = segGet("segPrio");
+  cur.rep = segGet("segRep");
+  cur.remise = segGet("segRemise");
+  cur.essai = segGet("segEssai");
   updateDur();
 }
-["eStart","eEnd","eWork","eParts"].forEach(id => {
+["eDecl","eArrivee","eStart","eEnd","eWork","eObs"].forEach(id => {
   $(id).addEventListener("input", syncCur);
   $(id).addEventListener("change", syncCur);
 });
+$("btnNowDecl").onclick = () => { $("eDecl").value = nowHM(); syncCur(); };
+$("btnNowArrivee").onclick = () => { $("eArrivee").value = nowHM(); syncCur(); };
 $("btnNowStart").onclick = () => { $("eStart").value = nowHM(); syncCur(); };
 $("btnNowEnd").onclick = () => { $("eEnd").value = nowHM(); syncCur(); };
 $("btnChangeMachine").onclick = () => { syncCur(); renderMachineSel(); go("machine"); };
 $("btnDelEntry").onclick = () => {
   if(EDIT < 0) return;
-  if(!confirm("Supprimer cet arrêt de la fiche ?")) return;
-  purgePhotos(F.entries[EDIT]);
+  if(!confirm("Retirer cet arrêt de la fiche ? Il reste dans l'historique.")) return;
+  const o = F.entries[EDIT] || {};
+  F.archive = F.archive || [];
+  F.archive.push({ at:new Date().toISOString(), by:quiTxt(), e:JSON.parse(JSON.stringify(o)) });
+  logModif("arrêt n°" + (EDIT + 1) + " retiré de la fiche (gardé dans l'historique) : " +
+    (o.debut || "-") + "–" + (o.fin || "-") + " · " + (o.machine || "") + " · " + (o.panne || ""));
   F.entries.splice(EDIT, 1);
   EDIT = -1;
   saveDraft();
@@ -2317,15 +2562,17 @@ function saveEntry(){
   syncCur();
   if(!cur.machine || !cur.panne){ toast("Choisissez la machine et la panne."); return; }
   if(!cur.debut || !cur.fin){ toast("Entrez l'heure de début et de fin."); return; }
-  if(!cur.travail.trim()){ toast("Écrivez le travail effectué."); $("eWork").focus(); return; }
-  if(!cur.pieces.trim()){ toast("Pièces de rechange : écrivez la pièce prise au magasin, ou 0."); $("eParts").focus(); return; }
   const e = {
+    decl:cur.decl || "", arrivee:cur.arrivee || "",
     debut:cur.debut, fin:cur.fin, duree:durMin(cur.debut, cur.fin),
     ligne:cur.ligne || "", machine:cur.machine, panne:cur.panne,
-    panneNouvelle:!!cur.panneNouvelle, travail:cur.travail.trim(),
-    pieces:cur.pieces.trim(), photos:(cur.photos || []).slice(),
-    techs:pickEntry.get()
+    panneNouvelle:!!cur.panneNouvelle, travail:(cur.travail || "").trim(),
+    pdr:PDR.map(p => ({ des:p.des || "", ref:(p.ref || "").trim(), qte:(+p.qte || 1), bon:(p.bon || "").trim() })),
+    type:cur.type || "", prio:cur.prio || "", cause:cur.cause || "", action:cur.action || "",
+    rep:cur.rep || "", remise:cur.remise || "", essai:cur.essai || "", obs:(cur.obs || "").trim(),
+    photos:(cur.photos || []).slice(), techs:pickEntry.get()
   };
+  e.pieces = pdrTxt(e);
   if(EDIT >= 0){
     const o = F.entries[EDIT] || {};
     const d = entryDiff(o, e, EDIT);
@@ -2451,7 +2698,7 @@ function techPicker(cfg){
   function render(){
     const g = $(cfg.grid);
     g.innerHTML = "";
-    const names = TECHS.slice();
+    const names = TECHS.slice().sort((a, b) => rangNom(a) - rangNom(b));
     sel.forEach(n => { if(names.indexOf(n) < 0) names.push(n); });
     names.forEach(n => {
       const i = sel.indexOf(n);
@@ -2524,7 +2771,17 @@ function entryDiff(o, n, i){
   if((o.machine||"") !== (n.machine||"")) L.push("machine " + (o.machine||"-") + " -> " + n.machine);
   if((o.panne||"") !== (n.panne||"")) L.push("panne " + (o.panne||"-") + " -> " + n.panne);
   if((o.travail||"") !== (n.travail||"")) L.push("travail effectué corrigé");
-  if((o.pieces||"") !== (n.pieces||"")) L.push("pièces corrigées");
+  if(pdrTxt(o) !== pdrTxt(n)) L.push("pièces " + pdrTxt(o) + " -> " + pdrTxt(n));
+  if((o.decl||"") !== (n.decl||"")) L.push("heure de déclaration " + (o.decl||"-") + " -> " + (n.decl||"-"));
+  if((o.arrivee||"") !== (n.arrivee||"")) L.push("arrivée technicien " + (o.arrivee||"-") + " -> " + (n.arrivee||"-"));
+  if((o.type||"") !== (n.type||"")) L.push("type " + (o.type||"-") + " -> " + (n.type||"-"));
+  if((o.prio||"") !== (n.prio||"")) L.push("priorité " + (o.prio||"-") + " -> " + (n.prio||"-"));
+  if((o.cause||"") !== (n.cause||"")) L.push("cause " + (o.cause||"-") + " -> " + (n.cause||"-"));
+  if((o.action||"") !== (n.action||"")) L.push("action corrective " + (o.action||"-") + " -> " + (n.action||"-"));
+  if((o.rep||"") !== (n.rep||"")) L.push("panne répétitive " + (o.rep||"-") + " -> " + (n.rep||"-"));
+  if((o.remise||"") !== (n.remise||"")) L.push("remise en production " + (o.remise||"-") + " -> " + (n.remise||"-"));
+  if((o.essai||"") !== (n.essai||"")) L.push("essai de fonctionnement " + (o.essai||"-") + " -> " + (n.essai||"-"));
+  if((o.obs||"") !== (n.obs||"")) L.push("observations corrigées");
   if(JSON.stringify(o.photos||[]) !== JSON.stringify(n.photos||[]))
     L.push("photos : " + (o.photos||[]).length + " -> " + (n.photos||[]).length);
   if(techRaw(fTechs(o)) !== techRaw(fTechs(n)))
@@ -2647,7 +2904,15 @@ function ficheHTML(f){
     p.push('</tr>');
     p.push('<tr><td colspan="7" class="work">');
     p.push('<b>Travail effectué :</b> ' + (e.travail ? esc(e.travail) : '<span style="color:#9b2318">à compléter</span>'));
-    if(e.pieces) p.push('<br><b>Pièces :</b> ' + esc(e.pieces));
+    if(e.decl || e.arrivee) p.push('<br><b>Horaires :</b> déclaration ' + esc(e.decl || "—") + ' · arrivée ' + esc(e.arrivee || "—") +
+      ' · intervention ' + esc(e.debut) + ' – ' + esc(e.fin) + ' · <b>temps d\'arrêt ' + esc(durTxt(arretMin(e))) + '</b>');
+    if(e.type || e.prio) p.push('<br><b>Analyse :</b> type ' + esc(e.type || "—") + ' · priorité ' + esc(e.prio || "—") +
+      ' · panne répétitive ' + esc(e.rep || "—"));
+    if(e.cause || e.action) p.push('<br><b>Cause :</b> ' + esc(e.cause || "—") + ' → <b>Action corrective :</b> ' + esc(e.action || "—"));
+    if(e.pieces && e.pieces !== "0") p.push('<br><b>Pièces :</b> ' + esc(e.pieces));
+    if(e.remise || e.essai) p.push('<br><b>Validation :</b> machine remise en production ' + esc(e.remise || "—") +
+      ' · essai ' + esc(e.essai || "—"));
+    if(e.obs) p.push('<br><b>Observations :</b> ' + esc(e.obs));
     photosOf(e).forEach((src, k) => {
       p.push('<img class="d-thumb" src="' + src + '" alt="photo ' + (i + 1) + '.' + (k + 1) + '">');
     });
@@ -2698,8 +2963,13 @@ function ficheText(f){
     L.push("*" + (i+1) + ") " + e.debut + " → " + e.fin + " (" + durTxt(e.duree) + ")*");
     L.push(e.machine + (e.ligne ? " — " + e.ligne : "") + " / " + e.panne + (e.panneNouvelle ? " (nouvelle panne)" : ""));
     L.push("Technicien(s) : " + techTxt(fTechs(e)));
+    L.push("Temps d'arrêt : " + durTxt(arretMin(e)) + " (déclaration " + (e.decl || "—") + ", arrivée " + (e.arrivee || "—") + ")");
+    L.push("Type : " + (e.type || "—") + " · Priorité : " + (e.prio || "—") + " · Répétitive : " + (e.rep || "—"));
+    if(e.cause || e.action) L.push("Cause : " + (e.cause || "—") + " → Action : " + (e.action || "—"));
     L.push("Travail : " + (e.travail || "à compléter"));
-    if(e.pieces) L.push("Pièces : " + e.pieces);
+    if(e.pdr && e.pdr.length) L.push("Pièces : " + pdrTxt(e));
+    L.push("Remise en production : " + (e.remise || "—") + " · Essai : " + (e.essai || "—"));
+    if(e.obs) L.push("Observations : " + e.obs);
     if(photosOf(e).length) L.push("Photos : " + photosOf(e).length + " (dans le PDF)");
     L.push("");
   });
@@ -2960,22 +3230,26 @@ function csvCell(v){
 }
 function exportCsv(){
   if(!FICHES.length){ toast("Aucune fiche à exporter."); return; }
-  const head = ["N° fiche","Date","Poste","Type","N°","Heure début","Heure fin","Durée (min)",
-                "Ligne","Machine","Panne","Nouvelle panne","Travail effectué / tâche","Pièces / remarque",
-                "Technicien(s)","Photos","Visa"];
+  const head = ["N° fiche","Date","Poste","Type","N°","Heure déclaration","Heure arrivée","Heure début","Heure fin",
+                "Durée intervention (min)","Temps d'arrêt (min)","Ligne","Machine","Panne","Nouvelle panne",
+                "Travail effectué / tâche","Pièces / remarque","Cause","Action corrective","Priorité","Panne répétitive",
+                "Remise en production","Essai","Observations","Technicien(s)","Photos","Visa"];
   const rows = [head.map(csvCell).join(";")];
   FICHES.forEach(f => {
     f.entries.forEach((e, i) => {
       rows.push([
-        f.id, isoToFR(f.date), f.poste, "Arrêt", i+1, e.debut, e.fin, e.duree == null ? "" : e.duree,
-        e.ligne, e.machine, e.panne, e.panneNouvelle ? "Oui" : "Non", e.travail, e.pieces,
+        f.id, isoToFR(f.date), f.poste, "Arrêt", i+1, e.decl, e.arrivee, e.debut, e.fin,
+        e.duree == null ? "" : e.duree, arretMin(e) == null ? "" : arretMin(e),
+        e.ligne, e.machine, e.panne, e.panneNouvelle ? "Oui" : "Non", e.travail, pdrTxt(e),
+        e.cause, e.action, e.prio, e.rep, e.remise, e.essai, e.obs,
         techTxt(fTechs(e)), photosOf(e).length || "", f.visa ? "Oui" : "Non"
       ].map(csvCell).join(";"));
     });
     (f.travaux || []).forEach((t, i) => {
       rows.push([
-        f.id, isoToFR(f.date), f.poste, "Travail CIP/OFF", i+1, "", "", (+t.duree || ""),
-        "", "", "", "", t.tache, t.remarque, techTxt(fTechs(t)), photosOf(t).length || "", f.visa ? "Oui" : "Non"
+        f.id, isoToFR(f.date), f.poste, "Travail CIP/OFF", i+1, "", "", "", "", (+t.duree || ""), "",
+        "", "", "", "", t.tache, t.remarque, "", "", "", "", "", "", "",
+        techTxt(fTechs(t)), photosOf(t).length || "", f.visa ? "Oui" : "Non"
       ].map(csvCell).join(";"));
     });
   });
@@ -3671,6 +3945,228 @@ function envBanner(){
   $("envClose").onclick = () => { $("envWarn").hidden = true; };
 }
 
+
+/* ============================================================
+   v2 — BOUTONS DE CHOIX, PIECES DE RECHANGE, HISTORIQUE, TABLEAU DE BORD
+   Tout se choisit dans une liste : le technicien tape le moins possible.
+   ============================================================ */
+function segSet(id, v){
+  const g = $(id);
+  if(!g) return;
+  g.querySelectorAll("button[data-v]").forEach(b => b.classList.toggle("on", b.dataset.v === v));
+}
+function segGet(id){
+  const g = $(id);
+  if(!g) return "";
+  const on = g.querySelector("button[data-v].on");
+  return on ? on.dataset.v : "";
+}
+document.querySelectorAll(".seg").forEach(g => {
+  g.addEventListener("click", ev => {
+    const b = ev.target.closest ? ev.target.closest("button[data-v]") : null;
+    if(!b || !g.contains(b)) return;
+    g.querySelectorAll("button[data-v]").forEach(x => x.classList.toggle("on", x === b));
+    if(g.id === "dashPer"){ DASH_PER = +b.dataset.v; dashRender(); return; }
+    if(typeof cur !== "undefined" && cur) syncCur();
+  });
+});
+
+/* ---------- liste de choix generique ---------- */
+let CH = { titre:"", liste:[], val:"", cb:null };
+function openChoice(titre, liste, val, cb){
+  CH = { titre:titre, liste:liste.slice(), val:val || "", cb:cb };
+  $("choiceTitle").textContent = titre;
+  $("choiceHead").textContent = CH.val ? ("Actuel : " + CH.val) : "Aucun choix pour le moment.";
+  $("choiceSearch").value = "";
+  $("choiceOtherBox").hidden = true;
+  $("choiceOtherInput").value = "";
+  renderChoice("");
+  go("choice");
+}
+function renderChoice(q){
+  q = (q || "").trim().toLowerCase();
+  const host = $("choiceList");
+  host.innerHTML = "";
+  const list = q ? CH.liste.filter(x => x.toLowerCase().indexOf(q) >= 0) : CH.liste;
+  if(!list.length){
+    host.innerHTML = '<div class="empty">Aucun choix ne correspond.</div>';
+    return;
+  }
+  list.forEach(v => {
+    const b = document.createElement("button");
+    b.className = "btn" + (v === CH.val ? " sel" : "");
+    b.innerHTML = '<span class="lb">' + esc(v) + '</span>' + (v === CH.val ? '<span class="arw">✓</span>' : '');
+    b.onclick = () => { if(CH.cb) CH.cb(v); back(); };
+    host.appendChild(b);
+  });
+}
+$("choiceSearch").addEventListener("input", e => renderChoice(e.target.value));
+$("btnChoiceOther").onclick = () => { $("choiceOtherBox").hidden = false; $("choiceOtherInput").focus(); };
+$("btnChoiceOtherOk").onclick = () => {
+  const v = $("choiceOtherInput").value.trim();
+  if(v.length < 2){ toast("Écrivez au moins deux lettres."); return; }
+  if(CH.cb) CH.cb(v);
+  back();
+};
+$("btnCause").onclick = () => openChoice("Cause de la panne", CAUSES, cur ? cur.cause : "", v => {
+  if(!cur) return;
+  cur.cause = v; $("causeVal").textContent = v;
+});
+$("btnAction").onclick = () => openChoice("Action corrective", ACTIONS, cur ? cur.action : "", v => {
+  if(!cur) return;
+  cur.action = v; $("actionVal").textContent = v;
+});
+
+/* ---------- pieces de rechange ---------- */
+let PDR = [];
+function pdrReset(list){
+  PDR = (list || []).map(p => ({ des:p.des || "", ref:p.ref || "", qte:(+p.qte || 1), bon:p.bon || "" }));
+  renderPdr();
+}
+function renderPdr(){
+  const host = $("pdrList");
+  host.innerHTML = "";
+  $("pdrCount").textContent = PDR.length ? PDR.length + " pièce(s)" : "";
+  $("pdrHint").textContent = PDR.length
+    ? "Référence, quantité et numéro du bon de sortie magasin. La quantité se règle avec + et −."
+    : "Aucune pièce sortie du magasin. Touchez « Ajouter une pièce » si une pièce a été prise.";
+  PDR.forEach((p, i) => {
+    const d = document.createElement("div");
+    d.className = "pdr";
+    d.innerHTML =
+      '<div class="pt"><span>Pièce ' + (i + 1) + '</span><button type="button" class="del" data-x="' + i + '">&times;</button></div>' +
+      '<button type="button" class="btn sm pick" data-des="' + i + '"><span>' + esc(p.des || "Choisir la désignation") + '</span><span class="arw">&#8250;</span></button>' +
+      '<div class="pl">Référence</div>' +
+      '<div class="row"><input type="text" data-ref="' + i + '" placeholder="Réf. magasin" value="' + esc(p.ref) + '" autocomplete="off">' +
+      '<div class="qte"><button type="button" data-m="' + i + '">−</button><span>' + (+p.qte || 1) + '</span><button type="button" data-p="' + i + '">+</button></div></div>' +
+      '<div class="pl">N° bon de sortie magasin</div>' +
+      '<div class="row"><input type="text" data-bon="' + i + '" placeholder="N° du bon" value="' + esc(p.bon) + '" autocomplete="off"></div>';
+    host.appendChild(d);
+  });
+  host.querySelectorAll("[data-x]").forEach(b => b.onclick = () => { PDR.splice(+b.dataset.x, 1); renderPdr(); });
+  host.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { const p = PDR[+b.dataset.m]; if(!p) return; p.qte = Math.max(1, (+p.qte || 1) - 1); renderPdr(); });
+  host.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { const p = PDR[+b.dataset.p]; if(!p) return; p.qte = (+p.qte || 1) + 1; renderPdr(); });
+  host.querySelectorAll("[data-ref]").forEach(inp => inp.oninput = () => { const p = PDR[+inp.dataset.ref]; if(p) p.ref = inp.value; });
+  host.querySelectorAll("[data-bon]").forEach(inp => inp.oninput = () => { const p = PDR[+inp.dataset.bon]; if(p) p.bon = inp.value; });
+  host.querySelectorAll("[data-des]").forEach(b => b.onclick = () => {
+    const i = +b.dataset.des;
+    openChoice("Désignation de la pièce", PDR_DES, PDR[i] ? PDR[i].des : "", v => {
+      if(PDR[i]) PDR[i].des = v;
+      renderPdr();
+    });
+  });
+}
+$("btnAddPdr").onclick = () => {
+  PDR.push({ des:"", ref:"", qte:1, bon:"" });
+  renderPdr();
+  const i = PDR.length - 1;
+  openChoice("Désignation de la pièce", PDR_DES, "", v => {
+    if(PDR[i]) PDR[i].des = v;
+    renderPdr();
+  });
+};
+
+/* ---------- tableau de bord (fiches de ce telephone) ---------- */
+let DASH_PER = 7;
+function dashLimite(){
+  if(!DASH_PER) return null;
+  const d = new Date(); d.setHours(0, 0, 0, 0);
+  return new Date(d.getTime() - (DASH_PER - 1) * 86400000);
+}
+function dashJours(){
+  if(DASH_PER) return DASH_PER;
+  const set = {};
+  FICHES.forEach(f => { if((f.entries || []).length) set[f.date] = 1; });
+  return Math.max(1, Object.keys(set).length);
+}
+function dashEntrees(){
+  const lim = dashLimite();
+  const out = [];
+  const tout = FICHES.slice();
+  /* la fiche en cours compte aussi : le responsable voit la journee en direct */
+  if(F && (F.entries || []).length && !tout.some(x => x.id && x.id === F.id)) tout.push(F);
+  tout.forEach(f => {
+    const d = new Date((f.date || "") + "T12:00:00");
+    if(lim && !(d.getTime() >= lim.getTime())) return;
+    (f.entries || []).forEach(e => out.push({ f:f, e:e }));
+  });
+  return out;
+}
+function dashLigne(nom){
+  const rows = dashEntrees().filter(r => (r.e.ligne || "") === nom);
+  const n = rows.length;
+  const arr = rows.reduce((a, r) => a + (arretMin(r.e) || 0), 0);
+  return { n:n, arr:arr, mttr:n ? Math.round(arr / n) : null };
+}
+function dashRender(){
+  const rows = dashEntrees();
+  const n = rows.length;
+  const arr = rows.reduce((a, r) => a + (arretMin(r.e) || 0), 0);
+  const jours = dashJours();
+  const ouv = jours * 24 * 60;
+  const mttr = n ? Math.round(arr / n) : null;
+  const mtbf = n ? Math.round(Math.max(0, ouv - arr) / n) : null;
+  $("dashTot").innerHTML =
+    '<div><div class="n">' + n + '</div><div class="l">Arrêts</div></div>' +
+    '<div><div class="n">' + esc(durTxt(arr)) + '</div><div class="l">Temps d\'arrêt</div></div>' +
+    '<div><div class="n">' + (mttr === null ? "—" : esc(durTxt(mttr))) + '</div><div class="l">MTTR</div></div>' +
+    '<div><div class="n">' + (mtbf === null ? "—" : esc(durTxt(mtbf))) + '</div><div class="l">MTBF</div></div>';
+
+  /* par machine */
+  const parM = {};
+  rows.forEach(r => {
+    const k = r.e.machine || "—";
+    parM[k] = parM[k] || { n:0, arr:0 };
+    parM[k].n++; parM[k].arr += (arretMin(r.e) || 0);
+  });
+  const mk = Object.keys(parM).sort((a, b) => parM[b].arr - parM[a].arr);
+  $("dashMachCnt").textContent = mk.length ? mk.length + " machine(s)" : "";
+  $("dashMach").innerHTML = mk.length
+    ? mk.map(k => {
+        const o = parM[k];
+        return '<div class="dcard"><div class="dl1"><span>' + esc(k) + '</span><span>' + esc(durTxt(o.arr)) + '</span></div>' +
+          '<div class="dl2"><span>' + o.n + ' arrêt(s)</span><span>MTTR ' + esc(durTxt(Math.round(o.arr / o.n))) + '</span></div></div>';
+      }).join("")
+    : '<div class="empty">Aucun arrêt sur la période.</div>';
+
+  /* lignes */
+  const lignes = ["Ligne 1", "Ligne 2"];
+  const autres = {};
+  rows.forEach(r => { const l = r.e.ligne || ""; if(lignes.indexOf(l) < 0) autres[l || "non précisé"] = 1; });
+  const tout = lignes.concat(Object.keys(autres));
+  $("dashLigne").innerHTML = tout.map(l => {
+    const o = (lignes.indexOf(l) >= 0) ? dashLigne(l) : (function(){
+      const rr = rows.filter(r => (r.e.ligne || "") === (l === "non précisé" ? "" : l));
+      const nn = rr.length;
+      const aa = rr.reduce((a, r) => a + (arretMin(r.e) || 0), 0);
+      return { n:nn, arr:aa, mttr:nn ? Math.round(aa / nn) : null };
+    })();
+    const mtbfL = o.n ? Math.round(Math.max(0, ouv - o.arr) / o.n) : null;
+    return '<div class="dcard"><div class="dl1"><span>' + esc(l) + '</span><span>' + esc(durTxt(o.arr)) + '</span></div>' +
+      '<div class="dl2"><span>' + o.n + ' arrêt(s)</span><span>MTTR ' + (o.mttr === null ? "—" : esc(durTxt(o.mttr))) +
+      ' · MTBF ' + (mtbfL === null ? "—" : esc(durTxt(mtbfL))) + '</span></div></div>';
+  }).join("");
+
+  /* pannes repetitives */
+  const parP = {};
+  rows.forEach(r => {
+    const k = r.e.panne || "—";
+    parP[k] = parP[k] || { n:0, arr:0, mach:r.e.machine || "" };
+    parP[k].n++; parP[k].arr += (arretMin(r.e) || 0);
+  });
+  const rep = Object.keys(parP).filter(k => parP[k].n > 1).sort((a, b) => parP[b].n - parP[a].n);
+  const drapeau = rows.filter(r => r.e.rep === "Oui").length;
+  $("dashRepCnt").textContent = rep.length ? rep.length + " panne(s) répétée(s)" : "";
+  $("dashRep").innerHTML = rep.length
+    ? rep.map(k => '<div class="dcard"><div class="dl1"><span>' + esc(k) + '</span><span>' + parP[k].n + '×</span></div>' +
+        '<div class="dl2"><span>' + esc(parP[k].mach) + '</span><span>' + esc(durTxt(parP[k].arr)) + ' au total</span></div></div>').join("")
+    : '<div class="empty">Aucune panne répétée sur la période.</div>';
+  $("dashFoot").textContent = "Chiffres calculés sur les fiches enregistrées dans ce téléphone" +
+    (drapeau ? " · " + drapeau + " arrêt(s) marqué(s) « panne répétitive » par le technicien" : "") +
+    " · MTBF sur la base de 24 h d'ouverture par jour (" + jours + " jour(s)).";
+}
+$("btnDash").onclick = () => { segSet("dashPer", String(DASH_PER)); dashRender(); go("dash"); };
+
 (async function init(){
   try{ await hydratePhotos(); }catch(e){ NO_IDB = true; }
   const draft = lsGet(K_DRAFT, null);
@@ -3686,7 +4182,7 @@ function envBanner(){
   }
   updateRespChip();
   renderHome();
-  $("homeFoot").textContent = "Version 6 — 23/12/2026 · fonctionne sans Internet";
+  $("homeFoot").textContent = "Version 7 — 23/12/2026 · fonctionne sans Internet";
   if(typeof syncLire === "function") syncLire(true);
   envBanner();
   initHorsLigne();
@@ -3862,9 +4358,11 @@ function prePoser(it, d){
   if(!F || !it) return;
   const fin = nowHM();
   const debut = fin;   /* l'heure de l'arrêt, c'est le technicien qui la met : par défaut, maintenant */
-  const e = { debut:debut, fin:fin, duree:durMin(debut, fin),
+  const e = { decl:it.at || debut, arrivee:"", debut:debut, fin:fin, duree:durMin(debut, fin),
               ligne:it.ligne || "", machine:it.machine, panne:it.panne, panneNouvelle:false,
-              travail:"", pieces:"0", photos:[], techs:fTechs(F).slice(), preId:it.id };
+              travail:"", pieces:"0", pdr:[], type:"Corrective", prio:"Moyenne", cause:"", action:"",
+              rep:"Non", remise:"Oui", essai:"Conforme", obs:"",
+              photos:[], techs:fTechs(F).slice(), preId:it.id };
   F.entries.push(e);
   it.pris = { par:(MOI && MOI.nom) || "technicien", at:new Date().toISOString() };
   it.fait = true;
@@ -3903,7 +4401,7 @@ $("btnPreAdd").onclick = () => {
   if(!PREP.machine){ toast("Choisissez la machine."); return; }
   if(!PREP.panne){ toast("Choisissez la panne."); return; }
   const d = PREP.date || todayISO();
-  const it = { machine:PREP.machine, panne:PREP.panne, debut:"", ligne:"", pris:null, fait:false };
+  const it = { machine:PREP.machine, panne:PREP.panne, debut:"", ligne:"", pris:null, fait:false, at:nowHM() };
   it.id = preId(it, d);
   const list = PRE[d] || [];
   if(list.some(x => x.id === it.id)){ toast("Cet arrêt est déjà dans la liste."); return; }
