@@ -374,8 +374,8 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
 <section class="screen" id="s-pre">
   <div class="sec">
     <div class="h">Arrêts préparés <span id="preCount"></span></div>
-    <div class="hint" style="margin-bottom:10px">Le responsable écrit les arrêts (machine, panne, heure de début).
-      Le technicien importe la liste et touche <b>Enregistrer</b> : l'arrêt est noté tout de suite (fin = maintenant, durée calculée, pièces = 0). Il complète le travail, les pièces et les photos quand il veut.</div>
+    <div class="hint" style="margin-bottom:10px">Le responsable écrit les arrêts (machine et panne).
+      Le technicien les reçoit tout seul, touche <b>Enregistrer</b> et met l'heure de l'arrêt ; la durée se calcule, les pièces sont à 0. Il complète le travail, les pièces et les photos quand il veut.</div>
     <label class="lb" for="preDate">Journée</label>
     <input type="date" id="preDate">
   </div>
@@ -404,7 +404,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
       <div class="hint" id="syncLast" style="margin-top:6px"></div>
       <div id="syncTokenBox" style="margin-top:10px">
         <label class="lb" for="syncToken">Jeton GitHub (une seule fois, sur ce téléphone)</label>
-        <input type="text" id="syncToken" autocomplete="off" spellcheck="false" placeholder="github_pat_...">
+        <input type="text" id="syncToken" autocomplete="off" spellcheck="false" placeholder="Collez le jeton ici">
         <button class="btn" id="btnSyncToken" style="margin-top:8px">Enregistrer le jeton</button>
         <div class="hint" id="syncTokenErr" hidden style="color:var(--rouge); font-weight:700; margin-top:6px"></div>
         <div class="hint">Le jeton reste dans ce téléphone, n'est jamais affiché, et n'est jamais envoyé aux autres téléphones.</div>
@@ -3971,6 +3971,7 @@ const SYNC_PATH = "arrets.json";
 const SYNC_URL = "./arrets.json";
 const K_SYNC = "ojo.sync.v1";        /* { token, dernierEnvoi, dernierEnvoiErr } */
 const K_SYNC_CACHE = "ojo.sync.cache.v1";   /* { at, jours:{date:[items]} } */
+const K_SYNC_VU = "ojo.sync.vu.v1";         /* date "updated" du dernier fichier reçu */
 let SYNC = lsGet(K_SYNC, { token:"", dernierEnvoi:"", dernierEnvoiErr:"" });
 let SYNC_ETAT = { at:"", ok:false, err:"", source:"" };
 
@@ -4039,20 +4040,41 @@ function syncRelireStockage(){
     PRE[iso] = loc;
   });
 }
+function syncUpdated(txt){
+  try{ const d = JSON.parse(txt); return d && d.updated ? String(d.updated) : ""; }catch(e){ return ""; }
+}
+async function syncLireApi(){
+  /* réponse immédiate, sans cache : sert quand le fichier du site n'existe pas encore ou est périmé */
+  try{
+    const r = await fetch("https://api.github.com/repos/" + SYNC_REPO + "/contents/" + SYNC_PATH + "?t=" + Date.now(),
+      { headers:{ "Accept":"application/vnd.github.raw" }, cache:"no-store" });
+    if(r && r.ok){ const t = await r.text(); if(t && t.indexOf("{") >= 0) return t; }
+  }catch(e){}
+  return "";
+}
 async function syncLire(silencieux){
   syncRelireStockage();
   let txt = "", ok = false, err = "";
   try{
     const r = await fetch(SYNC_URL + "?t=" + Date.now(), { cache:"no-store" });
     if(r && r.ok){ txt = await r.text(); ok = true; }
-    else err = "fichier absent";
+    else err = (r && r.status === 404) ? "pas encore publié" : ("réponse " + (r ? r.status : "?"));
   }catch(e){ err = "pas de réseau"; }
+  /* le fichier du site peut être en cache 5 minutes : si absent ou plus vieux que ce qu'on a déjà vu, on demande à l'API */
+  const vu = lsGet(K_SYNC_VU, "");
+  const recu = ok ? syncUpdated(txt) : "";
+  const perime = ok && vu && recu && (Date.parse(recu) < Date.parse(vu));
+  if(!ok || perime){
+    const t2 = await syncLireApi();
+    if(t2){ txt = t2; ok = true; err = ""; }
+  }
   if(ok){
     try{
       const d = JSON.parse(txt);
       const n = syncFusionner(d && d.jours);
       SYNC_ETAT = { at:new Date().toISOString(), ok:true, err:"", source:"réseau" };
       lsSet(K_SYNC_CACHE, { at:SYNC_ETAT.at, jours:(d && d.jours) || {} });
+      if(d && d.updated) lsSet(K_SYNC_VU, String(d.updated));
       if(!silencieux && n) toast(n + " arrêt(s) reçu(s) du responsable.");
       else if(!silencieux) toast("Liste à jour.");
     }catch(e){
@@ -4177,6 +4199,9 @@ $("btnSyncForget").onclick = () => {
 };
 $("btnSyncPublish").onclick = () => syncPublier();
 $("btnSyncRefresh").onclick = () => syncLire(false);
+document.addEventListener("visibilitychange", () => {
+  if(!document.hidden && typeof syncLire === "function") syncLire(true);
+});
 
 </script>
 </body>
