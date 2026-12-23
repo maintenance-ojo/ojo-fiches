@@ -1469,7 +1469,8 @@ const MACHINES_OTHER = [
 const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakaria","Mohati",
   "Ayoub","Kamal","Jaouad","Anas"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
-const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
+const CODE_MAN = "MAN-0018";
+const APP_VER = "21";   /* affichee en pied d'accueil, a changer a chaque version */   /* code fixe du service maintenance : identique sur toutes les fiches */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -1740,6 +1741,9 @@ function back(){
   if(stack.length > 1){ stack.pop(); go(stack[stack.length-1], false); }
 }
 $("back").onclick = back;
+document.addEventListener("keydown", e => {
+  if(e.key === "Escape" && stack.length > 1 && !document.querySelector(".screen.on #choiceList")){ back(); }
+});
 
 /* ============================================================
    ETAT
@@ -4147,7 +4151,7 @@ function renderQui(){
 }
 function openQui(){
   renderQui();
-  setStack(["qui"], "qui");
+  setStack(["home","qui"], "qui");
 }
 function openMoi(from){
   moiFrom = (screen === "moi") ? moiFrom : (from || screen || "home");
@@ -4535,7 +4539,9 @@ function closeCode(){
   codeFrom = "home";
   if(stack[stack.length - 1] === "code") stack.pop();
   if(screen === "code"){
-    if(stack[stack.length - 1] !== dest) stack = [dest];
+    /* on garde toujours « accueil » sous l'ecran d'arrivee : sinon la fleche retour reste grise
+       (cas du Registre sur PC, ou l'on arrive directement par le code du responsable) */
+    if(stack[stack.length - 1] !== dest) stack = (dest === "home") ? ["home"] : ["home", dest];
     go(dest, false);
   }
   refreshLocked();
@@ -5325,7 +5331,7 @@ $("btnDash").onclick = async () => {
   }
   updateRespChip();
   renderHome();
-  $("homeFoot").textContent = "Version 8 — 23/12/2026 · fonctionne sans Internet";
+  $("homeFoot").textContent = "Version " + APP_VER + " — 23/12/2026 · fonctionne sans Internet";
   if(typeof syncLire === "function") syncLire(true);
   envBanner();
   initHorsLigne();
