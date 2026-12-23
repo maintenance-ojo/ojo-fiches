@@ -1490,7 +1490,7 @@ const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakar
   "Ayoub","Kamal","Jaouad","Anas"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "23";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "24";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -5357,6 +5357,7 @@ $("btnDash").onclick = async () => {
     lsSet(K_CODE, CODE);
   }
   updateRespChip();
+  try{ supprReprise(); }catch(e){}
   renderHome();
   $("homeFoot").textContent = "Version " + APP_VER + " — 23/12/2026 · fonctionne sans Internet";
   if(typeof syncLire === "function") syncLire(true);
@@ -6567,13 +6568,16 @@ function renderJournal(){
     const d = document.createElement("div");
     d.className = "rec";
     const duree = e.nArrets ? durTxt(e.duree) + " d'arrêt" : (e.nTravaux ? durTxt(e.trav) + " de travaux" : "—");
+    const quand = e.inconnu ? (isoToFR(e.date) + " · date de retrait inconnue") : atTxt(e.at);
+    const qui = e.inconnu ? (esc(e.quoi) + " · retrait d'avant le journal")
+                          : (esc(e.quoi) + ' par ' + esc(nomAff(e.by) || e.by || "—"));
     d.innerHTML =
-      '<div class="l1"><span>' + esc(atTxt(e.at)) + '</span><span>' + esc(duree) + '</span></div>' +
+      '<div class="l1"><span>' + esc(quand) + '</span><span>' + esc(duree) + '</span></div>' +
       '<div class="l2">' + esc(e.id) + ' · ' + esc(isoToFR(e.date)) + ' · poste ' + esc(e.poste) +
         ((e.mode && e.mode !== "arret") ? ' · ' + esc(modeTxt(e.mode)) : '') + '</div>' +
       '<div class="l2">' + esc(techTxt(e.techs) || "—") +
         (e.imp ? ' · reçue de ' + esc(nomAff(e.impTech) || e.impTech || "un autre téléphone") : '') + '</div>' +
-      '<div class="l2">' + esc(e.quoi) + ' par ' + esc(nomAff(e.by) || e.by || "—") +
+      '<div class="l2">' + qui +
         (e.remis ? ' · <b>remise le ' + esc(atTxt(e.remis)) + '</b>' : '') + '</div>';
     host.appendChild(d);
   });
@@ -6591,11 +6595,38 @@ function journalCsv(){
                nomAff(e.by) || e.by || "", e.quoi, e.id, e.date, e.poste, modeTxt(e.mode),
                techTxt(e.techs), e.nArrets, e.nTravaux, e.duree, e.trav,
                e.imp ? (nomAff(e.impTech) || e.impTech || "") : "",
-               e.remis ? "remise" : "retirée",
+               e.inconnu ? "retirée (date de retrait inconnue)" : (e.remis ? "remise" : "retirée"),
                e.remis ? atTxt(e.remis) : ""].map(csvCell).join(";"));
   });
   download("Journal_suppressions_OJO_" + todayISO() + ".csv", "\ufeff" + rows.join("\r\n"), "text/csv;charset=utf-8");
   toast("Journal exporté.");
+}
+/* reprise : les fiches deja retirees avant le journal y entrent une fois,
+   avec la date de la fiche et la mention « date de retrait inconnue » */
+function supprReprise(){
+  if(!HIDE.length) return 0;
+  const connus = {};
+  SUPPR.forEach(e => { if(e && e.cle) connus[e.cle] = 1; });
+  let n = 0;
+  HIDE.forEach(k => {
+    if(!k || connus[k]) return;
+    const f = FICHES.find(x => x && x.imp && impCle(x) === k) || null;
+    const id = f ? (f.id || "") : (String(k).split("|")[1] || "");
+    SUPPR.push({
+      at:((f && f.date) ? f.date : todayISO()) + "T12:00:00.000Z", inconnu:true, reprise:true, by:"",
+      cle:k, id:id, date:(f ? (f.date || "") : ""), poste:(f ? (f.poste || "") : ""),
+      mode:(f ? (f.mode || "arret") : "arret"), techs:(f ? fTechs(f).slice() : []),
+      nArrets:(f ? (f.entries || []).length : 0), nTravaux:(f ? (f.travaux || []).length : 0),
+      duree:(f ? (totalMin(f) || 0) : 0), trav:(f ? (totalTrav(f) || 0) : 0),
+      quoi:"retirée", imp:true, impTech:(f ? (f.impTech || "") : ""), remis:"", remisAt:""
+    });
+    n++;
+  });
+  if(n){
+    SUPPR.sort((x, y) => String(x.at).localeCompare(String(y.at)));
+    lsSet(K_SUPPR, SUPPR);
+  }
+  return n;
 }
 function openJournal(){
   if(!RESP){ toast("Journal des suppressions : réservé au responsable."); return; }
