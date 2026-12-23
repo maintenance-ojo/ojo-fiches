@@ -344,7 +344,6 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   <div class="sec">
     <div class="h">Registre <span id="cntTxt">0 fiche</span></div>
     <button class="btn" id="btnList">Fiches terminées<span class="arw">&#8250;</span></button>
-    <button class="btn" id="btnDash" style="margin-top:8px">Tableau de bord<span class="arw">&#8250;</span></button>
     <button class="btn" id="btnCsv" style="margin-top:8px">Exporter pour Excel (.csv)</button>
     <div class="hint" id="homeFoot"></div>
   </div>
@@ -358,6 +357,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   <div class="sec">
     <div class="h">Responsable</div>
     <button class="btn" id="btnResp">Mode responsable<span class="arw">&#8250;</span></button>
+    <button class="btn" id="btnDash" style="margin-top:8px" hidden>Tableau de bord<span class="arw">&#8250;</span></button>
     <div class="hint">Supprimer une fiche, une photo ou une tâche de la liste demande le code du responsable.
     Les fiches restent dans <b>ce</b> téléphone : le mode responsable n'ouvre pas celles des autres téléphones.</div>
   </div>
@@ -535,33 +535,18 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
 
   <div class="sec" style="margin:0 0 2px"><div class="h">Horaires</div></div>
 
-  <label class="lb" for="eDecl">Déclaration de la panne</label>
-  <div class="row">
-    <input type="time" id="eDecl">
-    <button class="btn fix sm" id="btnNowDecl" style="min-width:112px; justify-content:center">Maintenant</button>
-  </div>
-
-  <label class="lb" for="eArrivee">Arrivée du technicien</label>
-  <div class="row">
-    <input type="time" id="eArrivee">
-    <button class="btn fix sm" id="btnNowArrivee" style="min-width:112px; justify-content:center">Maintenant</button>
-  </div>
-
-  <label class="lb" for="eStart">Début de l'intervention</label>
+  <label class="lb" for="eStart">Heure de début de l'intervention</label>
   <div class="row">
     <input type="time" id="eStart">
     <button class="btn fix sm" id="btnNowStart" style="min-width:112px; justify-content:center">Maintenant</button>
   </div>
 
-  <label class="lb" for="eEnd">Fin de l'intervention</label>
+  <label class="lb" for="eEnd">Heure de fin de l'intervention</label>
   <div class="row">
     <input type="time" id="eEnd">
     <button class="btn fix sm" id="btnNowEnd" style="min-width:112px; justify-content:center">Maintenant</button>
   </div>
-  <div class="dur" id="durBox" style="display:block">
-    <div class="dl"><span>Durée d'intervention</span><b id="durVal">—</b></div>
-    <div class="dl"><span>Temps d'arrêt (déclaration → fin)</span><b id="arretVal">—</b></div>
-  </div>
+  <div class="dur" id="durBox">Durée de l'arrêt <b id="durVal">—</b></div>
 
   <label class="lb" for="eWork">Travail effectué</label>
   <textarea id="eWork" placeholder="Ce qui a été fait, réglage, pièce changée"></textarea>
@@ -1530,6 +1515,7 @@ const TITLES = {
   moi:"Technicien de ce téléphone", choice:"Choisir", dash:"Tableau de bord"
 };
 function go(s, push){
+  if(s === "dash" && !RESP) return;   /* tableau de bord : responsable seulement */
   if(push !== false && stack[stack.length-1] !== s) stack.push(s);
   screen = s;
   document.querySelectorAll(".screen").forEach(el => el.classList.remove("on"));
@@ -1577,12 +1563,12 @@ function nextSeq(date){
   return max + 1;
 }
 function totalMin(f){ return f.entries.reduce((a, e) => a + (e.duree || 0), 0); }
-/* temps d'arret = de la declaration de la panne a la fin de l'intervention */
+/* temps d'arret = duree de l'intervention (debut -> fin) */
 function arretMin(e){
   if(!e) return null;
-  if(e.decl && e.fin) return durMin(e.decl, e.fin);
+  if(e.duree !== null && e.duree !== undefined) return e.duree;
   if(e.debut && e.fin) return durMin(e.debut, e.fin);
-  return (e.duree === null || e.duree === undefined) ? null : e.duree;
+  return null;
 }
 function totalArret(f){ return (f.entries || []).reduce((a, e) => a + (arretMin(e) || 0), 0); }
 /* resume lisible des pieces d'un arret */
@@ -1728,8 +1714,7 @@ function renderFiche(){
   const tot = totalMin(F);
   $("ficheTot").innerHTML =
     '<div><div class="n">' + F.entries.length + '</div><div class="l">Arrêts</div></div>' +
-    '<div><div class="n">' + esc(durTxt(totalArret(F))) + '</div><div class="l">Temps d\'arrêt</div></div>' +
-    '<div><div class="n">' + esc(durTxt(tot)) + '</div><div class="l">Intervention</div></div>';
+    '<div><div class="n">' + esc(durTxt(tot)) + '</div><div class="l">Temps d\'arrêt</div></div>';
   const host = $("entryList");
   host.innerHTML = "";
   $("entCount").textContent = F.entries.length ? F.entries.length + " arrêt(s)" : "";
@@ -1746,9 +1731,8 @@ function renderFiche(){
         (memMach ? '' : '<div class="l3">' + esc(e.panne) + '</div>') +
         ((e.type || e.prio)
           ? '<div class="l2">' + esc(e.type || "—") + (e.prio ? ' · ' + esc(e.prio) : '') +
-            (e.rep === "Oui" ? ' · répétitive' : '') +
-            (arretMin(e) !== null ? ' · arrêt ' + esc(durTxt(arretMin(e))) : '') + '</div>'
-          : (arretMin(e) !== null ? '<div class="l2">arrêt ' + esc(durTxt(arretMin(e))) + '</div>' : '')) +
+            (e.rep === "Oui" ? ' · répétitive' : '') + '</div>'
+          : '') +
         (techTxt(fTechs(e)) && techTxt(fTechs(e)) !== techTxt(fTechs(F))
           ? '<div class="l2">Technicien(s) : ' + esc(techTxt(fTechs(e))) + '</div>' : '') +
         (e.panneNouvelle ? '<div class="bad">NOUVELLE PANNE</div>' : '') +
@@ -2093,7 +2077,7 @@ async function buildFichePDF(f){
 
   /* ---------- résumé ---------- */
   const sumTxt = f.entries.length + (f.entries.length > 1 ? " arrêts" : " arrêt") + "   ·   " +
-    durTxt(totalArret(f)) + " d'arrêt" +
+    durTxt(totalMin(f)) + " d'arrêt" +
     ((f.travaux || []).length ? "   ·   CIP / Ligne OFF : " + durTxt(totalTrav(f)) : "");
   doc.rect(PM, y - 20, PCW, 20, VERT_PALE);
   doc.text(sumTxt, PM + 12, y - 13.5, 8.4, true, CLR.vert);
@@ -2189,15 +2173,13 @@ async function buildFichePDF(f){
   }
 
   f.entries.forEach((e, i) => {
-    const ph = photos.filter(p => p.kind === "e" && p.idx === i);
     cardBlock(i + 1,
       e.machine + (e.ligne ? "  —  " + e.ligne : ""),
       memeTexte(e.panne, e.machine) ? "" : (e.panne + (e.panneNouvelle ? "   (nouvelle panne)" : "")),
-      durTxt(arretMin(e)),
-      "intervention " + (e.debut || "—") + " – " + (e.fin || "—"),
+      durTxt(e.duree),
+      e.debut && e.fin ? (e.debut + " – " + e.fin) : "",
       [
-        { lab: "HORAIRES", v: "Déclaration de la panne " + (e.decl || "—") + "   ·   Arrivée technicien " + (e.arrivee || "—") +
-            "   ·   Intervention " + (e.debut || "—") + " – " + (e.fin || "—") },
+        { lab: "HORAIRE", v: "Intervention de " + (e.debut || "—") + " à " + (e.fin || "—") },
         { lab: "TRAVAIL EFFECTUÉ", v: e.travail || "à compléter" },
         { lab: "ANALYSE", v: "Type : " + (e.type || "—") + "   ·   Priorité : " + (e.prio || "—") +
             "   ·   Panne répétitive : " + (e.rep || "—") },
@@ -2208,7 +2190,7 @@ async function buildFichePDF(f){
             "   ·   Essai de fonctionnement : " + (e.essai || "—") },
         { lab: "OBSERVATIONS", v: e.obs || "" }
       ],
-      ph);
+      []);
   });
 
   /* ---------- CIP / ligne OFF ---------- */
@@ -2219,8 +2201,7 @@ async function buildFichePDF(f){
     doc.text(durTxt(totalTrav(f)), PM + PCW - 12, y - 13.5, 8.6, true, CLR.blanc, "right", 0);
     y -= 20;
     f.travaux.forEach((t, i) => {
-      const ph = travPhotos.filter(p => p.name && p.idx === i);
-      cardBlock(i + 1, t.tache, t.remarque || "", durTxt(+t.duree || 0), "", [], ph);
+      cardBlock(i + 1, t.tache, t.remarque || "", durTxt(+t.duree || 0), "", [], []);
     });
   }
 
@@ -2228,14 +2209,50 @@ async function buildFichePDF(f){
   need(46);
   y -= 4;
   doc.rect(PM, y - 34, PCW, 34, CLR.vert);
-  doc.text("TOTAL DU POSTE", PM + 14, y - 14, 8.2, true, CLR.vertClair);
-  doc.text(durTxt(totalArret(f)), PM + 14, y - 27, 14, true, CLR.blanc);
+  doc.text("TEMPS D'ARRÊT DU POSTE", PM + 14, y - 14, 8.2, true, CLR.vertClair);
+  doc.text(durTxt(totalMin(f)), PM + 14, y - 27, 14, true, CLR.blanc);
   doc.text(f.entries.length + (f.entries.length > 1 ? " arrêts" : " arrêt"), PM + 120, y - 27, 9, false, CLR.blanc);
   if((f.travaux || []).length){
     doc.text("CIP / LIGNE OFF", PM + PCW - 14, y - 14, 8.2, true, CLR.vertClair, "right", 0);
     doc.text(durTxt(totalTrav(f)), PM + PCW - 14, y - 27, 12, true, CLR.blanc, "right", 0);
   }
   y -= 34;
+
+  /* ---------- photos : toutes rassemblées à la fin ---------- */
+  const allPh = photos.filter(p => p.name).concat(travPhotos.filter(p => p.name));
+  if(allPh.length){
+    allPh.forEach((p, k) => {
+      if(p.kind === "e"){
+        const e = f.entries[p.idx] || {};
+        p.cap = "Photo " + (k + 1) + "   ·   " + (e.machine || "") + (e.ligne ? " — " + e.ligne : "") +
+          "   ·   " + (e.debut || "—") + " – " + (e.fin || "—");
+      } else {
+        const t = (f.travaux || [])[p.idx] || {};
+        p.cap = "Photo " + (k + 1) + "   ·   " + (t.tache || "");
+      }
+    });
+    need(46);
+    y -= 4;
+    doc.rect(PM, y - 20, PCW, 20, CLR.vert);
+    doc.text("PHOTOS", PM + 12, y - 13.5, 8.6, true, CLR.blanc);
+    doc.text(allPh.length + (allPh.length > 1 ? " photos" : " photo"),
+      PM + PCW - 12, y - 13.5, 8.6, true, CLR.blanc, "right", 0);
+    y -= 26;
+    const prow = photoRows(allPh, CELLW, 168);
+    prow.forEach(r => {
+      if(y - r.h < BAS) contHeader();
+      r.row.forEach((p, j) => {
+        const x = PM + 12 + j * (CELLW + GAP);
+        const d = r.hs[j];
+        const ix = x + (CELLW - d.w) / 2;
+        doc.image(p.name, ix, y - d.h, d.w, d.h);
+        doc.rect(ix, y - d.h, d.w, d.h, null, CLR.lig);
+        doc.text(p.cap, x, y - d.h - 9, 6.6, false, CLR.gris);
+      });
+      y -= r.h;
+    });
+    y -= 6;
+  }
 
   /* --- visas --- */
   need(96);
@@ -2376,7 +2393,7 @@ document.querySelectorAll("[data-ligne]").forEach(b => {
 function addEntry(){
   if(!F) return;
   EDIT = -1;
-  cur = { decl:nowHM(), arrivee:"", debut:"", fin:"", duree:null, ligne:SET.ligne || "", machine:null, panne:null,
+  cur = { debut:"", fin:"", duree:null, ligne:SET.ligne || "", machine:null, panne:null,
           panneNouvelle:false, travail:"", pieces:"", pdr:[], type:"Corrective", prio:"Moyenne",
           cause:"", action:"", rep:"Non", remise:"Oui", essai:"Conforme", obs:"", photos:[],
           techs:(F ? fTechs(F).slice() : []) };
@@ -2489,8 +2506,6 @@ function openEntry(){
     "Machine : <b>" + esc(cur.machine) + "</b>" + (cur.ligne ? " — " + esc(cur.ligne) : "") +
     (memeTexte(cur.panne, cur.machine) ? "" :
       "<br>Panne : <b>" + esc(cur.panne) + "</b>" + (cur.panneNouvelle ? " (nouvelle)" : ""));
-  $("eDecl").value = cur.decl || "";
-  $("eArrivee").value = cur.arrivee || "";
   $("eStart").value = cur.debut || "";
   $("eEnd").value = cur.fin || "";
   $("eWork").value = cur.travail || "";
@@ -2511,18 +2526,14 @@ function openEntry(){
 }
 function updateDur(){
   const d = durMin($("eStart").value, $("eEnd").value);
-  const a = arretMin({ decl:$("eDecl").value, debut:$("eStart").value, fin:$("eEnd").value });
   const box = $("durBox");
   const sv = toMin($("eStart").value), ev = toMin($("eEnd").value);
   const nuit = (sv !== null && ev !== null && ev < sv);
   box.classList.toggle("warn", nuit);
   $("durVal").textContent = d === null ? "—" : durTxt(d) + (nuit ? " (après minuit)" : "");
-  $("arretVal").textContent = a === null ? "—" : durTxt(a);
 }
 function syncCur(){
   if(!cur) return;
-  cur.decl = $("eDecl").value;
-  cur.arrivee = $("eArrivee").value;
   cur.debut = $("eStart").value;
   cur.fin = $("eEnd").value;
   cur.travail = $("eWork").value;
@@ -2534,12 +2545,10 @@ function syncCur(){
   cur.essai = segGet("segEssai");
   updateDur();
 }
-["eDecl","eArrivee","eStart","eEnd","eWork","eObs"].forEach(id => {
+["eStart","eEnd","eWork","eObs"].forEach(id => {
   $(id).addEventListener("input", syncCur);
   $(id).addEventListener("change", syncCur);
 });
-$("btnNowDecl").onclick = () => { $("eDecl").value = nowHM(); syncCur(); };
-$("btnNowArrivee").onclick = () => { $("eArrivee").value = nowHM(); syncCur(); };
 $("btnNowStart").onclick = () => { $("eStart").value = nowHM(); syncCur(); };
 $("btnNowEnd").onclick = () => { $("eEnd").value = nowHM(); syncCur(); };
 $("btnChangeMachine").onclick = () => { syncCur(); renderMachineSel(); go("machine"); };
@@ -2563,7 +2572,6 @@ function saveEntry(){
   if(!cur.machine || !cur.panne){ toast("Choisissez la machine et la panne."); return; }
   if(!cur.debut || !cur.fin){ toast("Entrez l'heure de début et de fin."); return; }
   const e = {
-    decl:cur.decl || "", arrivee:cur.arrivee || "",
     debut:cur.debut, fin:cur.fin, duree:durMin(cur.debut, cur.fin),
     ligne:cur.ligne || "", machine:cur.machine, panne:cur.panne,
     panneNouvelle:!!cur.panneNouvelle, travail:(cur.travail || "").trim(),
@@ -2772,8 +2780,6 @@ function entryDiff(o, n, i){
   if((o.panne||"") !== (n.panne||"")) L.push("panne " + (o.panne||"-") + " -> " + n.panne);
   if((o.travail||"") !== (n.travail||"")) L.push("travail effectué corrigé");
   if(pdrTxt(o) !== pdrTxt(n)) L.push("pièces " + pdrTxt(o) + " -> " + pdrTxt(n));
-  if((o.decl||"") !== (n.decl||"")) L.push("heure de déclaration " + (o.decl||"-") + " -> " + (n.decl||"-"));
-  if((o.arrivee||"") !== (n.arrivee||"")) L.push("arrivée technicien " + (o.arrivee||"-") + " -> " + (n.arrivee||"-"));
   if((o.type||"") !== (n.type||"")) L.push("type " + (o.type||"-") + " -> " + (n.type||"-"));
   if((o.prio||"") !== (n.prio||"")) L.push("priorité " + (o.prio||"-") + " -> " + (n.prio||"-"));
   if((o.cause||"") !== (n.cause||"")) L.push("cause " + (o.cause||"-") + " -> " + (n.cause||"-"));
@@ -2904,8 +2910,8 @@ function ficheHTML(f){
     p.push('</tr>');
     p.push('<tr><td colspan="7" class="work">');
     p.push('<b>Travail effectué :</b> ' + (e.travail ? esc(e.travail) : '<span style="color:#9b2318">à compléter</span>'));
-    if(e.decl || e.arrivee) p.push('<br><b>Horaires :</b> déclaration ' + esc(e.decl || "—") + ' · arrivée ' + esc(e.arrivee || "—") +
-      ' · intervention ' + esc(e.debut) + ' – ' + esc(e.fin) + ' · <b>temps d\'arrêt ' + esc(durTxt(arretMin(e))) + '</b>');
+    p.push('<br><b>Horaire :</b> intervention de ' + esc(e.debut) + ' à ' + esc(e.fin) +
+      ' · <b>temps d\'arrêt ' + esc(durTxt(e.duree)) + '</b>');
     if(e.type || e.prio) p.push('<br><b>Analyse :</b> type ' + esc(e.type || "—") + ' · priorité ' + esc(e.prio || "—") +
       ' · panne répétitive ' + esc(e.rep || "—"));
     if(e.cause || e.action) p.push('<br><b>Cause :</b> ' + esc(e.cause || "—") + ' → <b>Action corrective :</b> ' + esc(e.action || "—"));
@@ -2963,7 +2969,7 @@ function ficheText(f){
     L.push("*" + (i+1) + ") " + e.debut + " → " + e.fin + " (" + durTxt(e.duree) + ")*");
     L.push(e.machine + (e.ligne ? " — " + e.ligne : "") + " / " + e.panne + (e.panneNouvelle ? " (nouvelle panne)" : ""));
     L.push("Technicien(s) : " + techTxt(fTechs(e)));
-    L.push("Temps d'arrêt : " + durTxt(arretMin(e)) + " (déclaration " + (e.decl || "—") + ", arrivée " + (e.arrivee || "—") + ")");
+    L.push("Temps d'arrêt : " + durTxt(e.duree));
     L.push("Type : " + (e.type || "—") + " · Priorité : " + (e.prio || "—") + " · Répétitive : " + (e.rep || "—"));
     if(e.cause || e.action) L.push("Cause : " + (e.cause || "—") + " → Action : " + (e.action || "—"));
     L.push("Travail : " + (e.travail || "à compléter"));
@@ -3230,16 +3236,16 @@ function csvCell(v){
 }
 function exportCsv(){
   if(!FICHES.length){ toast("Aucune fiche à exporter."); return; }
-  const head = ["N° fiche","Date","Poste","Type","N°","Heure déclaration","Heure arrivée","Heure début","Heure fin",
-                "Durée intervention (min)","Temps d'arrêt (min)","Ligne","Machine","Panne","Nouvelle panne",
+  const head = ["N° fiche","Date","Poste","Type","N°","Heure début","Heure fin","Temps d'arrêt (min)",
+                "Ligne","Machine","Panne","Nouvelle panne",
                 "Travail effectué / tâche","Pièces / remarque","Cause","Action corrective","Priorité","Panne répétitive",
                 "Remise en production","Essai","Observations","Technicien(s)","Photos","Visa"];
   const rows = [head.map(csvCell).join(";")];
   FICHES.forEach(f => {
     f.entries.forEach((e, i) => {
       rows.push([
-        f.id, isoToFR(f.date), f.poste, "Arrêt", i+1, e.decl, e.arrivee, e.debut, e.fin,
-        e.duree == null ? "" : e.duree, arretMin(e) == null ? "" : arretMin(e),
+        f.id, isoToFR(f.date), f.poste, "Arrêt", i+1, e.debut, e.fin,
+        e.duree == null ? "" : e.duree,
         e.ligne, e.machine, e.panne, e.panneNouvelle ? "Oui" : "Non", e.travail, pdrTxt(e),
         e.cause, e.action, e.prio, e.rep, e.remise, e.essai, e.obs,
         techTxt(fTechs(e)), photosOf(e).length || "", f.visa ? "Oui" : "Non"
@@ -3247,7 +3253,7 @@ function exportCsv(){
     });
     (f.travaux || []).forEach((t, i) => {
       rows.push([
-        f.id, isoToFR(f.date), f.poste, "Travail CIP/OFF", i+1, "", "", "", "", (+t.duree || ""), "",
+        f.id, isoToFR(f.date), f.poste, "Travail CIP/OFF", i+1, "", "", (+t.duree || ""),
         "", "", "", "", t.tache, t.remarque, "", "", "", "", "", "", "",
         techTxt(fTechs(t)), photosOf(t).length || "", f.visa ? "Oui" : "Non"
       ].map(csvCell).join(";"));
@@ -3856,14 +3862,18 @@ function renderCode(){
   $("btnCodeSave").textContent = RESP ? "Enregistrer le nouveau code" : "Enregistrer le code";
   $("btnCodeLock").hidden = !RESP;
   $("codeFoot").innerHTML = (RESP
-      ? "Ce mode ouvre : les suppressions (fiche, photo, arrêt, travail), la correction d'une fiche déjà envoyée et la <b>liste des travaux CIP</b>." +
+      ? "Ce mode ouvre : les suppressions (fiche, photo, arrêt, travail), la correction d'une fiche déjà envoyée, la <b>liste des travaux CIP</b> et le <b>tableau de bord</b>." +
         "<br>Chaque téléphone garde ses propres fiches : pour voir celles des autres, demandez-leur le PDF."
       : (has ? "Code oublié : appliquez la procédure de la note du responsable, page 1." : ""));
   $("codeNew").value = ""; $("codeNew2").value = ""; $("codeIn").value = "";
 }
-function updateRespChip(){ const c = $("respChip"); if(c) c.hidden = !RESP; }
+function updateRespChip(){
+  const c = $("respChip"); if(c) c.hidden = !RESP;
+  const d = $("btnDash"); if(d) d.hidden = !RESP;   /* tableau de bord : responsable seulement */
+}
 function refreshLocked(){
   updateRespChip();
+  if(screen === "dash" && !RESP){ setStack(["home"], "home"); return; }
   if(screen === "entry") openEntry();
   else if(screen === "travail") openTravail();
   else if(screen === "list") renderList();
@@ -4165,7 +4175,10 @@ function dashRender(){
     (drapeau ? " · " + drapeau + " arrêt(s) marqué(s) « panne répétitive » par le technicien" : "") +
     " · MTBF sur la base de 24 h d'ouverture par jour (" + jours + " jour(s)).";
 }
-$("btnDash").onclick = () => { segSet("dashPer", String(DASH_PER)); dashRender(); go("dash"); };
+$("btnDash").onclick = () => {
+  if(!RESP){ toast("Tableau de bord : mode responsable seulement."); return; }
+  segSet("dashPer", String(DASH_PER)); dashRender(); go("dash");
+};
 
 (async function init(){
   try{ await hydratePhotos(); }catch(e){ NO_IDB = true; }
@@ -4358,7 +4371,7 @@ function prePoser(it, d){
   if(!F || !it) return;
   const fin = nowHM();
   const debut = fin;   /* l'heure de l'arrêt, c'est le technicien qui la met : par défaut, maintenant */
-  const e = { decl:it.at || debut, arrivee:"", debut:debut, fin:fin, duree:durMin(debut, fin),
+  const e = { debut:debut, fin:fin, duree:durMin(debut, fin),
               ligne:it.ligne || "", machine:it.machine, panne:it.panne, panneNouvelle:false,
               travail:"", pieces:"0", pdr:[], type:"Corrective", prio:"Moyenne", cause:"", action:"",
               rep:"Non", remise:"Oui", essai:"Conforme", obs:"",
