@@ -422,7 +422,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
 
 <!-- ============ MACHINE ============ -->
 <section class="screen" id="s-machine">
-  <div class="sec">
+  <div class="sec" id="lineSec">
     <div class="h">Arrêt <span id="machineStep"></span></div>
     <div class="grid2">
       <button class="btn" data-ligne="Ligne 1">Ligne 1</button>
@@ -1338,6 +1338,7 @@ function go(s, push){
 }
 function setStack(arr, s){ stack = arr.slice(); go(s, false); }
 function back(){
+  if(typeof PREP !== "undefined" && PREP.mode){ PREP.mode = false; prepMachineUIoff(); }
   if(stack.length > 1){ stack.pop(); go(stack[stack.length-1], false); }
 }
 $("back").onclick = back;
@@ -2097,6 +2098,7 @@ $("btnSaveNewMach").onclick = () => {
   pickMachine(nom);
 };
 function renderMachineSel(){
+  if($("lineSec")) $("lineSec").hidden = false;
   const on = !!(cur && cur.ligne);
   $("machineBlock").hidden = !on;
   $("lineHint").hidden = on;
@@ -2128,7 +2130,7 @@ function editEntry(i){
 function pickMachine(m){
   if(PREP.mode){
     PREP.machine = m; PREP.panne = null;
-    PREP.mode = false; preRecap(); renderPre(); go("pre", false);
+    PREP.mode = false; prepMachineUIoff(); preRecap(); renderPre(); go("pre", false);
     return;
   }
   if(!cur) return;
@@ -3858,7 +3860,16 @@ $("btnPreAdd").onclick = () => {
   toast("Arrêt ajouté à la liste.");
 };
 $("preDate").addEventListener("change", () => { PREP.date = $("preDate").value || todayISO(); renderPre(); });
-$("preMachBtn").onclick = () => { PREP.mode = true; go("machine"); };
+$("preMachBtn").onclick = () => { PREP.mode = true; prepMachineUI(); go("machine"); };
+/* en préparation, on ne demande pas la ligne : on montre directement les machines */
+function prepMachineUI(){
+  if($("lineSec")) $("lineSec").hidden = true;
+  if($("machineBlock")) $("machineBlock").hidden = false;
+  if($("newMachBox")) $("newMachBox").hidden = true;
+}
+function prepMachineUIoff(){
+  if($("lineSec")) $("lineSec").hidden = false;
+}
 $("prePanneBtn").onclick = () => {
   if(!PREP.machine){ toast("Choisissez d'abord la machine."); return; }
   PREP.mode = true; openFaults();
