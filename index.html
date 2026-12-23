@@ -187,6 +187,10 @@ input:focus, textarea:focus, select:focus{outline:2px solid #9dc0a9; outline-off
 .mcard .mp{font-size:15px; margin-top:3px}
 .mcard .ms{font-size:12px; color:var(--txt2); margin-top:3px}
 .nw{white-space:nowrap}
+.exban{background:#fff4d6; border:1px solid #d9a300; color:#6b4b00; border-radius:3px; padding:10px; font-size:13px; font-weight:700; line-height:1.35}
+.exbadge{display:inline-block; background:#d9a300; color:#3a2800; font-size:10px; font-weight:700; letter-spacing:.6px;
+  padding:2px 6px; border-radius:2px; margin-right:6px; vertical-align:2px}
+.mcard.demo{background:#fffdf5; border-color:#d9a300; border-style:dashed}
 .hist .hrow{border-top:1px solid var(--bord2); padding:7px 0; font-size:13px; line-height:1.35}
 .hist .hrow:first-child{border-top:0}
 .hist .hw{color:var(--txt2); font-size:11.5px; font-weight:600; letter-spacing:.3px}
@@ -842,6 +846,11 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div class="hint" id="magEtat" style="margin-bottom:10px">—</div>
     <button class="btn" id="btnMagRefresh">Rafraîchir</button>
     <button class="btn" id="btnMagCsv" style="margin-top:8px">Exporter pour Excel (.csv)</button>
+    <button class="btn" id="btnMagDemo" style="margin-top:8px">Voir un exemple</button>
+  </div>
+  <div class="sec" id="magDemoBox" hidden>
+    <div class="exban">EXEMPLE — données de démonstration. Ce ne sont pas de vraies sorties de magasin :
+    rien n'est enregistré, rien n'est envoyé, et les totaux et l'export ne les comptent pas.</div>
   </div>
   <div class="sec" id="magTotauxBox" hidden>
     <div class="h">Totaux par pièce</div>
@@ -4225,7 +4234,7 @@ function openCode(){
 function renderCode(){
   const has = !!CODE;
   $("codeSet").hidden = !(RESP || !has);
-  $("codeAsk").hidden = !(has && !RESP);
+  $("codeAsk").hidden = RESP ? true : false;   /* le code magasin s'entre aussi quand aucun code responsable n'est reglé */
   $("codeTitle").textContent = RESP ? "Mode responsable activé" : "Mode responsable";
   $("codeIntro").textContent = RESP
     ? "Les suppressions sont ouvertes : fiche, photo, tâche de la liste. Le mode se referme quand vous quittez cette page. Il agit seulement sur les fiches enregistrées dans ce téléphone."
@@ -4335,6 +4344,16 @@ let MAG_CFG = null;        /* { s, a, h, maj } : le code magasin publie dans fic
 let MAG_LIGNES = null;     /* derniere liste chargee */
 let MAG_AT = "";
 let MAG_BUSY = false;
+let MAG_DEMO = false;      /* exemple affiche : jamais enregistre, jamais compte */
+/* 3 lignes d'exemple, pour montrer a quoi ressemble l'ecran quand de vraies sorties arrivent */
+const MAG_DEMO_LIGNES = [
+  { d:"2026-12-23", poste:"07h00", machine:"Souffleuse", ligne:"Ligne 1", debut:"01:41", fin:"03:51",
+    des:"Joint torique", ref:"JT-20", qte:2, bon:"BS-2026-114", techs:["Abdsamed","Ayoub"] },
+  { d:"2026-12-23", poste:"07h00", machine:"Fardeleuse", ligne:"Ligne 1", debut:"09:10", fin:"10:05",
+    des:"Courroie", ref:"CR-88", qte:1, bon:"BS-2026-115", techs:["Mohati"] },
+  { d:"2026-12-22", poste:"23h00", machine:"Mixeur", ligne:"Ligne 2", debut:"22:15", fin:"23:00",
+    des:"Roulement 6205", ref:"RL6205", qte:4, bon:"BS-2026-112", techs:["Jamal"] }
+];
 const MAG_FICHIER = "config.json";
 /* Code magasin par defaut choisi par Jamal le 23/12/2026 (empreinte salée seulement,
    le code n'est ecrit nulle part). Il peut etre remplace depuis le mode responsable :
@@ -4465,14 +4484,21 @@ async function magCharger(){
 }
 function renderMag(){
   if(!$("magListe")) return;
-  const L = MAG_LIGNES;
-  if(!L){ $("magEtat").textContent = "Chargement des fiches publiées…"; return; }
+  const REEL = MAG_LIGNES;
+  if(!REEL && !MAG_DEMO){ $("magEtat").textContent = "Chargement des fiches publiées…"; return; }
+  const L = MAG_DEMO ? MAG_DEMO_LIGNES : (REEL || []);
   const qte = L.reduce((a, l) => a + (+l.qte || 0), 0);
-  $("magEtat").textContent = L.length
-    ? (L.length + " ligne(s) · " + qte + " pièce(s) sortie(s)" + (MAG_AT ? " · lu " + atTxt(MAG_AT) : ""))
-    : ("Aucune pièce PDR enregistrée pour le moment" + (MAG_AT ? " · lu " + atTxt(MAG_AT) : "") + ".");
+  if($("magDemoBox")) $("magDemoBox").hidden = !MAG_DEMO;
+  if($("btnMagDemo")) $("btnMagDemo").textContent = MAG_DEMO ? "Fermer l'exemple" : "Voir un exemple";
+  $("magEtat").textContent = MAG_DEMO
+    ? "EXEMPLE : " + L.length + " lignes de démonstration. Les totaux et l'export portent sur les vraies sorties"
+      + (REEL && REEL.length ? " (" + REEL.length + " ligne(s))." : " (aucune pour le moment).")
+    : (L.length
+      ? (L.length + " ligne(s) · " + qte + " pièce(s) sortie(s)" + (MAG_AT ? " · lu " + atTxt(MAG_AT) : ""))
+      : ("Aucune pièce PDR enregistrée pour le moment" + (MAG_AT ? " · lu " + atTxt(MAG_AT) : "") + "."));
+  /* les totaux ne comptent que les vraies sorties, jamais l'exemple */
   const tot = {};
-  L.forEach(l => { const k = (l.des || "pièce") + "|" + (l.ref || ""); tot[k] = (tot[k] || 0) + (+l.qte || 0); });
+  (REEL || []).forEach(l => { const k = (l.des || "pièce") + "|" + (l.ref || ""); tot[k] = (tot[k] || 0) + (+l.qte || 0); });
   const tk = Object.keys(tot);
   $("magTotauxBox").hidden = !tk.length;
   $("magTotaux").innerHTML = tk.map(k => {
@@ -4484,8 +4510,9 @@ function renderMag(){
   let jour = "";
   L.forEach(l => {
     if(l.d !== jour){ jour = l.d; html.push('<div class="mday">' + esc(isoToFR(jour)) + '</div>'); }
-    html.push('<div class="mcard">' +
-      '<div class="mt">' + esc(l.machine || "—") + (l.ligne ? ' — ' + esc(l.ligne) : '') + '</div>' +
+    html.push('<div class="mcard' + (MAG_DEMO ? ' demo' : '') + '">' +
+      '<div class="mt">' + (MAG_DEMO ? '<span class="exbadge">EXEMPLE</span>' : '') +
+      esc(l.machine || "—") + (l.ligne ? ' — ' + esc(l.ligne) : '') + '</div>' +
       '<div class="mp">' + esc(l.des || "pièce") + (l.ref ? ' <span class="mut">[' + esc(l.ref) + ']</span>' : '') +
       ' <b>× ' + (+l.qte || 0) + '</b>' + (l.bon ? ' · <span class="nw">bon ' + esc(l.bon) + '</span>' : '') + '</div>' +
       '<div class="ms">' + (l.debut && l.fin ? esc(l.debut) + '–' + esc(l.fin) + ' · ' : '') +
@@ -4511,8 +4538,9 @@ function magExportCsv(){
   toast("Fichier .csv téléchargé.");
 }
 $("btnMagCsv").onclick = magExportCsv;
+$("btnMagDemo").onclick = () => { MAG_DEMO = !MAG_DEMO; renderMag(); };
 $("btnMagRefresh").onclick = () => { MAG_LIGNES = null; renderMag(); magCharger().then(renderMag); };
-$("btnMagClose").onclick = () => { MAG = false; setStack(["home"], "home"); toast("Mode magasin refermé."); };
+$("btnMagClose").onclick = () => { MAG = false; MAG_DEMO = false; setStack(["home"], "home"); toast("Mode magasin refermé."); };
 $("btnMagSave").onclick = magEnregistrer;
 
 /* ============================================================
