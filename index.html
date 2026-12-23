@@ -385,12 +385,8 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div class="card" id="preRecap" style="font-size:14px; margin-bottom:10px"></div>
     <button class="btn" id="preMachBtn">Choisir la machine<span class="arw">&#8250;</span></button>
     <button class="btn" id="prePanneBtn" style="margin-top:8px">Choisir la panne<span class="arw">&#8250;</span></button>
-    <label class="lb" for="preHeure">Heure de début</label>
-    <div class="row2">
-      <input type="time" id="preHeure">
-      <button class="btn" id="preNow">Maintenant</button>
-    </div>
     <button class="btn primary" id="btnPreAdd" style="margin-top:12px">Ajouter à la liste</button>
+    <div class="hint">Pas d'heure ici : c'est le technicien qui met l'heure de l'arrêt quand il le prend.</div>
   </div>
 
   <div class="sec">
@@ -1536,6 +1532,7 @@ function renderFiche(){
           ? '<div class="l2">Technicien(s) : ' + esc(techTxt(fTechs(e))) + '</div>' : '') +
         (e.panneNouvelle ? '<div class="bad">NOUVELLE PANNE</div>' : '') +
         (!e.travail ? '<div class="bad">À COMPLÉTER : travail et pièces</div>' : '') +
+        (!e.duree ? '<div class="bad">À COMPLÉTER : heure de l\'arrêt</div>' : '') +
         '<div class="mod">Modifier</div>';
       b.onclick = () => editEntry(i);
       host.appendChild(b);
@@ -2309,7 +2306,7 @@ function saveEntry(){
     F.entries[EDIT] = e;
     if(d) logModif(d);
   } else F.entries.push(e);
-  if(cur && cur.preId) preFait(cur.preId, cur.preDate);
+  if(cur && cur.preId){ preFait(cur.preId, cur.preDate); preMaj(cur.preId, cur.preDate, e); }
   EDIT = -1;
   saveDraft();
   renderFiche();
@@ -3753,10 +3750,7 @@ function openPre(iso){
   renderPre();
   go("pre");
 }
-function preHeure(){
-  const v = ($("preHeure").value || "").trim();
-  return /^\d{1,2}:\d{2}$/.test(v) ? v : "";
-}
+/* la liste préparée ne porte plus d'heure : le technicien met celle de l'arrêt */
 function renderPre(){
   if(!$("preList")) return;
   const d = PREP.date || todayISO();
@@ -3837,7 +3831,8 @@ function preEnregistrer(i){
 function prePoser(it, d){
   if(!F || !it) return;
   const fin = nowHM();
-  const e = { debut:it.debut || "", fin:fin, duree:durMin(it.debut, fin),
+  const debut = fin;   /* l'heure de l'arrêt, c'est le technicien qui la met : par défaut, maintenant */
+  const e = { debut:debut, fin:fin, duree:durMin(debut, fin),
               ligne:it.ligne || "", machine:it.machine, panne:it.panne, panneNouvelle:false,
               travail:"", pieces:"0", photos:[], techs:fTechs(F).slice(), preId:it.id };
   F.entries.push(e);
@@ -3846,14 +3841,25 @@ function prePoser(it, d){
   it.duree = e.duree;
   preSave();
   saveDraft();
-  renderFiche();
-  setStack(["home","fiche"], "fiche");
-  toast("Arrêt enregistré (" + durTxt(e.duree) + "). Complétez le travail quand vous voulez.");
   PRE_ATTENTE = null;
+  /* même geste : on ouvre l'arrêt pour mettre l'heure réelle et le travail */
+  EDIT = F.entries.length - 1;
+  cur = JSON.parse(JSON.stringify(F.entries[EDIT]));
+  openEntry();
+  toast("Enregistré. Mettez l'heure de l'arrêt si elle est différente.");
 }
 function preCompleter(it, idx){
   if(idx >= 0 && F){ editEntry(idx); return; }
   toast("Cet arrêt est dans une fiche terminée : ouvrez-la dans le registre pour le compléter.");
+}
+function preMaj(id, dateIso, e){
+  if(!id) return;
+  const d = dateIso || todayISO();
+  const it = (PRE[d] || []).filter(x => x.id === id)[0];
+  if(!it) return;
+  it.debut = e.debut || "";
+  it.duree = e.duree || 0;
+  preSave();
 }
 function preFait(id, dateIso){
   if(!id) return;
@@ -3866,10 +3872,8 @@ function preFait(id, dateIso){
 $("btnPreAdd").onclick = () => {
   if(!PREP.machine){ toast("Choisissez la machine."); return; }
   if(!PREP.panne){ toast("Choisissez la panne."); return; }
-  const h = preHeure();
-  if(!h){ toast("Entrez l'heure de début (par exemple 23:10)."); $("preHeure").focus(); return; }
   const d = PREP.date || todayISO();
-  const it = { machine:PREP.machine, panne:PREP.panne, debut:h, ligne:"", pris:null, fait:false };
+  const it = { machine:PREP.machine, panne:PREP.panne, debut:"", ligne:"", pris:null, fait:false };
   it.id = preId(it, d);
   const list = PRE[d] || [];
   if(list.some(x => x.id === it.id)){ toast("Cet arrêt est déjà dans la liste."); return; }
@@ -3877,7 +3881,6 @@ $("btnPreAdd").onclick = () => {
   PRE[d] = list;
   preSave();
   PREP.machine = null; PREP.panne = null;
-  $("preHeure").value = "";
   $("preRecap").textContent = "Machine et panne à choisir.";
   renderPre();
   toast("Arrêt ajouté à la liste.");
@@ -3897,7 +3900,6 @@ $("prePanneBtn").onclick = () => {
   if(!PREP.machine){ toast("Choisissez d'abord la machine."); return; }
   PREP.mode = true; openFaults();
 };
-$("preNow").onclick = () => { $("preHeure").value = nowHM(); };
 $("preRecap").textContent = "Machine et panne à choisir.";
 
 function preRecap(){
