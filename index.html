@@ -133,6 +133,8 @@ input:focus, textarea:focus, select:focus{outline:2px solid #9dc0a9; outline-off
   padding:2px 0 2px 8px; font-family:inherit}
 .d-cor{background:#8b5c0b; color:#fff; font-size:10.5px; letter-spacing:.4px; padding:5px 7px; margin-top:8px; border-radius:2px; line-height:1.4}
 .d-mod{font-size:10.5px; color:#555; border-top:1px solid #ddd; margin-top:7px; padding-top:5px; line-height:1.4}
+.rec .mod.dup{background:#fff4d6; color:#6b4b00; border:1px solid #d9a300}
+#startWarn{background:#fff4d6; border-color:#d9a300; color:#6b4b00; font-weight:700}
 .rec .mod{display:inline-block; margin-left:6px; font-size:10px; font-weight:700; letter-spacing:.6px;
   color:#8a5a00; text-transform:uppercase}
 .warnline{background:#fdf4f3; border:1px solid #e2c4c0; color:#7d2b22; font-size:13px; line-height:1.35;
@@ -427,6 +429,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div class="h" id="startHead">Nouvelle fiche de poste</div>
     <div class="hint" id="startMoi" style="margin-bottom:10px"></div>
     <div class="warnline" id="startWarn" hidden style="margin-bottom:10px"></div>
+    <button class="btn" id="btnStartReprendre" hidden style="margin-bottom:10px">Reprendre la fiche en cours</button>
 
     <label class="lb" for="fDate">Date</label>
     <input type="date" id="fDate">
@@ -936,6 +939,10 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div id="dashSrc"></div>
     <button class="btn sm" id="btnDashReload" style="margin-top:8px">Relire les fiches des téléphones</button>
     <div class="hint" id="dashSrcFoot"></div>
+  </div>
+  <div class="sec" id="dashDoublesBox" hidden>
+    <div class="h">Postes en double</div>
+    <div id="dashDoubles"></div>
   </div>
   <div class="hint" id="dashFoot"></div>
 </section>
@@ -1872,27 +1879,61 @@ document.querySelectorAll("[data-poste]").forEach(b => {
   b.onclick = () => { selPoste = b.dataset.poste; markPoste(); majStartWarn(); };
 });
 $("fDate").addEventListener("change", () => majStartWarn());
-/* une fiche au meme nom, meme jour, meme poste, deja publiee par un autre telephone */
-function doublonPoste(date, poste){
-  if(!MOI || !MOI.nom || !date || !poste) return "";
-  const moi = sansAccent(MOI.nom).toLowerCase();
-  const liste = (typeof pubFiches === "function") ? pubFiches() : [];
-  const trouve = liste.filter(o => {
-    const f = o.f || {};
-    if((f.date || "") !== date || (f.poste || "") !== poste) return false;
-    return (f.techs || []).some(n => sansAccent(String(n)).toLowerCase() === moi);
+/* toutes les fiches connues pour un jour et un poste : celles de ce telephone et celles publiees */
+function fichesPoste(date, poste){
+  const out = [], vus = {};
+  const ajouter = (f, src, dev) => {
+    if(!f || !f.id) return;
+    if((f.date || "") !== date || (f.poste || "") !== poste) return;
+    const k = (dev || f.dev || "x") + "|" + f.id;
+    if(vus[k]) return;
+    vus[k] = 1;
+    out.push({ f:f, src:(src || ""), dev:(dev || f.dev || "") });
+  };
+  FICHES.forEach(f => { if(!f.imp) ajouter(f, "", pubDev()); });
+  if(typeof pubFiches === "function") pubFiches().forEach(o => ajouter(o.f, o.src, (o.f || {}).dev));
+  return out;
+}
+/* l'autre fiche qui couvre le meme jour et le meme poste, sur un autre appareil */
+function ficheDoublon(f){
+  if(!f || !f.id) return null;
+  const L = fichesPoste(f.date || "", f.poste || "").slice().sort((a, b) => {
+    const ca = String(a.f.cree || ""), cb = String(b.f.cree || "");
+    if(ca !== cb) return ca < cb ? -1 : 1;
+    return String(a.dev || "") < String(b.dev || "") ? -1 : 1;
   });
-  if(!trouve.length) return "";
-  return "Attention : une fiche au nom de " + nomCourt(MOI.nom) + " pour ce poste existe déjà sur le téléphone de " +
-    (trouve[0].src || "un autre appareil") + ". Vérifiez que ce n'est pas le même poste avant de continuer.";
+  if(L.length < 2) return null;
+  const cle = (f.imp ? (f.impDev || "") : pubDev()) + "|" + (f.id || "");
+  const i = L.findIndex(o => ((o.dev || "") + "|" + (o.f.id || "")) === cle);
+  if(i <= 0) return null;                 /* la plus ancienne fait reference : ce n'est pas un doublon */
+  return L[0];
+}
+function doublonPoste(date, poste){
+  if(!date || !poste) return null;
+  const L = fichesPoste(date, poste);
+  return L.length ? L[0] : null;
 }
 function majStartWarn(){
-  const w = $("startWarn");
+  const w = $("startWarn"), btn = $("btnStartReprendre");
   if(!w) return;
-  const txt = doublonPoste($("fDate") ? ($("fDate").value || todayISO()) : todayISO(), selPoste);
-  w.hidden = !txt;
-  w.textContent = txt;
+  const date = $("fDate") ? ($("fDate").value || todayISO()) : todayISO();
+  const o = selPoste ? doublonPoste(date, selPoste) : null;
+  if(!o){
+    w.hidden = true; w.textContent = "";
+    if(btn) btn.hidden = true;
+    return;
+  }
+  const f = o.f;
+  const quand = (f.cree || "").slice(11, 16);
+  const qui = techTxt(fTechs(f)) || o.src || "un autre téléphone";
+  w.hidden = false;
+  w.textContent = "Une fiche pour ce poste existe déjà (" + qui + ", " + (f.entries || []).length + " arrêt(s)" +
+    (quand ? ", " + quand : "") + "). Si c'est le même poste, reprenez-la au lieu d'en créer une autre.";
+  /* le brouillon de ce telephone pour ce poste : on peut le reprendre */
+  const mien = !!(F && (F.date || "") === date && (F.poste || "") === selPoste && !startEdit);
+  if(btn) btn.hidden = !mien;
 }
+if($("btnStartReprendre")) $("btnStartReprendre").onclick = () => { renderFiche(); setStack(["home","fiche"], "fiche"); };
 $("btnStart").onclick = () => {
   const date = $("fDate").value || todayISO();
   const techs = pickFiche.get();
@@ -3616,7 +3657,8 @@ function renderList(){
         '<div class="l2">' + esc(techTxt(fTechs(f))) + ' · ' + f.entries.length + ' arrêt(s) · ' + esc(f.id) + ' · ' + CODE_MAN +
         (f.modifs && f.modifs.length ? '<span class="mod">corrigée</span>' : '') +
         (f.envoye ? '<span class="mod">envoyée</span>' : '') +
-        (f.imp ? '<span class="mod">reçue</span>' : '') + '</div>';
+        (f.imp ? '<span class="mod">reçue</span>' : '') +
+        (ficheDoublon(f) ? '<span class="mod dup">doublon</span>' : '') + '</div>';
       const bar = document.createElement("div");
       bar.className = "l3";
       const bOpen = document.createElement("button"); bOpen.textContent = "Ouvrir";
@@ -3672,6 +3714,7 @@ function pdrEnTete(){
   const h = ["Nb pièces"];
   for(let k = 1; k <= PDR_SLOTS; k++) h.push("Pièce " + k, "Réf. " + k, "Qté " + k, "Bon de sortie " + k);
   h.push("Autres pièces");
+  h.push("Doublon");
   return h;
 }
 function pdrQte(p){
@@ -3699,6 +3742,7 @@ function exportCsv(){
                 "Travail effectué / tâche","Pièces / remarque","Cause","Action corrective","Priorité","Panne répétitive",
                 "Remise en production","Essai","Observations","Technicien(s)","Photos","Visa"].concat(pdrEnTete());
   const rows = [head.map(csvCell).join(";")];
+  const vusArret = {};
   EXP.forEach(f => {
     /* le n° de bon de sortie magasin ne sort que pour les personnes autorisées */
     const bonOK = bonAutorise({ nomAff:(typeof MOI !== "undefined" && MOI && MOI.nom) || "" }) || bonAutorise(f);
@@ -3709,14 +3753,20 @@ function exportCsv(){
         e.ligne, e.machine, e.panne, e.panneNouvelle ? "Oui" : "Non", e.travail, pdrTxt(e, bonOK),
         e.cause, e.action, e.prio, e.rep, e.remise, e.essai, e.obs,
         techTxt(fTechs(e)), photosOf(e).length || "", f.visa ? "Oui" : "Non"
-      ].concat(pdrLigne(e, bonOK)).map(csvCell).join(";"));
+      ].concat(pdrLigne(e, bonOK)).concat([(function(){
+        /* le meme arret sur deux fiches : signale, jamais supprime */
+        const k = (f.date || "") + "|" + (e.machine || "") + "|" + (e.panne || "") + "|" + (e.debut || "") + "|" + (e.fin || "");
+        if(vusArret[k]) return "Oui";
+        vusArret[k] = 1;
+        return "Non";
+      })()]).map(csvCell).join(";"));
     });
     (f.travaux || []).forEach((t, i) => {
       rows.push([
         f.id, isoToFR(f.date), f.poste, "Travail CIP/OFF", i+1, "", "", (+t.duree || ""),
         "", "", "", "", t.tache, t.remarque, "", "", "", "", "", "", "",
         techTxt(fTechs(t)), photosOf(t).length || "", f.visa ? "Oui" : "Non"
-      ].concat(pdrLigne(null, bonOK)).map(csvCell).join(";"));
+      ].concat(pdrLigne(null, bonOK)).concat([""]).map(csvCell).join(";"));
     });
   });
   download("Fiches_poste_OJO_" + todayISO() + ".csv", "\ufeff" + rows.join("\r\n"), "text/csv;charset=utf-8");
@@ -5107,6 +5157,34 @@ function dashRender(){
   dashEvo();
   dashJoursListe();
   dashSources();
+  /* fiches en double : meme jour, meme poste, deux appareils */
+  const parPoste = {};
+  const toutF = [];
+  FICHES.forEach(f => { if(!f.imp && (f.entries || []).length) toutF.push({ f:f, dev:pubDev() }); });
+  if(typeof pubFiches === "function") pubFiches().forEach(o => toutF.push({ f:o.f, dev:((o.f || {}).dev || "") }));
+  toutF.forEach(o => {
+    const f = o.f;
+    if(!f || !f.id) return;
+    const d = new Date((f.date || "") + "T12:00:00");
+    if(dashLimite() && d.getTime() < dashLimite().getTime()) return;
+    const k = (f.date || "") + "|" + (f.poste || "");
+    parPoste[k] = parPoste[k] || { n:0, techs:{} };
+    parPoste[k].n++;
+    fTechs(f).forEach(t => parPoste[k].techs[t] = 1);
+  });
+  const doubles = Object.keys(parPoste).filter(k => parPoste[k].n > 1);
+  if($("dashDoublesBox")) $("dashDoublesBox").hidden = !doubles.length;
+  if($("dashDoubles")){
+    $("dashDoubles").hidden = !doubles.length;
+    $("dashDoubles").innerHTML = doubles.length
+      ? '<div class="warnline" style="margin-bottom:8px">' +
+        doubles.map(k => {
+          const p = k.split("|");
+          return "Poste " + esc(p[1] || "—") + " du " + esc(isoToFR(p[0])) + " : " + parPoste[k].n +
+            " fiches (" + esc(Object.keys(parPoste[k].techs).join(" + ")) + "). Les arrêts identiques sont comptés une seule fois.";
+        }).join("<br>") + '</div>'
+      : "";
+  }
   $("dashFoot").textContent = "Chiffres calculés sur les fiches de tous les téléphones qui publient" +
     (DASH_DOUBLONS ? " · " + DASH_DOUBLONS + " arrêt(s) noté(s) sur deux téléphones, compté(s) une fois" : "") +
     (drapeau ? " · " + drapeau + " arrêt(s) marqué(s) « panne répétitive » par le technicien" : "") +
