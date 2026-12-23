@@ -897,6 +897,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <button class="btn" id="btnRestore" style="margin-top:8px">Restaurer une sauvegarde</button>
     <input type="file" id="fRestore" accept="application/json,.json" hidden>
     <div class="hint" id="listFoot"></div>
+    <div class="hint" id="listLock" hidden style="margin-top:6px; color:var(--ocre); font-weight:700">Supprimer une fiche : ouvrez le mode responsable.</div>
   </div>
 </section>
 
@@ -3452,6 +3453,8 @@ function renderList(){
   }
   const ko = Math.round(new Blob([JSON.stringify(FICHES)]).size / 1024);
   $("listFoot").textContent = FICHES.length + " fiche(s) · environ " + ko + " Ko utilisés dans le téléphone.";
+  /* le bouton Suppr. n'existe pas hors mode responsable : on dit où l'ouvrir */
+  if($("listLock")) $("listLock").hidden = RESP || !FICHES.length;
 }
 function csvCell(v){
   const s = (v == null ? "" : String(v));
