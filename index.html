@@ -299,6 +299,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   <div class="sec" id="secNew">
     <div class="h">Poste de travail</div>
     <button class="btn primary" id="btnNew">Nouvelle fiche de poste</button>
+    <button class="btn" id="btnPreHome" style="margin-top:8px">Arrêts préparés<span class="arw">&#8250;</span></button>
     <div class="hint">Une fiche par poste. Tous les arrêts du poste se notent dedans.</div>
   </div>
 
@@ -355,6 +356,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div class="h">Arrêts du poste <span id="entCount"></span></div>
     <div id="entryList"></div>
     <button class="btn primary" id="btnAdd" style="margin-top:4px">+ Ajouter un arrêt</button>
+    <button class="btn" id="btnPreFiche" style="margin-top:8px">Arrêts préparés<span class="arw">&#8250;</span></button>
     <div class="hint" id="ficheHint"></div>
   </div>
 
@@ -366,6 +368,56 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   </div>
 
   <button class="btn" id="btnClose" style="margin-top:6px">Terminer la fiche<span class="arw">&#8250;</span></button>
+</section>
+
+<!-- ============ ARRÊTS PRÉPARÉS ============ -->
+<section class="screen" id="s-pre">
+  <div class="sec">
+    <div class="h">Arrêts préparés <span id="preCount"></span></div>
+    <div class="hint" style="margin-bottom:10px">Le responsable écrit les arrêts (machine, panne, heure de début).
+      Le technicien importe la liste et touche <b>Enregistrer</b> : l'arrêt est noté tout de suite (fin = maintenant, durée calculée, pièces = 0). Il complète le travail, les pièces et les photos quand il veut.</div>
+    <label class="lb" for="preDate">Journée</label>
+    <input type="date" id="preDate">
+  </div>
+
+  <div class="sec" id="preOwner" hidden>
+    <div class="h">Ajouter un arrêt à la liste</div>
+    <div class="card" id="preRecap" style="font-size:14px; margin-bottom:10px"></div>
+    <button class="btn" id="preMachBtn">Choisir la machine<span class="arw">&#8250;</span></button>
+    <button class="btn" id="prePanneBtn" style="margin-top:8px">Choisir la panne<span class="arw">&#8250;</span></button>
+    <label class="lb" for="preHeure">Heure de début</label>
+    <div class="row2">
+      <input type="time" id="preHeure">
+      <button class="btn" id="preNow">Maintenant</button>
+    </div>
+    <button class="btn primary" id="btnPreAdd" style="margin-top:12px">Ajouter à la liste</button>
+  </div>
+
+  <div class="sec">
+    <div class="h">Liste du jour</div>
+    <div id="preList"></div>
+    <div class="hint" id="preFoot"></div>
+  </div>
+
+  <div class="sec" id="preSend" hidden>
+    <div class="h">Envoyer la liste aux techniciens</div>
+    <button class="btn primary" id="btnPreShare">Envoyer par WhatsApp</button>
+    <button class="btn" id="btnPreCopy" style="margin-top:8px">Copier la liste</button>
+    <button class="btn" id="btnPreFile" style="margin-top:8px">Enregistrer le fichier (.txt)</button>
+    <div class="hint">Le technicien ouvre l'application → « Arrêts préparés » → « Coller la liste ».</div>
+  </div>
+
+  <div class="sec">
+    <div class="h">Recevoir une liste</div>
+    <button class="btn primary" id="btnPrePaste">Coller la liste (WhatsApp)</button>
+    <button class="btn" id="btnPrePickFile" style="margin-top:8px">Choisir le fichier .txt</button>
+    <input type="file" id="preFileIn" accept="text/plain,.txt,application/json,.json" hidden>
+    <div id="preImportBox" hidden style="margin-top:10px">
+      <label class="lb" for="prePaste">Coller ici le message du responsable</label>
+      <textarea id="prePaste" placeholder="OJO-ARRETS/1 ..." style="min-height:90px"></textarea>
+      <button class="btn primary" id="btnPreImportTxt" style="margin-top:8px">Importer ce texte</button>
+    </div>
+  </div>
 </section>
 
 <!-- ============ MACHINE ============ -->
@@ -1257,6 +1309,7 @@ let screen = "home";
 const TITLES = {
   home:"Fiche de poste", start:"Nouvelle fiche", fiche:"Fiche en cours",
   machine:"Arrêt : machine", fault:"Arrêt : panne", entry:"Arrêt",
+  pre:"Arrêts préparés",
   taches:"Travaux CIP / Ligne OFF", travail:"Travail CIP / Ligne OFF",
   close:"Clôture", preview:"Fiche de poste", list:"Registre", code:"Mode responsable", aide:"Aide et diagnostic",
   moi:"Technicien de ce téléphone"
@@ -1335,6 +1388,10 @@ function renderHome(){
   $("cntTxt").textContent = n + (n > 1 ? " fiches" : " fiche");
   const ko = Math.round(new Blob([JSON.stringify(FICHES)]).size / 1024);
   $("homeFoot").textContent = n + " fiche(s) enregistrée(s), environ " + ko + " Ko dans le téléphone.";
+  if($("btnPreHome")){
+    const np = preNb(todayISO());
+    $("btnPreHome").innerHTML = "Arrêts préparés" + (np ? " (" + np + ")" : "") + '<span class="arw">&#8250;</span>';
+  }
   if(ko > 2500) showStoreWarn();
   const c = $("draftCard");
   if(F && (F.entries.length || fTechs(F).length)){
@@ -1406,6 +1463,12 @@ $("btnStart").onclick = () => {
   saveDraft();
   renderFiche();
   setStack(["home","fiche"], "fiche");
+  if(typeof PRE_ATTENTE !== "undefined" && PRE_ATTENTE){
+    const pa = PRE_ATTENTE;
+    PRE_ATTENTE = null;
+    const it = (PRE[pa.date] || [])[pa.i];
+    if(it) prePoser(it, pa.date);
+  }
 };
 
 /* ============================================================
@@ -1443,6 +1506,7 @@ function renderFiche(){
         (techTxt(fTechs(e)) && techTxt(fTechs(e)) !== techTxt(fTechs(F))
           ? '<div class="l2">Technicien(s) : ' + esc(techTxt(fTechs(e))) + '</div>' : '') +
         (e.panneNouvelle ? '<div class="bad">NOUVELLE PANNE</div>' : '') +
+        (!e.travail ? '<div class="bad">À COMPLÉTER : travail et pièces</div>' : '') +
         '<div class="mod">Modifier</div>';
       b.onclick = () => editEntry(i);
       host.appendChild(b);
@@ -1475,6 +1539,8 @@ function renderFiche(){
   $("btnClose").disabled = !F.entries.length;
 }
 $("btnAdd").onclick = () => addEntry();
+$("btnPreHome").onclick = () => openPre(todayISO());
+$("btnPreFiche").onclick = () => openPre(todayISO());
 $("btnClose").onclick = () => {
   if(!F || !F.entries.length){ toast("Ajoutez au moins un arrêt."); return; }
   openClose();
@@ -1844,7 +1910,7 @@ async function buildFichePDF(f){
       e.panne + (e.panneNouvelle ? " (nouvelle)" : ""),
       techTxt(fTechs(e))
     ], C1);
-    let sub = "Travail effectué : " + e.travail;
+    let sub = "Travail effectué : " + (e.travail || "à compléter");
     if(e.pieces) sub += "   ·   Pièces : " + e.pieces;
     fullRow(sub, { size: 7.4 });
   });
@@ -2034,6 +2100,11 @@ function editEntry(i){
   openEntry();
 }
 function pickMachine(m){
+  if(PREP.mode){
+    PREP.machine = m; PREP.panne = null;
+    PREP.mode = false; preRecap(); renderPre(); go("pre", false);
+    return;
+  }
   cur.machine = m;
   cur.panne = null; cur.panneNouvelle = false;
   openFaults();
@@ -2051,18 +2122,21 @@ function faultsFor(machine){
   return all;
 }
 let faultQuery = "";
+function faultMachine(){ return PREP.mode ? PREP.machine : (cur ? cur.machine : null); }
 function openFaults(){
   faultQuery = "";
   $("faultSearch").value = "";
   $("newFaultBox").hidden = true;
   $("newFaultInput").value = "";
-  $("recapFault").innerHTML = "Machine : <b>" + esc(cur.machine) + "</b>" + (cur.ligne ? " — " + esc(cur.ligne) : "");
+  const m = faultMachine();
+  $("recapFault").innerHTML = "Machine : <b>" + esc(m) + "</b>" +
+    (PREP.mode ? "" : (cur && cur.ligne ? " — " + esc(cur.ligne) : ""));
   renderFaults();
   go("fault");
 }
 function renderFaults(){
   const host = $("faultList");
-  const list = faultsFor(cur.machine);
+  const list = faultsFor(faultMachine());
   const q = faultQuery.trim().toLowerCase();
   const shown = q ? list.filter(f => f.l.toLowerCase().includes(q)) : list;
   host.innerHTML = "";
@@ -2082,6 +2156,11 @@ function renderFaults(){
     b.innerHTML = '<span class="lb">' + esc(f.l) + '</span>' +
       (f.custom ? '<span class="nw">NOUVEAU</span>' : (f.c > 0 ? '<span class="ct">' + f.c + '</span>' : ''));
     b.onclick = () => {
+      if(PREP.mode){
+        PREP.panne = f.l;
+        PREP.mode = false; preRecap(); renderPre(); go("pre", false);
+        return;
+      }
       cur.panne = f.l;
       cur.panneNouvelle = false;
       openEntry();
@@ -2094,14 +2173,20 @@ $("btnNewFault").onclick = () => { $("newFaultBox").hidden = false; $("newFaultI
 $("btnSaveNewFault").onclick = () => {
   const v = $("newFaultInput").value.trim();
   if(v.length < 3){ toast("Écrivez la panne (3 lettres minimum)."); return; }
-  const k = keyOf(cur.machine);
+  const k = keyOf(faultMachine());
   const exists = FAULTS.some(f => f.m === k && f.l.toLowerCase() === v.toLowerCase())
               || CUSTOM.some(f => f.m === k && f.l.toLowerCase() === v.toLowerCase());
   if(!exists){
     CUSTOM.push({ m:k, l:v, d:todayISO() });
     lsSet(K_CUST, CUSTOM);
   }
-  cur.panne = exists ? faultsFor(cur.machine).find(f => f.l.toLowerCase() === v.toLowerCase()).l : v;
+  const vv = exists ? faultsFor(faultMachine()).find(f => f.l.toLowerCase() === v.toLowerCase()).l : v;
+  if(PREP.mode){
+    PREP.panne = vv;
+    PREP.mode = false; preRecap(); renderPre(); go("pre", false);
+    return;
+  }
+  cur.panne = vv;
   cur.panneNouvelle = !exists;
   openEntry();
 };
@@ -2175,6 +2260,7 @@ function saveEntry(){
     F.entries[EDIT] = e;
     if(d) logModif(d);
   } else F.entries.push(e);
+  if(cur && cur.preId) preFait(cur.preId, cur.preDate);
   EDIT = -1;
   saveDraft();
   renderFiche();
@@ -2484,7 +2570,7 @@ function ficheHTML(f){
     p.push('<td>' + esc(techTxt(fTechs(e))) + '</td>');
     p.push('</tr>');
     p.push('<tr><td colspan="7" class="work">');
-    p.push('<b>Travail effectué :</b> ' + esc(e.travail));
+    p.push('<b>Travail effectué :</b> ' + (e.travail ? esc(e.travail) : '<span style="color:#9b2318">à compléter</span>'));
     if(e.pieces) p.push('<br><b>Pièces :</b> ' + esc(e.pieces));
     photosOf(e).forEach((src, k) => {
       p.push('<img class="d-thumb" src="' + src + '" alt="photo ' + (i + 1) + '.' + (k + 1) + '">');
@@ -2536,7 +2622,7 @@ function ficheText(f){
     L.push("*" + (i+1) + ") " + e.debut + " → " + e.fin + " (" + durTxt(e.duree) + ")*");
     L.push(e.machine + (e.ligne ? " — " + e.ligne : "") + " / " + e.panne + (e.panneNouvelle ? " (nouvelle panne)" : ""));
     L.push("Technicien(s) : " + techTxt(fTechs(e)));
-    L.push("Travail : " + e.travail);
+    L.push("Travail : " + (e.travail || "à compléter"));
     if(e.pieces) L.push("Pièces : " + e.pieces);
     if(photosOf(e).length) L.push("Photos : " + photosOf(e).length + " (dans le PDF)");
     L.push("");
@@ -3523,6 +3609,270 @@ function envBanner(){
   if(!MOI || !MOI.nom){ openMoi("home"); } else { go("home"); }
   window.addEventListener("resize", () => { if(screen === "close" && F) resetSig(F.visa); });
 })();
+
+/* ============================================================
+   ARRÊTS PRÉPARÉS PAR LE RESPONSABLE
+   Le responsable écrit les arrêts (machine + panne + heure de début),
+   envoie la liste par WhatsApp (texte ou fichier .txt), et le technicien
+   l'importe d'un geste : l'arrêt s'ouvre déjà rempli.
+   Aucun serveur, tout reste dans les téléphones.
+   ============================================================ */
+const K_PRE = "ojo.pre.v1";
+let PRE = lsGet(K_PRE, {});            /* { "AAAA-MM-JJ": [ {id,machine,panne,debut,ligne,pris,fait} ] } */
+let PREP = { mode:false, machine:null, panne:null, date:null };
+let PRE_ATTENTE = null;   /* arret pret a enregistrer des qu'une fiche existe */
+
+function preJour(iso){ return PRE[iso] || []; }
+function preSave(){ lsSet(K_PRE, PRE); }
+function preId(it, dateIso){
+  const s = (dateIso || "") + "|" + (it.machine || "") + "|" + (it.panne || "") + "|" + (it.debut || "");
+  let h = 5381;
+  for(let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+  return "A" + h.toString(36);
+}
+function preTxt(dateIso){
+  const L = ["OJO-ARRETS/1", dateIso];
+  preJour(dateIso).forEach(it => L.push([it.machine, it.panne, it.debut, it.ligne || ""].join("|")));
+  return L.join("\n");
+}
+function preParse(txt){
+  const L = String(txt || "").replace(/\r/g, "").split("\n").map(s => s.trim()).filter(Boolean);
+  if(!L.length) return null;
+  let k = 0;
+  if(L[0].indexOf("OJO-ARRETS") === 0) k = 1; else return null;
+  let date = todayISO(), items = [];
+  if(L[k] && /^\d{4}-\d{2}-\d{2}$/.test(L[k])){ date = L[k]; k++; }
+  for(; k < L.length; k++){
+    const p = L[k].split("|");
+    if(p.length < 3) continue;
+    const it = { machine:(p[0] || "").trim(), panne:(p[1] || "").trim(), debut:(p[2] || "").trim(),
+                 ligne:(p[3] || "").trim(), pris:null, fait:false };
+    if(!it.machine || !it.panne) continue;
+    it.id = preId(it, date);
+    items.push(it);
+  }
+  return { date:date, items:items };
+}
+function preImport(txt){
+  const d = preParse(txt);
+  if(!d){ toast("Liste non reconnue : demandez au responsable de renvoyer le message."); return false; }
+  if(!d.items.length){ toast("Cette liste est vide."); return false; }
+  const cur = PRE[d.date] || [];
+  let ajoutes = 0;
+  d.items.forEach(it => {
+    const v = cur.filter(x => x.id === it.id)[0];
+    if(v){ if(it.pris && !v.pris) v.pris = it.pris; if(it.fait) v.fait = true; }
+    else { cur.push(it); ajoutes++; }
+  });
+  PRE[d.date] = cur;
+  preSave();
+  PREP.date = d.date;
+  renderPre();
+  toast(ajoutes ? (ajoutes + " arrêt(s) préparé(s) importé(s).") : "Liste déjà à jour.");
+  return true;
+}
+function preNb(iso){
+  return preJour(iso || todayISO()).filter(it => !it.fait).length;
+}
+function openPre(iso){
+  PREP.mode = false;
+  PREP.date = iso || PREP.date || todayISO();
+  if($("preDate")) $("preDate").value = PREP.date;
+  renderPre();
+  go("pre");
+}
+function preHeure(){
+  const v = ($("preHeure").value || "").trim();
+  return /^\d{1,2}:\d{2}$/.test(v) ? v : "";
+}
+function renderPre(){
+  if(!$("preList")) return;
+  const d = PREP.date || todayISO();
+  if($("preDate")) $("preDate").value = d;
+  $("preOwner").hidden = !RESP;
+  $("preSend").hidden = !RESP;
+  const items = preJour(d);
+  const host = $("preList");
+  host.innerHTML = "";
+  $("preCount").textContent = items.length ? items.length + " arrêt(s) préparé(s)" : "";
+  if(!items.length){
+    host.innerHTML = '<div class="empty">Aucun arrêt préparé pour cette date.<br>' +
+      (RESP ? "Choisissez la machine, la panne et l'heure, puis « Ajouter à la liste »."
+            : "Le responsable envoie la liste par WhatsApp : « Coller la liste » ci-dessous.") + '</div>';
+  } else {
+    items.forEach((it, i) => {
+      const b = document.createElement("div");
+      b.className = "rec";
+      const qui = it.fait
+        ? ("Enregistré" + (it.duree ? " · " + durTxt(it.duree) : "") + (it.pris && it.pris.par ? " par " + esc(it.pris.par) : ""))
+        : (it.pris ? ("Pris par " + esc(it.pris.par || "un technicien")) : "À prendre");
+      b.innerHTML =
+        '<div class="l1"><span>' + esc(it.debut || "--:--") + ' — ' + esc(it.machine) + '</span>' +
+        '<span class="tm">' + (it.fait ? "noté" : "") + '</span></div>' +
+        '<div class="l2">' + esc(it.panne) + (it.ligne ? ' — ' + esc(it.ligne) : '') + '</div>' +
+        '<div class="l2">' + esc(qui) + (it.fait ? " · déjà dans une fiche" : "") + '</div>';
+      const bar = document.createElement("div");
+      bar.className = "l3";
+      const idx = (F && F.entries) ? F.entries.map(function(e){ return e.preId; }).indexOf(it.id) : -1;
+      if(!it.fait){
+        const bp = document.createElement("button");
+        bp.textContent = it.pris && it.pris.par !== ((MOI && MOI.nom) || "") && !RESP ? "Pris" : "Enregistrer";
+        bp.onclick = () => preEnregistrer(i);
+        bar.appendChild(bp);
+      } else {
+        const ok = document.createElement("button");
+        ok.textContent = "Compléter";
+        ok.onclick = () => preCompleter(it, idx);
+        bar.appendChild(ok);
+      }
+      if(RESP){
+        const bx = document.createElement("button");
+        bx.className = "del"; bx.textContent = "Suppr.";
+        bx.onclick = () => {
+          if(!confirm("Retirer cet arrêt de la liste ?")) return;
+          items.splice(i, 1); PRE[d] = items; preSave(); renderPre();
+        };
+        bar.appendChild(bx);
+      }
+      if(bar.children.length) b.appendChild(bar);
+      host.appendChild(b);
+    });
+  }
+  const jour = preJour(d);
+  $("preFoot").textContent = jour.length
+    ? (jour.filter(x => x.fait).length + " déjà noté(s), " + jour.filter(x => !x.fait).length + " à prendre.")
+    : "";
+}
+/* un geste : l'arret prepare est enregistre dans la fiche, fin = maintenant, PDR = 0 */
+function preEnregistrer(i){
+  const d = PREP.date || todayISO();
+  const it = preJour(d)[i];
+  if(!it) return;
+  if(it.fait){ toast("Cet arrêt est déjà enregistré."); return; }
+  if(it.pris && it.pris.par !== ((MOI && MOI.nom) || "") && !RESP){
+    toast("Déjà pris par " + (it.pris.par || "un collègue") + ".");
+    return;
+  }
+  if(!F){
+    PRE_ATTENTE = { date:d, i:i };
+    toast("Choisissez le poste : l'arrêt s'enregistre juste après.");
+    openStart();
+    return;
+  }
+  prePoser(it, d);
+}
+function prePoser(it, d){
+  if(!F || !it) return;
+  const fin = nowHM();
+  const e = { debut:it.debut || "", fin:fin, duree:durMin(it.debut, fin),
+              ligne:it.ligne || "", machine:it.machine, panne:it.panne, panneNouvelle:false,
+              travail:"", pieces:"0", photos:[], techs:fTechs(F).slice(), preId:it.id };
+  F.entries.push(e);
+  it.pris = { par:(MOI && MOI.nom) || "technicien", at:new Date().toISOString() };
+  it.fait = true;
+  it.duree = e.duree;
+  preSave();
+  saveDraft();
+  renderFiche();
+  setStack(["home","fiche"], "fiche");
+  toast("Arrêt enregistré (" + durTxt(e.duree) + "). Complétez le travail quand vous voulez.");
+  PRE_ATTENTE = null;
+}
+function preCompleter(it, idx){
+  if(idx >= 0 && F){ editEntry(idx); return; }
+  toast("Cet arrêt est dans une fiche terminée : ouvrez-la dans le registre pour le compléter.");
+}
+function preFait(id, dateIso){
+  if(!id) return;
+  const d = dateIso || todayISO();
+  const it = (PRE[d] || []).filter(x => x.id === id)[0];
+  if(it){ it.fait = true; preSave(); }
+}
+
+/* ---- écran : boutons ---- */
+$("btnPreAdd").onclick = () => {
+  if(!PREP.machine){ toast("Choisissez la machine."); return; }
+  if(!PREP.panne){ toast("Choisissez la panne."); return; }
+  const h = preHeure();
+  if(!h){ toast("Entrez l'heure de début (par exemple 23:10)."); $("preHeure").focus(); return; }
+  const d = PREP.date || todayISO();
+  const it = { machine:PREP.machine, panne:PREP.panne, debut:h, ligne:"", pris:null, fait:false };
+  it.id = preId(it, d);
+  const list = PRE[d] || [];
+  if(list.some(x => x.id === it.id)){ toast("Cet arrêt est déjà dans la liste."); return; }
+  list.push(it);
+  PRE[d] = list;
+  preSave();
+  PREP.machine = null; PREP.panne = null;
+  $("preHeure").value = "";
+  $("preRecap").textContent = "Machine et panne à choisir.";
+  renderPre();
+  toast("Arrêt ajouté à la liste.");
+};
+$("preDate").addEventListener("change", () => { PREP.date = $("preDate").value || todayISO(); renderPre(); });
+$("preMachBtn").onclick = () => { PREP.mode = true; go("machine"); };
+$("prePanneBtn").onclick = () => {
+  if(!PREP.machine){ toast("Choisissez d'abord la machine."); return; }
+  PREP.mode = true; openFaults();
+};
+$("preNow").onclick = () => { $("preHeure").value = nowHM(); };
+$("preRecap").textContent = "Machine et panne à choisir.";
+
+function preRecap(){
+  if(!$("preRecap")) return;
+  $("preRecap").innerHTML = "Machine : <b>" + esc(PREP.machine || "—") + "</b><br>Panne : <b>" + esc(PREP.panne || "—") + "</b>";
+}
+
+/* partage / copie / fichier */
+$("btnPreShare").onclick = async () => {
+  const d = PREP.date || todayISO();
+  const txt = preTxt(d);
+  if(preJour(d).length === 0){ toast("La liste est vide."); return; }
+  try{
+    if(navigator.share){
+      await navigator.share({ text:txt, title:"Arrêts préparés " + isoToFR(d) });
+      return;
+    }
+  }catch(e){ if(e && e.name === "AbortError") return; }
+  try{ await navigator.clipboard.writeText(txt); toast("Liste copiée : collez-la dans WhatsApp."); }
+  catch(e){ $("prePaste").value = txt; toast("Copie impossible : le texte est dans la case, copiez-le à la main."); }
+};
+$("btnPreCopy").onclick = async () => {
+  const txt = preTxt(PREP.date || todayISO());
+  try{ await navigator.clipboard.writeText(txt); toast("Liste copiée."); }
+  catch(e){ $("prePaste").value = txt; toast("Copie impossible : le texte est dans la case."); }
+};
+$("btnPreFile").onclick = () => {
+  const d = PREP.date || todayISO();
+  const name = "Arrets_prepares_" + d + ".txt";
+  download(name, preTxt(d), "text/plain");
+  toast("Fichier " + name + " enregistré.");
+};
+/* import : un geste, depuis le presse-papier (message WhatsApp copié) */
+$("btnPrePaste").onclick = async () => {
+  let txt = "";
+  try{ txt = await navigator.clipboard.readText(); }catch(e){ txt = ""; }
+  if(!txt || txt.indexOf("OJO-ARRETS") < 0){
+    $("preImportBox").hidden = false;
+    $("prePaste").focus();
+    toast("Copiez d'abord le message du responsable, ou collez-le dans la case.");
+    return;
+  }
+  if(preImport(txt)) $("preImportBox").hidden = true;
+};
+$("btnPreImportTxt").onclick = () => {
+  const v = $("prePaste").value;
+  if(!v.trim()){ toast("Collez la liste dans la case."); return; }
+  if(preImport(v)){ $("prePaste").value = ""; $("preImportBox").hidden = true; }
+};
+$("preFileIn").addEventListener("change", e => {
+  const f = e.target.files && e.target.files[0];
+  if(!f) return;
+  const rd = new FileReader();
+  rd.onload = () => { preImport(String(rd.result || "")); e.target.value = ""; };
+  rd.readAsText(f);
+});
+$("btnPrePickFile").onclick = () => $("preFileIn").click();
 
 </script>
 </body>
