@@ -425,6 +425,8 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
 <section class="screen" id="s-start">
   <div class="sec">
     <div class="h" id="startHead">Nouvelle fiche de poste</div>
+    <div class="hint" id="startMoi" style="margin-bottom:10px"></div>
+    <div class="warnline" id="startWarn" hidden style="margin-bottom:10px"></div>
 
     <label class="lb" for="fDate">Date</label>
     <input type="date" id="fDate">
@@ -801,7 +803,18 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <button class="btn primary" id="btnMoiOk" style="margin-top:12px">Valider</button>
     <div class="hint" id="moiErr" style="color:var(--rouge); margin-top:10px"></div>
     <div class="hint" id="moiFoot" style="margin-top:18px"></div>
-    <button class="btn sm" id="btnMoiLater" style="margin-top:18px; justify-content:center">Plus tard</button>
+  </div>
+</section>
+
+<!-- ============ QUI UTILISE CE TELEPHONE ============ -->
+<section class="screen" id="s-qui">
+  <div class="sec">
+    <div class="h">Qui utilise ce téléphone ?</div>
+    <div class="hint" style="margin-bottom:12px">Le nom choisi s'écrit sur toutes les fiches enregistrées
+    sur ce téléphone. Cette étape ne se saute pas : un nom faux fausse tout le tableau de bord.</div>
+    <div class="tgrid" id="quiGrid"></div>
+    <div class="hint" style="margin-top:14px">Votre nom n'est pas dans la liste ? Demandez au responsable
+    maintenance : il vous donnera votre code.</div>
   </div>
 </section>
 
@@ -1680,10 +1693,11 @@ const TITLES = {
   pre:"Arrêts préparés",
   taches:"Travaux CIP / Ligne OFF", travail:"Travail CIP / Ligne OFF",
   close:"Clôture", preview:"Fiche de poste", list:"Registre", code:"Mode responsable", aide:"Aide et diagnostic",
-  moi:"Technicien de ce téléphone", choice:"Choisir", dash:"Tableau de bord", jour:"Journée",
+  moi:"Technicien de ce téléphone", qui:"Qui utilise ce téléphone ?", choice:"Choisir", dash:"Tableau de bord", jour:"Journée",
   mag:"Magasin — PDR"
 };
 function go(s, push){
+  if(!MOI || !MOI.nom) s = "qui";     /* pas de nom sur ce telephone : rien d'autre ne s'ouvre */
   if(s === "dash" && !RESP) return;   /* tableau de bord : responsable seulement */
   if(s === "jour" && !RESP) return;   /* detail d'une journee : responsable seulement */
   if(s === "mag" && !MAG) return;     /* magasin : code magasin seulement */
@@ -1779,7 +1793,9 @@ function renderMoiLine(){
   const l = $("moiLine"), b = $("btnMoiChange");
   if(!l) return;
   if(MOI && MOI.nom){
-    l.innerHTML = "Bonjour <b>" + esc(nomCourt(MOI.nom)) + "</b>.<br><span class=\"hint\" style=\"display:inline\">Les fiches et les arrêts portent votre nom ; vous pouvez ajouter un collègue.</span>";
+    l.innerHTML = "Bonjour <b>" + esc(nomCourt(MOI.nom)) + "</b>.<br>" +
+      "<span class=\"hint\" style=\"display:inline\">Ce téléphone est au nom de <b>" + esc(nomCourt(MOI.nom)) +
+      "</b> : les fiches et les arrêts enregistrés ici portent ce nom. Vous pouvez ajouter un collègue sur une fiche.</span>";
     b.textContent = "Changer de technicien";
   } else {
     l.innerHTML = "Aucun code entré.<br><span class=\"hint\" style=\"display:inline\">Sans code, il faut choisir les noms à chaque fiche.</span>";
@@ -1842,14 +1858,41 @@ function openStart(edit){
   markPoste();
   pickFiche.set(startEdit ? fTechs(F).slice()
     : (MOI && MOI.nom ? [MOI.nom] : (SET.techs && SET.techs.length ? SET.techs : (SET.tech ? [SET.tech] : []))));
+  if($("startMoi")) $("startMoi").innerHTML = (MOI && MOI.nom)
+    ? "Fiche au nom de <b>" + esc(nomCourt(MOI.nom)) + "</b> — c'est le nom de ce téléphone."
+    : "";
+  majStartWarn();
+  if(typeof pubCharger === "function") pubCharger(true, true).then(majStartWarn);
   go("start");
 }
 function markPoste(){
   document.querySelectorAll("[data-poste]").forEach(b => b.classList.toggle("sel", b.dataset.poste === selPoste));
 }
 document.querySelectorAll("[data-poste]").forEach(b => {
-  b.onclick = () => { selPoste = b.dataset.poste; markPoste(); };
+  b.onclick = () => { selPoste = b.dataset.poste; markPoste(); majStartWarn(); };
 });
+$("fDate").addEventListener("change", () => majStartWarn());
+/* une fiche au meme nom, meme jour, meme poste, deja publiee par un autre telephone */
+function doublonPoste(date, poste){
+  if(!MOI || !MOI.nom || !date || !poste) return "";
+  const moi = sansAccent(MOI.nom).toLowerCase();
+  const liste = (typeof pubFiches === "function") ? pubFiches() : [];
+  const trouve = liste.filter(o => {
+    const f = o.f || {};
+    if((f.date || "") !== date || (f.poste || "") !== poste) return false;
+    return (f.techs || []).some(n => sansAccent(String(n)).toLowerCase() === moi);
+  });
+  if(!trouve.length) return "";
+  return "Attention : une fiche au nom de " + nomCourt(MOI.nom) + " pour ce poste existe déjà sur le téléphone de " +
+    (trouve[0].src || "un autre appareil") + ". Vérifiez que ce n'est pas le même poste avant de continuer.";
+}
+function majStartWarn(){
+  const w = $("startWarn");
+  if(!w) return;
+  const txt = doublonPoste($("fDate") ? ($("fDate").value || todayISO()) : todayISO(), selPoste);
+  w.hidden = !txt;
+  w.textContent = txt;
+}
 $("btnStart").onclick = () => {
   const date = $("fDate").value || todayISO();
   const techs = pickFiche.get();
@@ -1891,6 +1934,7 @@ function renderFiche(){
     '<div class="r"><span class="k">Poste</span><span class="v">' + esc(F.poste) +
       '<button class="lnk" id="btnEditFicheHead">Modifier</button></span></div>' +
     '<div class="r"><span class="k">Technicien(s)</span><span class="v">' + esc(techTxt(fTechs(F))) + '</span></div>' +
+    '<div class="r"><span class="k">Ce téléphone</span><span class="v">' + esc(MOI && MOI.nom ? nomCourt(MOI.nom) : "—") + '</span></div>' +
     (F.modifs && F.modifs.length ? '<div class="d-mod">Corrigée : ' + esc(atTxt(F.modifs[F.modifs.length-1].at)) +
       ' par ' + esc(nomAff(F.modifs[F.modifs.length-1].by)) + '</div>' : '');
   const ebh = $("btnEditFicheHead");
@@ -3953,14 +3997,35 @@ function renderMoi(){
   $("moiErr").textContent = "";
   $("moiCode").value = "";
 }
+function renderQui(){
+  const host = $("quiGrid");
+  if(!host) return;
+  host.innerHTML = "";
+  TECHS.forEach(nom => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "tname";
+    b.textContent = nomCourt(nom);
+    b.onclick = () => { if(applyMoi(nom)) setStack(["home"], "home"); };
+    host.appendChild(b);
+  });
+}
+function openQui(){
+  renderQui();
+  setStack(["qui"], "qui");
+}
 function openMoi(from){
   moiFrom = (screen === "moi") ? moiFrom : (from || screen || "home");
   renderMoi();
   if(stack[stack.length - 1] !== "moi") stack.push("moi");
   go("moi", false);
 }
-function applyMoi(nom){
+function applyMoi(nom, sansDemande){
   const avant = MOI && MOI.nom ? MOI.nom : "";
+  if(avant && avant !== nom && !sansDemande){
+    if(!confirm("Changer le nom de ce téléphone ?\n\n" + avant + "  ->  " + nom +
+      "\n\nLes fiches déjà enregistrées gardent le nom de leur auteur ; seules les nouvelles porteront " + nom + ".")) return false;
+  }
   MOI = { nom: nom, at: Date.now() };
   lsSet(K_MOI, MOI);
   if(avant !== nom){
@@ -3971,22 +4036,11 @@ function applyMoi(nom){
   toast("Bonjour " + nomCourt(nom) + ".");
   const dest = moiFrom || "home";
   moiFrom = "home";
-  if(stack[stack.length - 1] === "moi") stack.pop();
-  if(screen === "moi"){
-    if(stack[stack.length - 1] !== dest) stack = [dest];
-    go(dest, false);
-  }
+  if(screen === "moi" || screen === "qui") setStack([dest], dest);
+  return true;
 }
 $("btnMoiChange").onclick = () => openMoi("home");
-$("btnMoiLater").onclick = () => {
-  const dest = moiFrom || "home";
-  moiFrom = "home";
-  if(stack[stack.length - 1] === "moi") stack.pop();
-  if(screen === "moi"){
-    if(stack[stack.length - 1] !== dest) stack = [dest];
-    go(dest, false);
-  }
-};
+/* le bouton "Plus tard" n'existe plus : sans nom, pas de fiche */
 $("btnMoiOk").onclick = async () => {
   const v = $("moiCode").value.trim();
   if(!v){ $("moiErr").textContent = "Entrez votre code."; return; }
@@ -5088,7 +5142,7 @@ $("btnDash").onclick = async () => {
   if(typeof syncLire === "function") syncLire(true);
   envBanner();
   initHorsLigne();
-  if(!MOI || !MOI.nom){ openMoi("home"); } else { go("home"); }
+  if(!MOI || !MOI.nom){ openQui(); } else { go("home"); }
   window.addEventListener("resize", () => { if(screen === "close" && F) resetSig(F.visa); });
 })();
 
@@ -5956,8 +6010,8 @@ async function pubIndexer(){
     return put.ok;
   }catch(e){ return false; }
 }
-async function pubCharger(silencieux){
-  if(PUB_LECT) return pubDist();
+async function pubCharger(silencieux, force){
+  if(PUB_LECT && !force) return pubDist();
   PUB_LECT = true;
   const liste = await pubListerFiches();
   const noms = liste.ok ? liste.noms : null;
@@ -5995,6 +6049,10 @@ function pubLien(){
   });
   let fait = false;
   if(q.t && q.t.length >= 8){ SYNC.token = q.t.trim(); lsSet(K_SYNC, SYNC); fait = true; }
+  if(q.t && !q.n){
+    /* lien de preparation sans nom : ce telephone doit dire a qui il est */
+    MOI = null; lsDel(K_MOI); fait = true;
+  }
   if(q.n){
     const nom = q.n.trim();
     const connu = TECHS.filter(t => String(t).toLowerCase() === nom.toLowerCase() ||
@@ -6005,6 +6063,7 @@ function pubLien(){
   if(fait){
     try{ history.replaceState(null, "", location.pathname + location.search); }catch(e){}
     toast("Téléphone préparé : les fiches se publient toutes seules.");
+    if(!MOI || !MOI.nom) openQui();
   }
   return fait;
 }
