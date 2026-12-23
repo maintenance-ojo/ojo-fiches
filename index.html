@@ -876,6 +876,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
 <section class="screen" id="s-preview">
   <div id="previewWarn" class="warnbar" hidden style="margin-bottom:10px">Cette fiche n'est pas enregistrée dans le téléphone. Envoyez-la maintenant.</div>
   <div id="previewLock" class="warnline" hidden></div>
+  <div id="previewImp" class="warnline" hidden style="background:#f4f6f4; border-color:#cfdcd4; color:#20452f"></div>
   <div id="paper"></div>
   <div class="sec" style="margin-top:12px">
     <button class="btn primary" id="btnPdf">Envoyer le PDF</button>
@@ -891,6 +892,11 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
 
 <!-- ============ REGISTRE ============ -->
 <section class="screen" id="s-list">
+  <div class="sec" id="techSelBox" hidden>
+    <div class="h">Voir les fiches d'un technicien</div>
+    <div id="techSel" style="display:flex; flex-wrap:wrap; gap:6px"></div>
+    <div class="hint" id="techSelFoot"></div>
+  </div>
   <div class="sec">
     <div class="h">Fiches terminées <span id="listCount"></span></div>
     <div id="recList"></div>
@@ -3250,6 +3256,15 @@ async function preparePdf(f){
 }
 function renderPreview(f, from){
   previewFrom = from || "save";
+  if($("previewImp")){
+    if(f && f.imp){
+      const np = (f.entries || []).reduce((a, e) => a + (+e.nph || 0), 0);
+      $("previewImp").hidden = false;
+      $("previewImp").innerHTML = "Fiche enregistrée sur le téléphone de <b>" +
+        esc(nomAff(f.impTech) || f.impTech || "") + "</b> : lecture seule, elle se corrige sur son téléphone." +
+        (np ? " <b>" + np + " photo(s)</b> restent sur son téléphone." : "");
+    } else $("previewImp").hidden = true;
+  }
   $("previewWarn").hidden = storeOK;
   if(!storeOK) $("previewWarn").textContent = "Rien n'est gardé sur ce téléphone. Envoyez le PDF maintenant, avant de fermer la page.";
   $("paper").innerHTML = ficheHTML(f);
@@ -3271,7 +3286,9 @@ function majPreviewEtat(f){
   const lk = $("previewLock");
   if(lk){
     let txt = "";
-    if(!ok && estMon(f)){
+    if(f && f.imp){
+      txt = "";                      /* fiche recue : la banniere au-dessus dit deja tout */
+    } else if(!ok && estMon(f)){
       txt = "Correction possible pendant 24 h après la fiche. Passé ce délai, seul le responsable peut la corriger.";
     } else if(!ok){
       txt = "Cette fiche n'est pas la vôtre : seul son technicien, pendant 24 h, ou le responsable peut la corriger.";
@@ -3422,15 +3439,46 @@ function fallbackCopy(txt, done){
 /* ============================================================
    REGISTRE + EXPORTS
    ============================================================ */
+let FILTRE_TECH = "";          /* vue du responsable : les fiches d'un seul technicien */
+function techProprietaire(f){
+  if(f && f.imp) return (f.impTech || "Autre téléphone");
+  return (MOI && MOI.nom) ? MOI.nom : "Ce téléphone";
+}
+function renderTechSel(){
+  const box = $("techSelBox"), host = $("techSel");
+  if(!box || !host) return;
+  if(!RESP){ FILTRE_TECH = ""; box.hidden = true; return; }
+  box.hidden = false;
+  const par = {};
+  FICHES.forEach(f => { const k = techProprietaire(f); par[k] = (par[k] || 0) + 1; });
+  if(FILTRE_TECH && par[FILTRE_TECH] === undefined) FILTRE_TECH = "";
+  host.innerHTML = "";
+  const mk = (label, val, n) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "tname" + (FILTRE_TECH === val ? " sel" : "");
+    b.textContent = label + (n ? " " + n : "");
+    b.onclick = () => { FILTRE_TECH = val; renderList(); };
+    host.appendChild(b);
+  };
+  mk("Tous", "", FICHES.length);
+  Object.keys(par).sort().forEach(k => mk(nomCourt(k), k, par[k]));
+  if($("techSelFoot")) $("techSelFoot").textContent = Object.keys(par).length > 1
+    ? "Ce que chaque technicien a enregistré sur son téléphone. Lecture seule : une fiche se corrige sur son téléphone."
+    : "Ce que ce technicien a enregistré sur son téléphone. Lecture seule.";
+}
 function renderList(){
   const host = $("recList");
   host.innerHTML = "";
-  $("listCount").textContent = FICHES.length + (FICHES.length > 1 ? " fiches" : " fiche");
-  if(!FICHES.length){
-    host.innerHTML = '<div class="empty">Aucune fiche terminée pour le moment.' +
-      (RESP ? '<br>Sur cet appareil, touchez « Charger les fiches des autres téléphones ».' : '') + '</div>';
+  renderTechSel();
+  const liste = FILTRE_TECH ? FICHES.filter(f => techProprietaire(f) === FILTRE_TECH) : FICHES;
+  $("listCount").textContent = liste.length + (liste.length > 1 ? " fiches" : " fiche");
+  if(!liste.length){
+    host.innerHTML = '<div class="empty">' + (FILTRE_TECH
+      ? "Aucune fiche pour ce technicien." : "Aucune fiche terminée pour le moment.") +
+      (RESP && !FILTRE_TECH ? '<br>Sur cet appareil, touchez « Charger les fiches des autres téléphones ».' : '') + '</div>';
   } else {
-    FICHES.slice().reverse().forEach(f => {
+    liste.slice().reverse().forEach(f => {
       const d = document.createElement("div");
       d.className = "rec";
       d.innerHTML =
@@ -3463,7 +3511,8 @@ function renderList(){
     });
   }
   const ko = Math.round(new Blob([JSON.stringify(FICHES)]).size / 1024);
-  $("listFoot").textContent = FICHES.length + " fiche(s) · environ " + ko + " Ko utilisés dans le téléphone.";
+  $("listFoot").textContent = (FILTRE_TECH ? liste.length + " fiche(s) affichée(s) · " : "") +
+    FICHES.length + " fiche(s) · environ " + ko + " Ko utilisés dans le téléphone.";
   /* le bouton Suppr. n'existe pas hors mode responsable : on dit où l'ouvrir */
   if($("listLock")) $("listLock").hidden = RESP || !FICHES.length;
   if($("btnImpLoad")) $("btnImpLoad").hidden = !RESP;
@@ -5263,7 +5312,10 @@ function pubE(e){
            duree:(e.duree === null || e.duree === undefined) ? null : e.duree,
            machine:(e.machine || ""), panne:(e.panne || ""), ligne:(e.ligne || ""),
            rep:(e.rep || ""), type:(e.type || ""), cause:(e.cause || ""), action:(e.action || ""),
+           prio:(e.prio || ""), remise:(e.remise || ""), essai:(e.essai || ""),
            travail:String(e.travail || "").slice(0, 400), pieces:String(e.pieces || "").slice(0, 300),
+           obs:String(e.obs || "").slice(0, 300),
+           nph:((e.photos || []).length),
            techs:fTechs(e).slice() };
 }
 function pubFiche(f){
@@ -5603,8 +5655,9 @@ function impFiche(f, tech){
     duree:(e.duree === null || e.duree === undefined) ? null : e.duree,
     ligne:(e.ligne || ""), machine:(e.machine || ""), panne:(e.panne || ""),
     panneNouvelle:false, travail:(e.travail || ""), pdr:[], pieces:(e.pieces || ""),
-    type:(e.type || ""), prio:"", cause:(e.cause || ""), action:(e.action || ""),
-    rep:(e.rep || ""), remise:"", essai:"", obs:"", photos:[], techs:(e.techs || [])
+    type:(e.type || ""), prio:(e.prio || ""), cause:(e.cause || ""), action:(e.action || ""),
+    rep:(e.rep || ""), remise:(e.remise || ""), essai:(e.essai || ""),
+    obs:(e.obs || ""), photos:[], nph:(+e.nph || 0), techs:(e.techs || [])
   }));
   const techs = Array.isArray(f.techs) ? f.techs.slice() : [];
   return { id:(f.id || ""), date:(f.date || ""), poste:(f.poste || ""),
