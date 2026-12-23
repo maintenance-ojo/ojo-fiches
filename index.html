@@ -440,6 +440,13 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
       <div class="h">Autre machine</div>
       <div id="otherList"></div>
     </div>
+    <button class="btn" id="btnNewMach" style="margin-top:10px">La machine n'est pas dans la liste</button>
+    <div id="newMachBox" hidden style="margin-top:10px">
+      <label class="lb" for="newMachInput">Nom de la machine</label>
+      <input type="text" id="newMachInput" placeholder="Ex. : Étiqueteuse Ligne 2" autocomplete="off">
+      <button class="btn primary" id="btnSaveNewMach" style="margin-top:10px">Utiliser cette machine</button>
+      <div class="hint">Elle restera dans la liste pour les prochaines fois, sur ce téléphone.</div>
+    </div>
   </div>
 </section>
 
@@ -1122,6 +1129,7 @@ function fTechs(o){ return (o && Array.isArray(o.techs) && o.techs.length) ? o.t
    STOCKAGE
    ============================================================ */
 const K_F = "ojo.fp.v4", K_CUST = "ojo.faults.v1", K_SET = "ojo.set.v1", K_DRAFT = "ojo.fp.draft.v4";
+const K_MACH = "ojo.mach.v1";
 let storeOK = true;
 const K_MOI = "ojo.moi.v1", K_MOI_LOG = "ojo.moi.log.v1";
 let MOI = lsGet(K_MOI, null);   /* { nom, at } : technicien de ce téléphone */
@@ -2055,6 +2063,7 @@ function downloadBlob(bytes, name){
    ============================================================ */
 function keyOf(m){ return MACHINE_KEY[m] || m; }
 
+let MACH = lsGet(K_MACH, []);   /* machines ajoutees par le responsable ou le technicien */
 function renderMachines(){
   const fill = (list, host) => {
     host.innerHTML = "";
@@ -2068,8 +2077,25 @@ function renderMachines(){
     });
   };
   fill(MACHINES_MAIN, $("machineList"));
-  fill(MACHINES_OTHER, $("otherList"));
+  fill(MACHINES_OTHER.concat(MACH), $("otherList"));
 }
+$("btnNewMach").onclick = () => { $("newMachBox").hidden = false; $("newMachInput").focus(); };
+$("btnSaveNewMach").onclick = () => {
+  const v = $("newMachInput").value.trim();
+  if(v.length < 3){ toast("Écrivez le nom de la machine (3 lettres minimum)."); return; }
+  const toutes = MACHINES_MAIN.concat(MACHINES_OTHER, MACH);
+  const connue = toutes.filter(x => x.toLowerCase() === v.toLowerCase())[0];
+  let nom = connue;
+  if(!nom){
+    nom = v;
+    MACH.push(nom);
+    lsSet(K_MACH, MACH);
+    renderMachines();
+  }
+  $("newMachInput").value = "";
+  $("newMachBox").hidden = true;
+  pickMachine(nom);
+};
 function renderMachineSel(){
   const on = !!(cur && cur.ligne);
   $("machineBlock").hidden = !on;
@@ -2105,6 +2131,7 @@ function pickMachine(m){
     PREP.mode = false; preRecap(); renderPre(); go("pre", false);
     return;
   }
+  if(!cur) return;
   cur.machine = m;
   cur.panne = null; cur.panneNouvelle = false;
   openFaults();
@@ -2925,7 +2952,7 @@ $("btnBackup").onclick = () => {
   });
   FICHES.forEach(f => { (f.entries || []).forEach(add); (f.travaux || []).forEach(add); });
   const data = { app:"OJO fiches de poste", v:5, date:new Date().toISOString(),
-                 fiches:FICHES, faults:CUSTOM, set:SET, photos:photos };
+                 fiches:FICHES, faults:CUSTOM, machines:MACH, set:SET, photos:photos };
   const txt = JSON.stringify(data);
   const mo = Math.round(txt.length / 10485.76) / 100;
   if(mo > 12 && !confirm("La sauvegarde fait environ " + mo + " Mo, photos comprises.\nLe téléchargement peut être long. Continuer ?")) return;
@@ -2946,6 +2973,12 @@ $("fRestore").addEventListener("change", e => {
       (data.faults || []).forEach(cf => {
         if(!CUSTOM.some(x => x.m === cf.m && x.l === cf.l)) CUSTOM.push(cf);
       });
+      (data.machines || []).forEach(m => {
+        if(typeof m === "string" && m.trim() && MACH.indexOf(m) < 0 &&
+           MACHINES_MAIN.indexOf(m) < 0 && MACHINES_OTHER.indexOf(m) < 0) MACH.push(m);
+      });
+      lsSet(K_MACH, MACH);
+      renderMachines();
       const ph = data.photos || {};
       let np = 0;
       Object.keys(ph).forEach(id => {
@@ -3665,6 +3698,21 @@ function preImport(txt){
     else { cur.push(it); ajoutes++; }
   });
   PRE[d.date] = cur;
+  /* les machines et les pannes inconnues de ce telephone sont ajoutees, pour la prochaine fois */
+  let machAjoutees = 0, panneAjoutees = 0;
+  d.items.forEach(it => {
+    const connues = MACHINES_MAIN.concat(MACHINES_OTHER, MACH);
+    if(connues.map(x => x.toLowerCase()).indexOf(it.machine.toLowerCase()) < 0){
+      MACH.push(it.machine); machAjoutees++;
+    }
+    const k = keyOf(it.machine);
+    const deja = FAULTS.some(f => f.m === k && f.l.toLowerCase() === it.panne.toLowerCase())
+              || CUSTOM.some(f => f.m === k && f.l.toLowerCase() === it.panne.toLowerCase());
+    if(!deja){ CUSTOM.push({ m:k, l:it.panne, d:todayISO() }); panneAjoutees++; }
+  });
+  if(machAjoutees) lsSet(K_MACH, MACH);
+  if(panneAjoutees) lsSet(K_CUST, CUSTOM);
+  if(machAjoutees || panneAjoutees) renderMachines();
   preSave();
   PREP.date = d.date;
   renderPre();
