@@ -1824,7 +1824,7 @@ let REMISE_ACTIVE = false;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "62";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "63";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -4839,6 +4839,39 @@ function tachesInit(){
 let TACHES_L = tachesInit();
 let TACHES_LIGNE = "";           /* "" tant qu'on ne sait pas sur quelle ligne il est */
 let TACHES_MACH = "";            /* machine choisie dans l'arrêt : "" = toute la liste */
+/* libellés ajoutés automatiquement depuis le travail libre d'un technicien */
+const K_TACHES_AJOUT = "ojo.taches.ajout.v1";
+let TACHES_AJOUT = lsGet(K_TACHES_AJOUT, {});
+if(!TACHES_AJOUT || typeof TACHES_AJOUT !== "object" || Array.isArray(TACHES_AJOUT)) TACHES_AJOUT = {};
+function normLabel(x){
+  return String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+}
+function ligneDuTravail(){
+  if(F && F.ligne) return String(F.ligne);
+  const c = {};
+  ((F && F.entries) || []).forEach(e => { if(e && e.ligne) c[e.ligne] = (c[e.ligne] || 0) + 1; });
+  const k = Object.keys(c).sort((a, b) => c[b] - c[a])[0];
+  return k || (SET && SET.ligne) || TACHES_LIGNE || "";
+}
+/* le travail libre entre dans la liste de la ligne et de la machine de la fiche */
+function ajouterTravailListe(machine, libelle, ligne){
+  const ligneT = (LIGNES_T.indexOf(ligne) >= 0) ? ligne : ligneDuTravail();
+  if(!ligneT) return "";
+  const brut = String(libelle || "").trim();
+  if(brut.length < 3) return "";
+  const pref = normLabel(machine);
+  const label = (machine && normLabel(brut).indexOf(pref + " :") !== 0) ? (machine + " : " + brut) : brut;
+  const lst = Array.isArray(TACHES_L[ligneT]) ? TACHES_L[ligneT] : (TACHES_L[ligneT] = []);
+  if(lst.some(x => normLabel(x) === normLabel(label))) return "";
+  lst.push(label);
+  TACHES_OK = true;
+  tachesSauver();
+  TACHES_AJOUT[normLabel(label)] = { by:(MOI && MOI.nom) || "", at:new Date().toISOString(), ligne:ligneT };
+  lsSet(K_TACHES_AJOUT, TACHES_AJOUT);
+  tacheJrnLog("ajoute", ligneT, "", label);
+  tachesPublier(true);
+  return label;
+}
 /* la machine qui cadre la fiche en cours : celle de l'arrêt, ou celle du travail CIP */
 function contexteTaches(){
   if(!F) return "";
@@ -5009,7 +5042,9 @@ function renderTaches(){
     } else {
       const d = document.createElement("div");
       d.className = "trow";
-      d.innerHTML = '<div class="tl">' + esc(t) + '</div>';
+      const aj = TACHES_AJOUT[normLabel(t)];
+      d.innerHTML = '<div class="tl">' + esc(t) + (aj ? '<div class="hint" style="margin-top:4px">ajouté par un technicien' +
+        (aj.by ? " (" + esc(nomCourt(aj.by)) + ")" : "") + (aj.at ? " · " + esc(atTxt(aj.at)) : "") + '</div>' : '') + '</div>';
       const bar = document.createElement("div");
       bar.className = "ta";
       const bRen = document.createElement("button"); bRen.textContent = "Renommer";
@@ -5215,6 +5250,13 @@ $("btnDelTrav").onclick = () => {
   renderFiche();
   setStack(["home","fiche"], "fiche");
 };
+function mSelTravail(){
+  const v = ($("tLibreMach") && !$("travLibreBox").hidden) ? String($("tLibreMach").value || "").trim() : "";
+  if(v) return v;
+  const w = ($("tMachSel") && $("travMachBox") && !$("travMachBox").hidden) ? String($("tMachSel").value || "").trim() : "";
+  if(w) return w;
+  return (F && (F.mode || "arret") === "arret" && F.machine) ? String(F.machine) : "";
+}
 function saveTravail(){
   if(!F) return;
   let LIBRE = false;
@@ -5233,7 +5275,12 @@ function saveTravail(){
   if(!refusHorsPoste(controleHoraires(F && F.poste, deb, fin), "ce travail")) return;
   const t = { tache:tsel, duree:d, debut:(deb || ""), fin:(fin || ""), remarque:$("tRemarque").value.trim(), techs:pickTrav.get(),
               photos:(tPhotos || []).slice() };
-  if(LIBRE){ t.libre = true; t.auteur = SET.tech || (typeof MOI !== "undefined" && MOI && MOI.nom) || ""; }
+  if(LIBRE){
+    t.libre = true; t.auteur = SET.tech || (typeof MOI !== "undefined" && MOI && MOI.nom) || "";
+    /* il rejoint la liste de la ligne et de la machine, pour la prochaine fois */
+    const libSaisi = $("tLibreLabel") ? String($("tLibreLabel").value || "").trim() : "";
+    t.listeAjout = ajouterTravailListe(mSelTravail(), libSaisi, ligneDuTravail());
+  }
   /* la machine est celle de CETTE ligne, choisie juste au-dessus */
   const mSel = ($("tMachSel") && $("travMachBox") && !$("travMachBox").hidden) ? String($("tMachSel").value || "").trim() : "";
   if(LIBRE && tsel.indexOf(" : ") > 0) t.machine = tsel.slice(0, tsel.indexOf(" : "));
