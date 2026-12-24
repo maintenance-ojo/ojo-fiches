@@ -804,6 +804,13 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
 <section class="screen" id="s-travail">
   <div class="card" id="recapTravail" style="margin-bottom:10px; font-size:14px"></div>
 
+  <div id="travMachBox" hidden>
+    <div class="sec" style="margin:0 0 2px"><div class="h">Machine de ce travail</div></div>
+    <div class="hint" style="margin-bottom:10px">Chaque ligne de travaux a sa propre machine : choisissez-la ici,
+    même si la précédente était sur une autre machine.</div>
+    <select id="tMachSel"></select>
+  </div>
+
   <div id="travLibreBox" hidden>
     <div class="sec" style="margin:0 0 2px"><div class="h">Travail hors liste</div></div>
     <div class="hint" style="margin-bottom:10px">Écrivez le travail que vous avez fait. Il reste sur cette fiche ;
@@ -1665,7 +1672,7 @@ const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakar
   "Ayoub","Kamal","Jaouad","Anas"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "49";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "50";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -2355,7 +2362,7 @@ function renderFiche(){
     ' <span id="travCount"></span>';
   if($("btnTravMach")){
     $("btnTravMach").hidden = !off;
-    $("btnTravMach").innerHTML = 'Machine : <b>' + esc(F.travMachine || "à choisir") + '</b><span class="arw">&#8250;</span>';
+    $("btnTravMach").innerHTML = 'Machine par défaut : <b>' + esc(F.travMachine || "à choisir") + '</b><span class="arw">&#8250;</span>';
     $("btnTravMach").onclick = () => {
       TRAV_MACH = true;
       if(!MACH_LIGNE) MACH_LIGNE = SET.ligne || "Ligne 1";
@@ -4806,11 +4813,41 @@ function openTravailLibre(){
   updateTravDur();
   go("travail");
 }
+/* la machine d'une ligne de travaux : celle déjà notée, sinon celle écrite en tête de la tâche
+   (« Palettiseur : contrôle… »), sinon la machine choisie pour la fiche */
+function machinesToutes(){ return MACHINES_MAIN.concat(MACHINES_OTHER, MACH).filter((m, i, a) => m && a.indexOf(m) === i); }
+function machineDuLabel(libelle){
+  const m = String(libelle || "").match(/^([^:]{3,40}):\s/);
+  if(!m) return "";
+  const nom = m[1].trim();
+  const trouve = machinesToutes().filter(x => x.toLowerCase() === nom.toLowerCase())[0];
+  return trouve || "";
+}
+function remplirMachinesTrav(){
+  const sel = $("tMachSel");
+  if(!sel) return;
+  const liste = machinesToutes();
+  const choix = machineDuLabel(tsel) || (F && F.travMachine) || "";
+  sel.innerHTML = "";
+  if(choix && liste.indexOf(choix) < 0) liste.push(choix);
+  liste.forEach(m => {
+    const o = document.createElement("option");
+    o.value = m; o.textContent = m;
+    sel.appendChild(o);
+  });
+}
 function openTravail(){
   TLIBRE = false;
   if($("travLibreBox")) $("travLibreBox").hidden = true;
   $("recapTravail").innerHTML = "Tâche : <b>" + esc(tsel) + "</b>";
   const t = (TEDIT >= 0) ? F.travaux[TEDIT] : null;
+  const avecMachine = !!(F && (F.mode || "arret") !== "arret");
+  if($("travMachBox")) $("travMachBox").hidden = !avecMachine;
+  if(avecMachine){
+    remplirMachinesTrav();
+    const voulue = (t && t.machine) || machineDuLabel(tsel) || (F && F.travMachine) || "";
+    if($("tMachSel") && voulue) $("tMachSel").value = voulue;
+  }
   $("tDeb").value = t ? (t.debut || "") : "";
   $("tFin").value = t ? (t.fin || "") : "";
   $("tRemarque").value = t ? (t.remarque || "") : "";
@@ -4876,8 +4913,11 @@ function saveTravail(){
   const t = { tache:tsel, duree:d, debut:(deb || ""), fin:(fin || ""), remarque:$("tRemarque").value.trim(), techs:pickTrav.get(),
               photos:(tPhotos || []).slice() };
   if(LIBRE){ t.libre = true; t.auteur = SET.tech || (typeof MOI !== "undefined" && MOI && MOI.nom) || ""; }
-  const mTrav = (F && (F.mode || "arret") !== "arret") ? (F.travMachine || "") : "";
-  if(mTrav) t.machine = mTrav;
+  /* la machine est celle de CETTE ligne, choisie juste au-dessus */
+  const mSel = ($("tMachSel") && $("travMachBox") && !$("travMachBox").hidden) ? String($("tMachSel").value || "").trim() : "";
+  if(LIBRE && tsel.indexOf(" : ") > 0) t.machine = tsel.slice(0, tsel.indexOf(" : "));
+  else if(mSel) t.machine = mSel;
+  else if((F && (F.mode || "arret") !== "arret") && F.travMachine) t.machine = F.travMachine;
   else if(TEDIT >= 0 && F.travaux[TEDIT] && F.travaux[TEDIT].machine) t.machine = F.travaux[TEDIT].machine;
   if(TEDIT >= 0){
     const o = F.travaux[TEDIT] || {};
