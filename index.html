@@ -1737,7 +1737,7 @@ function refusHorsPoste(pb, quoi){
   return false;
 }
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "52";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "53";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -2044,13 +2044,34 @@ function nextSeq(date){
   });
   return max + 1;
 }
-function totalMin(f){ return f.entries.reduce((a, e) => a + (e.duree || 0), 0); }
-/* temps d'arret = duree de l'intervention (debut -> fin) */
+/* temps d'arret = TOUJOURS recalcule depuis debut -> fin quand les deux heures existent.
+   La durée enregistrée ne sert que si les heures manquent (anciennes fiches) : c'est ce qui
+   évite un total faux après une correction d'horaire. */
 function arretMin(e){
   if(!e) return null;
+  if(e.debut && e.fin){
+    const d = durMin(e.debut, e.fin);
+    if(d !== null) return d;
+  }
   if(e.duree !== null && e.duree !== undefined) return e.duree;
-  if(e.debut && e.fin) return durMin(e.debut, e.fin);
   return null;
+}
+function totalMin(f){ return (f.entries || []).reduce((a, e) => a + (arretMin(e) || 0), 0); }
+/* remet les durées en accord avec les heures (après une correction, une fiche reçue, un import) */
+function normaliserDurees(f){
+  if(!f) return false;
+  let change = false;
+  (f.entries || []).forEach(e => {
+    const d = arretMin(e);
+    if(d !== null && +e.duree !== +d){ e.duree = d; change = true; }
+  });
+  return change;
+}
+function normaliserFiches(){
+  let change = false;
+  (FICHES || []).forEach(f => { if(normaliserDurees(f)) change = true; });
+  if(change){ try{ lsSet(K_F, FICHES); }catch(e){} }
+  return change;
 }
 function totalArret(f){ return (f.entries || []).reduce((a, e) => a + (arretMin(e) || 0), 0); }
 /* resume lisible des pieces d'un arret */
@@ -2449,7 +2470,7 @@ function renderFiche(){
           '<td class="num">' + (i + 1) + '</td>' +
           '<td class="num">' + esc(e.debut || "—") + '</td>' +
           '<td class="num">' + esc(e.fin || "—") + '</td>' +
-          '<td class="num">' + esc(durTxt(e.duree)) + '</td>' +
+          '<td class="num">' + esc(durTxt(arretMin(e))) + '</td>' +
           '<td>' + esc(e.machine || "") + (e.ligne ? '<br><span class="sub">' + esc(e.ligne) + '</span>' : '') + '</td>' +
           '<td>' + esc(e.cause || "—") + '</td>' +
           '<td class="num ' + (e.remise === "Oui" ? "ok" : (e.remise === "Non" ? "ko" : "")) + '">' +
@@ -2473,7 +2494,7 @@ function renderFiche(){
       b.className = "ent";
       const memMach = memeTexte(e.panne, e.machine);
       b.innerHTML =
-        '<div class="l1"><span class="tm">' + esc(e.debut) + ' → ' + esc(e.fin) + '</span><span class="tm">' + esc(durTxt(e.duree)) + '</span></div>' +
+        '<div class="l1"><span class="tm">' + esc(e.debut) + ' → ' + esc(e.fin) + '</span><span class="tm">' + esc(durTxt(arretMin(e))) + '</span></div>' +
         '<div class="l2">' + esc(e.machine) + (e.ligne ? ' — ' + esc(e.ligne) : '') + '</div>' +
         (memMach ? '' : '<div class="l3">' + esc(e.panne) + '</div>') +
         ((e.type || e.prio)
@@ -2484,7 +2505,7 @@ function renderFiche(){
           ? '<div class="l2">Technicien(s) : ' + esc(techTxt(fTechs(e))) + '</div>' : '') +
         (e.panneNouvelle ? '<div class="bad">NOUVELLE PANNE</div>' : '') +
         (!e.travail ? '<div class="bad">À COMPLÉTER : travail effectué</div>' : '') +
-        (!e.duree ? '<div class="bad">À COMPLÉTER : heure de l\'arrêt</div>' : '') +
+        (!arretMin(e) ? '<div class="bad">À COMPLÉTER : heure de l\'arrêt</div>' : '') +
         '<div class="mod">Modifier</div>';
       b.onclick = () => editEntry(i);
       host.appendChild(b);
@@ -2889,7 +2910,7 @@ async function buildFichePDF(f){
   tHead();
   f.entries.forEach((e, i) => {
     const cells = [String(i + 1), e.machine || "", e.ligne || "—", e.debut || "—", e.fin || "—",
-      durTxt(e.duree), e.type || "—", e.cause || "—", e.remise || "—"];
+      durTxt(arretMin(e)), e.type || "—", e.cause || "—", e.remise || "—"];
     const wr = cells.map((v, k) => wrapText(String(v), TC[k].w - 6, TFS, false));
     let n = 1;
     wr.forEach(l => { if(l.length > n) n = l.length; });
@@ -3007,7 +3028,7 @@ async function buildFichePDF(f){
     cardBlock(i + 1,
       e.machine + (e.ligne ? "  —  " + e.ligne : ""),
       memeTexte(e.panne, e.machine) ? "" : (e.panne + (e.panneNouvelle ? "   (nouvelle panne)" : "")),
-      durTxt(e.duree),
+      durTxt(arretMin(e)),
       e.debut && e.fin ? (e.debut + " – " + e.fin) : "",
       [
         { lab: "HORAIRE", v: "Intervention de " + (e.debut || "—") + " à " + (e.fin || "—") },
@@ -3486,6 +3507,7 @@ function saveEntry(){
     F.entries[EDIT] = e;
     if(d) logModif(d);
   } else F.entries.push(e);
+  normaliserDurees(F);
   if(EDIT >= 0 && F && F.imp) marquerCorrectionRecue(F, "arrêt n°" + (EDIT + 1) + " corrigé (" + e.debut + " → " + e.fin + ")");
   if(cur && cur.preId){ preFait(cur.preId, cur.preDate); preMaj(cur.preId, cur.preDate, e); }
   EDIT = -1;
@@ -3807,7 +3829,7 @@ function ficheHTML(f){
     p.push('<td class="num">' + (i+1) + '</td>');
     p.push('<td class="num">' + esc(e.debut) + '</td>');
     p.push('<td class="num">' + esc(e.fin) + '</td>');
-    p.push('<td class="num">' + esc(durTxt(e.duree)) + '</td>');
+    p.push('<td class="num">' + esc(durTxt(arretMin(e))) + '</td>');
     p.push('<td>' + esc(e.machine) + (e.ligne ? '<br><span style="color:#555;font-size:10px">' + esc(e.ligne) + '</span>' : '') + '</td>');
     p.push('<td>' + esc(e.panne) + (e.panneNouvelle ? ' <i>(nouvelle)</i>' : '') + '</td>');
     p.push('<td>' + esc(techTxt(fTechs(e))) + '</td>');
@@ -3815,7 +3837,7 @@ function ficheHTML(f){
     p.push('<tr><td colspan="7" class="work">');
     p.push('<b>Travail effectué :</b> ' + (e.travail ? esc(e.travail) : '<span style="color:#9b2318">à compléter</span>'));
     p.push('<br><b>Horaire :</b> intervention de ' + esc(e.debut) + ' à ' + esc(e.fin) +
-      ' · <b>temps d\'arrêt ' + esc(durTxt(e.duree)) + '</b>');
+      ' · <b>temps d\'arrêt ' + esc(durTxt(arretMin(e))) + '</b>');
     if(e.type || e.prio) p.push('<br><b>Analyse :</b> type ' + esc(e.type || "—") + ' · priorité ' + esc(e.prio || "—") +
       ' · panne répétitive ' + esc(e.rep || "—"));
     if(e.cause || e.action) p.push('<br><b>Cause :</b> ' + esc(e.cause || "—") + ' → <b>Action corrective :</b> ' + esc(e.action || "—"));
@@ -3889,10 +3911,10 @@ function ficheText(f){
   L.push("Technicien(s) : " + techTxt(fTechs(f)));
   L.push("");
   f.entries.forEach((e, i) => {
-    L.push("*" + (i+1) + ") " + e.debut + " → " + e.fin + " (" + durTxt(e.duree) + ")*");
+    L.push("*" + (i+1) + ") " + e.debut + " → " + e.fin + " (" + durTxt(arretMin(e)) + ")*");
     L.push(e.machine + (e.ligne ? " — " + e.ligne : "") + " / " + e.panne + (e.panneNouvelle ? " (nouvelle panne)" : ""));
     L.push("Technicien(s) : " + techTxt(fTechs(e)));
-    L.push("Temps d'arrêt : " + durTxt(e.duree));
+    L.push("Temps d'arrêt : " + durTxt(arretMin(e)));
     L.push("Type : " + (e.type || "—") + " · Priorité : " + (e.prio || "—") + " · Répétitive : " + (e.rep || "—"));
     if(e.cause || e.action) L.push("Cause : " + (e.cause || "—") + " → Action : " + (e.action || "—"));
     L.push("Travail : " + (e.travail || "à compléter"));
@@ -4037,11 +4059,25 @@ function renderPreview(f, from){
     if(f && f.imp){
       const np = (f.entries || []).reduce((a, e) => a + (+e.nph || 0), 0);
       $("previewImp").hidden = false;
-      $("previewImp").innerHTML = RESP
-        ? "Fiche enregistrée sur le téléphone de <b>" + esc(nomAff(f.impTech) || f.impTech || "") +
-          "</b>. Vous êtes responsable maintenance : vous pouvez la corriger — la correction sera datée, signée à votre nom, et la fiche repartira au service avec la mention « VERSION CORRIGÉE »."
-        : "Fiche enregistrée sur le téléphone de <b>" + esc(nomAff(f.impTech) || f.impTech || "") +
-          "</b> : lecture seule. Elle se corrige sur son téléphone, ou par le responsable maintenance." +
+      const proprietaire = String(f.impTech || "");
+      const declares = fTechs(f).map(x => String(x || "").toLowerCase());
+      const nomProprietaire = nomAff(proprietaire) || proprietaire;
+      const divergent = proprietaire && declares.length &&
+        declares.indexOf(proprietaire.toLowerCase()) < 0 &&
+        declares.indexOf(nomProprietaire.toLowerCase()) < 0;
+      /* le propriétaire, c'est le technicien écrit SUR la fiche — pas le compte du téléphone
+         qui a porté le fichier (un appareil peut être partagé, ou la fiche envoyée sous un autre code) */
+      const declare = techTxt(fTechs(f));
+      const avertProprio = divergent
+        ? " <b style=\"color:#a12b2b\">Attention : cette fiche est arrivée dans le fichier du téléphone de " +
+          esc(nomProprietaire) + ", qui n'est pas le technicien écrit sur la fiche.</b>"
+        : "";
+      $("previewImp").innerHTML = ("Fiche reçue d'un téléphone technicien. Technicien écrit sur la fiche : <b>" +
+          esc(declare || "non précisé") + "</b>.") +
+        (RESP
+          ? " Vous êtes responsable maintenance : vous pouvez la corriger — la correction sera datée, signée à votre nom, et la fiche repartira au service avec la mention « VERSION CORRIGÉE »."
+          : " Lecture seule : elle se corrige sur son téléphone, ou par le responsable maintenance.") +
+        avertProprio +
         (np ? " <b>" + np + " photo(s)</b> : elles s'affichent plus bas dès qu'elles sont arrivées au service." : "");
     } else $("previewImp").hidden = true;
   }
@@ -7040,6 +7076,7 @@ $("btnDash").onclick = async () => {
     lsSet(K_CODE, CODE);
   }
   updateRespChip();
+  try{ normaliserFiches(); }catch(e){}
   /* le code gardé dans le téléphone : on redemande ses rôles au service
      (un accès peut passer de magasin à magasin + technicien) */
   if(apiActif() && API.code && typeof apiAuth === "function"){
@@ -7236,7 +7273,7 @@ function prePoser(it, d){
   F.entries.push(e);
   it.pris = { par:(MOI && MOI.nom) || "technicien", at:new Date().toISOString() };
   it.fait = true;
-  it.duree = e.duree;
+  it.duree = arretMin(e);
   preSave();
   saveDraft();
   PRE_ATTENTE = null;
@@ -7778,7 +7815,7 @@ function pubPieces(e){
 }
 function pubE(e){
   return { debut:(e.debut || ""), fin:(e.fin || ""),
-           duree:(e.duree === null || e.duree === undefined) ? null : e.duree,
+           duree:arretMin(e),
            machine:(e.machine || ""), panne:(e.panne || ""), ligne:(e.ligne || ""),
            rep:(e.rep || ""), type:(e.type || ""), cause:(e.cause || ""), action:(e.action || ""),
            prio:(e.prio || ""), remise:(e.remise || ""), essai:(e.essai || ""),
@@ -8598,7 +8635,7 @@ function impSigPublie(f){
 function impFiche(f, tech){
   const es = (f.entries || []).map(e => ({
     debut:(e.debut || ""), fin:(e.fin || ""),
-    duree:(e.duree === null || e.duree === undefined) ? null : e.duree,
+    duree:arretMin({ debut:e.debut, fin:e.fin, duree:(e.duree === null || e.duree === undefined) ? null : e.duree }),
     ligne:(e.ligne || ""), machine:(e.machine || ""), panne:(e.panne || ""),
     panneNouvelle:false, travail:(e.travail || ""), pdr:impPdr(e), pieces:(e.pieces || ""),
     type:(e.type || ""), prio:(e.prio || ""), cause:(e.cause || ""), action:(e.action || ""),
