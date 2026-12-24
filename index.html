@@ -1573,7 +1573,7 @@ const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakar
   "Ayoub","Kamal","Jaouad","Anas"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "36";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "37";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -4220,21 +4220,11 @@ function pdrLignesExport(EXP){
                 "Quantité","Technicien(s)","Jaouad : sortie du stock","Visa"];
   const rows = [];
   const dFR = v => v ? isoToFR(String(v).slice(0, 10)) : "";
-  EXP.forEach(f => {
-    const pousser = (p, cle, type, ligne, machine, techs) => {
-      const v = pdrValid(cle, p);
-      rows.push([f.date || "", isoToFR(f.date), f.id, f.poste, type, ligne || "", machine || "",
-                 p.des || "", p.ref || "", (p.qte === "" || p.qte == null) ? 0 : (+p.qte || 0),
-                 techs, v.jaouad === "Oui" ? dFR(v.jaouadAt) : "", ""]);
-    };
-    (f.entries || []).forEach((e, i) => ((e && e.pdr) || []).forEach((p2, k) =>
-      pousser(p2, f.id + "|a" + i + "|" + k, "Arrêt", e.ligne, e.machine, techTxt(fTechs(e)))));
-    (f.travaux || []).forEach((t, i) => ((t && t.pdr) || []).forEach((p2, k) =>
-      pousser(p2, f.id + "|t" + i + "|" + k, "Travail CIP/OFF", "", t.machine || f.travMachine, techTxt(fTechs(t)))));
-    (f.pdr || []).forEach((p2, k) =>
-      pousser(p2, f.id + "|f" + k, modeTxt(f.mode || "arret"), "", f.travMachine, techTxt(fTechs(f))));
+  pdrRegistre(EXP).forEach(l => {
+    rows.push([l.date || "", isoToFR(l.date), l.f.id, l.poste, l.type, l.ligne || "", l.machine || "",
+               l.des || "", l.ref || "", (+l.qte || 0), techTxt(l.techs),
+               l.v.jaouad === "Oui" ? dFR(l.v.jaouadAt) : "", ""]);
   });
-  /* du plus ancien au plus recent : un classeur qui sert d'archive sur des annees */
   rows.sort((a, b) => String(a[0]).localeCompare(String(b[0])) || String(a[2]).localeCompare(String(b[2])));
   return { head: head, lignes: rows };
 }
@@ -4243,18 +4233,11 @@ function validationsLignes(EXP){
                 "Technicien(s)","Jamal : Validé / Non validé","Date Jamal","Jaouad : sortie du stock","Date Jaouad"];
   const rows = [];
   const dFR = v => v ? isoToFR(String(v).slice(0, 10)) : "";
-  EXP.forEach(f => {
-    const pousser = (p, cle, type, techs) => {
-      const v = pdrValid(cle, p);
-      rows.push([f.date || "", isoToFR(f.date), f.id, f.poste, type, p.des || "", p.ref || "",
-                 (p.qte === "" || p.qte == null) ? 0 : (+p.qte || 0), techs,
-                 v.jamal === 'Oui' ? 'Validé' : (v.jamal === 'Non' ? 'Non validé' : ''), dFR(v.jamalAt), v.jaouad === "Oui" ? "Oui" : "", dFR(v.jaouadAt)]);
-    };
-    (f.entries || []).forEach((e, i) => ((e && e.pdr) || []).forEach((p2, k) =>
-      pousser(p2, f.id + "|a" + i + "|" + k, "Arrêt", techTxt(fTechs(e)))));
-    (f.travaux || []).forEach((t, i) => ((t && t.pdr) || []).forEach((p2, k) =>
-      pousser(p2, f.id + "|t" + i + "|" + k, "Travail CIP/OFF", techTxt(fTechs(t)))));
-    (f.pdr || []).forEach((p2, k) => pousser(p2, f.id + "|f" + k, modeTxt(f.mode || "arret"), techTxt(fTechs(f))));
+  pdrRegistre(EXP).forEach(l => {
+    rows.push([l.date || "", isoToFR(l.date), l.f.id, l.poste, l.type, l.des || "", l.ref || "",
+               (+l.qte || 0), techTxt(l.techs),
+               l.v.jamal === 'Oui' ? 'Validé' : (l.v.jamal === 'Non' ? 'Non validé' : ''),
+               dFR(l.v.jamalAt), l.v.jaouad === "Oui" ? "Oui" : "", dFR(l.v.jaouadAt)]);
   });
   rows.sort((a, b) => String(a[0]).localeCompare(String(b[0])) || String(a[2]).localeCompare(String(b[2])));
   return { head: head, lignes: rows };
@@ -5285,29 +5268,60 @@ function pdrValSet(cle, champ, val){
   lsSet(K_VALID, VALID);
 }
 /* toutes les pieces sorties, de toutes les fiches de ce telephone */
-function pdrRegistre(){
+function pdrRegistre(fiches){
+  /* une seule ligne par pièce d'une même fiche (désignation + référence), quantité additionnée.
+     Les validations déjà saisies unité par unité sont fusionnées : une seule suffit pour valider la ligne. */
+  const src = fiches || FICHES;
+  const parCle = {};
   const out = [];
-  const vus = {};   /* la meme fiche publiee par deux telephones ne compte qu'une fois */
-  FICHES.forEach(f => {
-    const add = (p, cle, type, ligne, machine, techs, debut, fin) => {
-      if(!p) return;
-      const sig = (f.id || "") + "|" + type + "|" + (p.des || "") + "|" + (p.ref || "") + "|" +
-                  (p.qte === "" || p.qte == null ? "" : p.qte) + "|" + (debut || "") + "|" + (fin || "");
-      if(vus[sig]) return;          /* doublon : meme fiche, meme piece, memes horaires */
-      vus[sig] = 1;
-      out.push({ cle:cle, f:f, p:p, type:type, ligne:ligne || "", machine:machine || "",
-        des:p.des || "", ref:p.ref || "", qte:(p.qte === "" || p.qte == null) ? 0 : (+p.qte || 0),
-        bon:p.bon || "", date:f.date || "", poste:f.poste || "", techs:techs || [],
-        debut:debut || "", fin:fin || "", v:pdrValid(cle, p) });
-    };
+  const ajouter = (f, p, cle, type, ligne, machine, techs, debut, fin) => {
+    if(!p) return;
+    const k = (f.id || "") + "|" + type + "|" + String(p.des || "").trim().toLowerCase() + "|" + String(p.ref || "").trim().toLowerCase();
+    let l = parCle[k];
+    if(!l){
+      l = parCle[k] = { cle:cle, cles:[], f:f, type:type, ligne:ligne || "", machine:machine || "",
+        des:p.des || "", ref:p.ref || "", qte:0, bon:p.bon || "", date:f.date || "", poste:f.poste || "",
+        techs:techs || [], debut:debut || "", fin:fin || "", v:{} };
+      out.push(l);
+    }
+    if(l.cles.indexOf(cle) < 0) l.cles.push(cle);
+    l.qte += (p.qte === "" || p.qte == null) ? 0 : (+p.qte || 0);
+    if(!l.bon && p.bon) l.bon = p.bon;
+    if(debut && (!l.debut || debut < l.debut)) l.debut = debut;
+    if(fin && (!l.fin || fin > l.fin)) l.fin = fin;
+  };
+  src.forEach(f => {
     (f.entries || []).forEach((e, i) => ((e && e.pdr) || []).forEach((p, k) =>
-      add(p, f.id + "|a" + i + "|" + k, "Arrêt", e.ligne, e.machine, fTechs(e), e.debut, e.fin)));
+      ajouter(f, p, f.id + "|a" + i + "|" + k, "Arrêt", e.ligne, e.machine, fTechs(e), e.debut, e.fin)));
     (f.travaux || []).forEach((t, i) => ((t && t.pdr) || []).forEach((p, k) =>
-      add(p, f.id + "|t" + i + "|" + k, "Travail CIP/OFF", "", t.machine || f.travMachine, fTechs(t), t.debut, t.fin)));
-    (f.pdr || []).forEach((p, k) => add(p, f.id + "|f" + k, modeTxt(f.mode || "arret"), "", f.travMachine, fTechs(f), "", ""));
+      ajouter(f, p, f.id + "|t" + i + "|" + k, "Travail CIP/OFF", "", t.machine || f.travMachine, fTechs(t), t.debut, t.fin)));
+    (f.pdr || []).forEach((p, k) => ajouter(f, p, f.id + "|f" + k, modeTxt(f.mode || "arret"), "", f.travMachine, fTechs(f), "", ""));
   });
-  out.sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.cle).localeCompare(String(a.cle)));
+  /* validations fusionnees : au moins une unité validée suffit */
+  out.forEach(l => {
+    let jamal = "", jamalAt = "", jaouad = "", jaouadAt = "";
+    l.cles.forEach(cle => {
+      const p = (function(){
+        const m = /^(.*)\|([at])(\d+)\|(\d+)$/.exec(cle);
+        if(!m) return null;
+        const f = src.filter(x => x.id === m[1])[0];
+        if(!f) return null;
+        const i = +m[3], k = +m[4];
+        if(m[2] === "a") return ((f.entries || [])[i] || {}).pdr ? f.entries[i].pdr[k] : null;
+        return ((f.travaux || [])[i] || {}).pdr ? f.travaux[i].pdr[k] : null;
+      })();
+      const v = pdrValid(cle, p || {});
+      if(!jamal && v.jamal) { jamal = v.jamal; jamalAt = v.jamalAt; }
+      if(!jaouad && v.jaouad) { jaouad = v.jaouad; jaouadAt = v.jaouadAt; }
+    });
+    l.v = { jamal:jamal, jamalAt:jamalAt, jaouad:jaouad, jaouadAt:jaouadAt };
+  });
+  out.sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(a.cle).localeCompare(String(b.cle)));
   return out;
+}
+/* une validation de ligne s'applique a toutes ses unites */
+function pdrValLigne(l, champ, val){
+  (l.cles || [l.cle]).forEach(cle => pdrValSet(cle, champ, val));
 }
 let MAG_PER = 30;
 let MAG_LIGNES = null;     /* derniere liste chargee */
@@ -5618,13 +5632,13 @@ function renderMag(){
     const l = L[+b.dataset.jamal];
     if(!l) return;
     const suite = l.v.jamal === "" ? "Oui" : (l.v.jamal === "Oui" ? "Non" : "");
-    pdrValSet(l.cle, "jamal", suite);
+    pdrValLigne(l, "jamal", suite);
     renderMag();
   });
   $("magListe").querySelectorAll("[data-jaouad]").forEach(b => b.onclick = () => {
     const l = L[+b.dataset.jaouad];
     if(!l) return;
-    pdrValSet(l.cle, "jaouad", l.v.jaouad === "Oui" ? "" : "Oui");
+    pdrValLigne(l, "jaouad", l.v.jaouad === "Oui" ? "" : "Oui");
     renderMag();
   });
 }
