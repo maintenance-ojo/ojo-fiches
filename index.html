@@ -164,6 +164,11 @@ input:focus, textarea:focus, select:focus{outline:2px solid #9dc0a9; outline-off
 .dur .dl{display:flex; justify-content:space-between; align-items:baseline; gap:8px}
 .dur .dl + .dl{margin-top:5px; padding-top:5px; border-top:1px solid var(--bord2)}
 .pdr{background:#fff; border:1px solid var(--bord); border-radius:3px; padding:10px; margin-bottom:8px}
+/* pieces de rechange de la fiche (ligne OFF / CF) : en rouge des qu'il y en a */
+#pdrFicheSec.rouge{border:2px solid var(--rouge); border-radius:3px; padding:10px 10px 12px; background:#fff}
+#pdrFicheSec.rouge .h{color:var(--rouge)}
+.pdrqte{flex:0 0 auto; min-width:56px; text-align:center; font-size:18px; font-weight:700;
+  border:1px solid var(--bord); border-radius:2px; padding:12px 8px; background:#fff}
 .pdr .pt{display:flex; justify-content:space-between; align-items:center; font-size:11px; letter-spacing:.8px;
   text-transform:uppercase; font-weight:700; color:var(--vert); margin-bottom:2px}
 .pdr .del{border:0; background:transparent; color:var(--rouge); font-size:22px; line-height:1; padding:0 6px; font-family:inherit}
@@ -485,6 +490,27 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div id="travList"></div>
     <button class="btn" id="btnAddTrav">+ Ajouter un travail</button>
     <div class="hint" id="travHint"></div>
+  </div>
+
+  <div class="sec" id="pdrFicheSec" style="margin-top:14px">
+    <div class="h" id="pdrFicheHead">Pièces de rechange (PDR) <span id="pdrFicheCount"></span></div>
+    <div class="hint" id="pdrFicheVide" style="margin-bottom:8px">Une pièce sortie pendant un CIP, une ligne OFF ou un CF se note ici.</div>
+    <div id="pdrFicheList"></div>
+    <button class="btn sm wide" id="btnAddPdrFiche">+ Ajouter une pièce</button>
+    <div id="pdrFicheForm" hidden style="margin-top:10px">
+      <label class="lb" for="pdrFicheDes">Désignation</label>
+      <input type="text" id="pdrFicheDes" placeholder="Ex. : flexible d'air" autocomplete="off">
+      <label class="lb" for="pdrFicheRef" style="margin-top:8px">Référence (facultatif)</label>
+      <input type="text" id="pdrFicheRef" placeholder="Référence fournisseur" autocomplete="off">
+      <label class="lb" style="margin-top:8px">Quantité</label>
+      <div class="row">
+        <button class="btn sm" id="pdrFicheMoins" style="min-width:64px; justify-content:center">−</button>
+        <div class="pdrqte" id="pdrFicheQte">1</div>
+        <button class="btn sm" id="pdrFichePlus" style="min-width:64px; justify-content:center">+</button>
+      </div>
+      <button class="btn primary" id="pdrFicheOk" style="margin-top:10px">Ajouter la pièce</button>
+      <div class="hint" id="pdrFicheHint"></div>
+    </div>
   </div>
 
   <div class="sec">
@@ -1543,7 +1569,7 @@ const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakar
   "Ayoub","Kamal","Jaouad","Anas"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "30";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "31";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -2116,6 +2142,64 @@ $("btnStart").onclick = () => {
 /* ============================================================
    FICHE EN COURS
    ============================================================ */
+/* ---------- pieces de rechange de la fiche (hors arret) ---------- */
+let PDRF_QTE = 1;
+function pdrFiche(){ if(!F) return []; if(!Array.isArray(F.pdr)) F.pdr = []; return F.pdr; }
+function pdrFicheTxt(f){
+  const L = ((f && f.pdr) || []).map(p => (p.des || "pièce") + (p.ref ? " [" + p.ref + "]" : "") + " × " + (+p.qte || 1));
+  return L.join(" ; ");
+}
+function renderPdrFiche(){
+  if(!$("pdrFicheList") || !F) return;
+  const L = pdrFiche();
+  if($("pdrFicheCount")) $("pdrFicheCount").textContent = L.length ? (L.length + " pièce(s)") : "";
+  if($("pdrFicheSec")) $("pdrFicheSec").classList.toggle("rouge", L.length > 0);
+  if($("pdrFicheVide")) $("pdrFicheVide").hidden = L.length > 0;
+  const host = $("pdrFicheList");
+  host.innerHTML = "";
+  L.forEach((p, i) => {
+    const d = document.createElement("div");
+    d.className = "pdr";
+    d.innerHTML = '<div class="pt"><span>' + esc(p.des || "Pièce") + '</span>' +
+      '<button class="del" title="Supprimer">×</button></div>' +
+      '<div class="plrow"><span>' + esc(p.ref || "sans référence") + '</span><span>× ' + (+p.qte || 1) + '</span></div>';
+    d.querySelector(".del").onclick = () => {
+      if(!confirm("Retirer cette pièce de la fiche ?\n" + (p.des || ""))) return;
+      L.splice(i, 1);
+      logModif("pièce retirée : " + (p.des || "pièce") + " × " + (+p.qte || 1));
+      saveDraft(); renderFiche();
+    };
+    host.appendChild(d);
+  });
+}
+function pdrFicheQte(v){
+  PDRF_QTE = Math.max(1, Math.min(999, v));
+  if($("pdrFicheQte")) $("pdrFicheQte").textContent = String(PDRF_QTE);
+}
+function ajouterPdrFiche(){
+  if(!F) return;
+  const des = $("pdrFicheDes") ? String($("pdrFicheDes").value || "").trim() : "";
+  const ref = $("pdrFicheRef") ? String($("pdrFicheRef").value || "").trim() : "";
+  if(des.length < 2){ toast("Écrivez la désignation de la pièce."); if($("pdrFicheDes")) $("pdrFicheDes").focus(); return; }
+  pdrFiche().push({ des:des, ref:ref, qte:PDRF_QTE });
+  logModif("pièce ajoutée : " + des + (ref ? " [" + ref + "]" : "") + " × " + PDRF_QTE);
+  $("pdrFicheDes").value = ""; $("pdrFicheRef").value = "";
+  pdrFicheQte(1);
+  $("pdrFicheForm").hidden = true;
+  if($("pdrFicheHint")) $("pdrFicheHint").textContent = "";
+  saveDraft(); renderFiche();
+  toast("Pièce notée sur la fiche.");
+}
+if($("btnAddPdrFiche")) $("btnAddPdrFiche").onclick = () => {
+  const b = $("pdrFicheForm");
+  b.hidden = !b.hidden;
+  if(!b.hidden){ pdrFicheQte(1); if($("pdrFicheDes")) $("pdrFicheDes").focus(); }
+};
+if($("pdrFicheMoins")) $("pdrFicheMoins").onclick = () => pdrFicheQte(PDRF_QTE - 1);
+if($("pdrFichePlus")) $("pdrFichePlus").onclick = () => pdrFicheQte(PDRF_QTE + 1);
+if($("pdrFicheOk")) $("pdrFicheOk").onclick = () => ajouterPdrFiche();
+if($("pdrFicheDes")) $("pdrFicheDes").addEventListener("keydown", e => { if(e.key === "Enter") ajouterPdrFiche(); });
+
 function renderFiche(){
   if(!F) return;
   const mode = F.mode || "arret";
@@ -2234,6 +2318,7 @@ function renderFiche(){
     });
   }
   $("travHint").textContent = trav.length ? "Touchez un travail pour le corriger." : "";
+  renderPdrFiche();
 
   /* historique : rien n'est efface, chaque ligne dit qui et quand */
   const hh = $("ficheHist");
@@ -2275,7 +2360,8 @@ const CLR = {
   lig: "0.788 0.824 0.796",
   fond: "0.933 0.949 0.937",
   blanc: "1 1 1",
-  ocre: "0.545 0.361 0.043"
+  ocre: "0.545 0.361 0.043",
+  rouge: "0.70 0.14 0.09"
 };
 
 /* largeurs Helvetica (unités/1000), codes 32..126 */
@@ -2760,6 +2846,19 @@ async function buildFichePDF(f){
     });
   }
 
+  /* ---------- pièces de rechange sorties (CIP / ligne OFF / CF) ---------- */
+  if((f.pdr || []).length){
+    need(46);
+    doc.rect(PM, y - 20, PCW, 20, CLR.rouge);
+    doc.text("PIÈCES DE RECHANGE SORTIES", PM + 12, y - 13.5, 8.6, true, CLR.blanc);
+    doc.text(f.pdr.length + (f.pdr.length > 1 ? " pièces" : " pièce"), PM + PCW - 12, y - 13.5, 8.6, true, CLR.blanc, "right", 0);
+    y -= 20;
+    f.pdr.forEach((x, i) => {
+      cardBlock(i + 1, x.des || "Pièce", (x.ref ? "Réf. " + x.ref + " — " : "") + "quantité " + (+x.qte || 1),
+                "× " + (+x.qte || 1), "", [], []);
+    });
+  }
+
   /* ---------- totaux ---------- */
   need(46);
   y -= 4;
@@ -2872,6 +2971,10 @@ function pdrListe(f){
     if(!v) return;
     if(rien.indexOf(v.toLowerCase()) >= 0) return;
     if(L.indexOf(v) < 0) L.push(v);
+  });
+  ((f && f.pdr) || []).forEach(p => {
+    const v = String(p.des || "").trim();
+    if(v && L.indexOf(v) < 0) L.push(v);
   });
   return L;
 }
@@ -3552,6 +3655,19 @@ function ficheHTML(f){
     p.push('<td colspan="2">' + f.travaux.length + ' travail(x)</td></tr>');
     p.push('</tbody></table>');
   }
+
+  if((f.pdr || []).length){
+    p.push('<div class="d-sub">Pièces de rechange sorties (PDR)</div>');
+    p.push('<table class="d-tab"><thead><tr>');
+    p.push('<th style="width:7mm">N°</th><th>Désignation</th><th style="width:34mm">Référence</th><th style="width:14mm">Qté</th>');
+    p.push('</tr></thead><tbody>');
+    f.pdr.forEach((x, i) => {
+      p.push('<tr><td class="num">' + (i+1) + '</td><td>' + esc(x.des || "") + '</td>');
+      p.push('<td>' + (x.ref ? esc(x.ref) : '—') + '</td><td class="num">' + (+x.qte || 1) + '</td></tr>');
+    });
+    p.push('</tbody></table>');
+  }
+
   p.push('<div class="d-sign">');
   p.push('<div>Visa technicien<br>' + (f.visa ? '<img src="' + f.visa + '" alt="visa">'
     : (f.visaRecu ? '<span style="color:#555">signé sur le téléphone d\'origine</span>' : '<span style="color:#999">non signé</span>')) + '</div>');
@@ -3977,6 +4093,13 @@ function exportCsv(){
         vusArret[k] = 1;
         return "Non";
       })()]).map(csvCell).join(";"));
+    });
+    (f.pdr || []).forEach((x, i) => {
+      rows.push([
+        f.id, isoToFR(f.date), f.poste, "PDR fiche", i+1, "", "", "",
+        "", "", "", "", (x.des || ""), "Réf. " + (x.ref || "—") + " × " + (+x.qte || 1), "", "", "", "", "", "", "",
+        techTxt(fTechs(f)), "", f.visa ? "Oui" : "Non"
+      ].concat(pdrLigne({ pdr:[{ des:x.des, ref:x.ref, qte:x.qte }] }, false)).map(csvCell).join(";"));
     });
     (f.travaux || []).forEach((t, i) => {
       rows.push([
