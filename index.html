@@ -730,12 +730,33 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
 <!-- ============ TACHES CIP ============ -->
 <section class="screen" id="s-taches">
   <div class="card" id="tacheIntro" style="margin-bottom:10px; font-size:13.5px; line-height:1.35"></div>
+  <div class="sec" style="margin-bottom:10px">
+    <div class="h">Ligne</div>
+    <div class="seg c2" id="tacheLigneSel">
+      <button data-l="Ligne 1">Ligne 1</button>
+      <button data-l="Ligne 2">Ligne 2</button>
+    </div>
+    <div class="hint" id="tacheLigneHint" style="margin-top:8px"></div>
+  </div>
   <input type="text" id="tacheSearch" placeholder="Rechercher une tâche" autocomplete="off">
-  <div class="sec" style="margin-top:14px">
-    <div class="h">Travaux possibles <span id="tacheCount"></span></div>
+  <div class="sec" id="tacheListSec" style="margin-top:14px">
+    <div class="h">Travaux possibles <span id="tacheLigneNom"></span> <span id="tacheCount"></span></div>
     <div id="tacheList"></div>
   </div>
   <button class="btn" id="btnManage">Gérer la liste</button>
+
+  <div class="sec" id="tacheAddBox" hidden style="margin-top:14px">
+    <div class="h">Ajouter un travail</div>
+    <div class="hint" style="margin-bottom:10px">Choisissez la machine, écrivez le travail, et il apparaît dans la liste
+    pour tous les techniciens à leur prochaine ouverture.</div>
+    <label class="lb" for="tacheMachSel">Machine</label>
+    <select id="tacheMachSel"></select>
+    <label class="lb" for="tacheNewLabel" style="margin-top:10px">Travail</label>
+    <input type="text" id="tacheNewLabel" placeholder="Ex. : contrôle des protecteurs" autocomplete="off">
+    <button class="btn primary" id="btnTacheAdd" style="margin-top:10px">+ Ajouter un travail</button>
+    <div class="hint" id="tacheAddEtat" style="margin-top:8px"></div>
+  </div>
+
   <div id="addTacheBox" hidden style="margin-top:10px">
     <label class="lb" for="newTacheInput">Nouvelle tâche</label>
     <input type="text" id="newTacheInput" placeholder="Ex. : Souffleuse : contrôle des protecteurs" autocomplete="off">
@@ -747,16 +768,20 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
 <section class="screen" id="s-travail">
   <div class="card" id="recapTravail" style="margin-bottom:10px; font-size:14px"></div>
 
-  <label class="lb" for="tDuree">Durée (minutes)</label>
-  <input type="text" id="tDuree" inputmode="numeric" placeholder="30">
-  <div class="chips">
-    <button class="chip" data-min="15">15</button>
-    <button class="chip" data-min="30">30</button>
-    <button class="chip" data-min="45">45</button>
-    <button class="chip" data-min="60">60</button>
-    <button class="chip" data-min="90">90</button>
-    <button class="chip" data-min="120">120</button>
+  <div class="sec" style="margin:0 0 2px"><div class="h">Horaires</div></div>
+
+  <label class="lb" for="tDeb">Heure de début du travail</label>
+  <div class="row">
+    <input type="time" id="tDeb">
+    <button class="btn fix sm" id="btnNowTdeb" style="min-width:112px; justify-content:center">Maintenant</button>
   </div>
+
+  <label class="lb" for="tFin">Heure de fin du travail</label>
+  <div class="row">
+    <input type="time" id="tFin">
+    <button class="btn fix sm" id="btnNowTfin" style="min-width:112px; justify-content:center">Maintenant</button>
+  </div>
+  <div class="dur" id="tDurBox">Durée du travail <b id="tDurVal">—</b></div>
 
   <label class="lb" for="tRemarque">Remarque</label>
   <textarea id="tRemarque" placeholder="Facultatif" style="min-height:64px"></textarea>
@@ -1505,7 +1530,7 @@ const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakar
   "Ayoub","Kamal","Jaouad","Anas"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "27";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "28";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -2185,6 +2210,7 @@ function renderFiche(){
       const b = document.createElement("button");
       b.className = "ent";
       b.innerHTML = '<div class="l1"><span class="tk">' + esc(t.tache) + '</span><span class="tm">' + esc(durTxt(+t.duree || 0)) + '</span></div>' +
+        (t.debut && t.fin ? '<div class="l2">' + esc(t.debut) + ' → ' + esc(t.fin) + '</div>' : '') +
         (t.machine ? '<div class="l2">' + esc(t.machine) + '</div>' : '') +
         (t.remarque ? '<div class="l2">' + esc(t.remarque) + '</div>' : '') +
         (t.technicien || (t.techs && t.techs.length) ? '<div class="l2">' + esc(techTxt(fTechs(t))) + '</div>' : '') +
@@ -4047,8 +4073,40 @@ const SEED_TACHES = [
   "Atelier : contrôle du stock de pièces de rechange",
   "Atelier : contrôle de l'outillage"
 ];
-let TACHES = lsGet(K_TACHES, null);
-if(!Array.isArray(TACHES) || !TACHES.length) TACHES = SEED_TACHES.slice();
+/* chaque ligne a sa propre liste : « Ligne 1 » et « Ligne 2 » */
+const LIGNES_T = ["Ligne 1", "Ligne 2"];
+function tachesInit(){
+  let L = lsGet(K_TACHES, null);
+  if(!L || typeof L !== "object" || Array.isArray(L)){
+    const ancien = lsGet("ojo.taches.v1", null);
+    L = {};
+    LIGNES_T.forEach(n => {
+      L[n] = (n === "Ligne 1" && Array.isArray(ancien) && ancien.length)
+        ? ancien.map(x => String(x || "").trim()).filter(Boolean)
+        : SEED_TACHES.slice();
+    });
+    lsSet(K_TACHES, L);
+  }
+  LIGNES_T.forEach(n => { if(!Array.isArray(L[n]) || !L[n].length) L[n] = SEED_TACHES.slice(); });
+  return L;
+}
+let TACHES_L = tachesInit();
+let TACHES_LIGNE = "";           /* "" tant qu'on ne sait pas sur quelle ligne il est */
+let TACHES = [];                 /* la liste de la ligne choisie */
+function tachesSauver(){ lsSet(K_TACHES, TACHES_L); lsSet(K_TACHES_OK, TACHES_OK); }
+function setLigneTaches(l){
+  TACHES_LIGNE = (LIGNES_T.indexOf(l) >= 0) ? l : "";
+  if(!TACHES_LIGNE){ TACHES = []; return; }
+  if(!Array.isArray(TACHES_L[TACHES_LIGNE])) TACHES_L[TACHES_LIGNE] = [];
+  TACHES = TACHES_L[TACHES_LIGNE];
+}
+function ligneActiveTaches(){
+  /* la ligne sur laquelle il travaille : l'arret en cours, sinon la ligne qu'il a touchee.
+     On ne devine pas : sans choix explicite, l'ecran demande la ligne. */
+  try{ if(typeof cur !== "undefined" && cur && cur.ligne) return cur.ligne; }catch(e){}
+  if(SET && SET.ligne) return SET.ligne;
+  return "";
+}
 let TACHES_OK = lsGet(K_TACHES_OK, false);
 let TEDIT = -1, tsel = null, manage = false, tacheQuery = "", tPhotos = [];
 
@@ -4067,25 +4125,43 @@ function openTaches(){
   tacheQuery = "";
   $("tacheSearch").value = "";
   manage = false;
+  const L = ligneActiveTaches();
+  if(L) setLigneTaches(L);
   renderTaches();
   go("taches");
+  tachesLire();
 }
 function renderTaches(){
   const intro = $("tacheIntro");
+  const on = !!TACHES_LIGNE;
   intro.innerHTML = (TACHES_OK
     ? "Liste des travaux validée par le responsable maintenance."
     : "<b>Liste de départ.</b> Travaux proposés pour un CIP ou une ligne OFF. <b>À valider et à compléter par le responsable maintenance.</b>")
+    + (on ? " Liste de la <b>" + esc(TACHES_LIGNE) + "</b> : chaque ligne a la sienne."
+          : " <b>Choisissez la ligne :</b> chaque ligne a sa propre liste.")
     + (RESP ? " <b>Mode responsable :</b> vous pouvez ajouter, renommer et supprimer."
             : " Seul le responsable maintenance peut modifier cette liste.");
   if(!RESP) manage = false;
-  $("btnManage").hidden = !RESP;
+  document.querySelectorAll("#tacheLigneSel button").forEach(b => b.classList.toggle("on", b.dataset.l === TACHES_LIGNE));
+  if($("tacheLigneHint")) $("tacheLigneHint").textContent = on
+    ? ("Ajouts et modifications : " + TACHES_LIGNE + ".")
+    : "Touchez la ligne sur laquelle vous travaillez.";
+  if($("tacheSearch")) $("tacheSearch").hidden = !on;
+  if($("tacheListSec")) $("tacheListSec").hidden = !on;
+  $("btnManage").hidden = !(RESP && on);
+  if($("tacheAddBox")){
+    $("tacheAddBox").hidden = !(RESP && on);
+    if(RESP && on) remplirMachinesTache();
+  }
   $("btnManage").textContent = manage ? "Terminer la modification" : "Gérer la liste des travaux";
-  $("addTacheBox").hidden = !(RESP && manage);
+  if($("addTacheBox")) $("addTacheBox").hidden = !(RESP && manage && on);
+  if($("tacheLigneNom")) $("tacheLigneNom").textContent = on ? ("— " + TACHES_LIGNE) : "";
+  $("tacheCount").textContent = on ? (TACHES.length + " tâche(s)") : "";
   const q = tacheQuery.trim().toLowerCase();
   const list = q ? TACHES.filter(t => t.toLowerCase().includes(q)) : TACHES;
-  $("tacheCount").textContent = TACHES.length + " tâche(s)";
   const host = $("tacheList");
   host.innerHTML = "";
+  if(!on) return;
   if(!list.length){
     host.innerHTML = '<div class="empty">Aucune tâche.</div>';
     return;
@@ -4113,16 +4189,18 @@ function renderTaches(){
         if(nv.length < 3){ toast("Nom trop court."); return; }
         TACHES[i] = nv;
         TACHES_OK = true;
-        lsSet(K_TACHES, TACHES); lsSet(K_TACHES_OK, TACHES_OK);
+        tachesSauver();
         renderTaches();
+        tachesPublier(true);
       };
       const bDel = document.createElement("button"); bDel.className = "del"; bDel.textContent = "Supprimer";
       bDel.onclick = () => {
         if(!confirm("Supprimer cette tâche de la liste ?\n" + t)) return;
         TACHES.splice(i, 1);
         TACHES_OK = true;
-        lsSet(K_TACHES, TACHES); lsSet(K_TACHES_OK, TACHES_OK);
+        tachesSauver();
         renderTaches();
+        tachesPublier(true);
       };
       if(RESP){ bar.appendChild(bRen); bar.appendChild(bDel); }
       d.appendChild(bar);
@@ -4130,35 +4208,95 @@ function renderTaches(){
     }
   });
 }
+function remplirMachinesTache(){
+  const sel = $("tacheMachSel");
+  if(!sel || sel.childElementCount) return;
+  MACHINES_MAIN.concat(MACHINES_OTHER, MACH).forEach(m => {
+    const o = document.createElement("option");
+    o.value = m; o.textContent = m;
+    sel.appendChild(o);
+  });
+}
+async function ajouterTache(){
+  const sel = $("tacheMachSel"), inp = $("tacheNewLabel"), etat = $("tacheAddEtat");
+  if(!TACHES_LIGNE){ toast("Choisissez d'abord la ligne."); return; }
+  const machine = sel ? String(sel.value || "").trim() : "";
+  const label = inp ? String(inp.value || "").trim() : "";
+  if(label.length < 3){ toast("Écrivez le travail (3 lettres minimum)."); if(inp) inp.focus(); return; }
+  const t = machine ? (machine + " : " + label) : label;
+  if(TACHES.some(x => String(x).toLowerCase() === t.toLowerCase())){ toast("Ce travail existe déjà dans la liste."); return; }
+  TACHES.push(t);
+  TACHES_OK = true;
+  tachesSauver();
+  if(inp) inp.value = "";
+  renderTaches();
+  if(etat) etat.textContent = "Ajouté : " + t;
+  toast("Travail ajouté à la liste.");
+  tachesPublier(true).then(ok => {
+    if(etat) etat.textContent = "Ajouté : " + t + (ok ? " · publié pour les techniciens." : " · gardé sur ce téléphone (pas encore publié).");
+  });
+}
+if($("btnTacheAdd")) $("btnTacheAdd").onclick = () => ajouterTache();
+if($("tacheNewLabel")) $("tacheNewLabel").addEventListener("keydown", e => { if(e.key === "Enter") ajouterTache(); });
+document.querySelectorAll("#tacheLigneSel button").forEach(b => {
+  b.onclick = () => {
+    setLigneTaches(b.dataset.l);
+    tacheQuery = ""; if($("tacheSearch")) $("tacheSearch").value = "";
+    renderTaches();
+  };
+});
 $("tacheSearch").addEventListener("input", e => { tacheQuery = e.target.value; renderTaches(); });
 $("btnManage").onclick = () => { manage = !manage; renderTaches(); };
 $("btnAddTache").onclick = () => {
+  if(!TACHES_LIGNE){ toast("Choisissez d'abord la ligne."); return; }
   const v = $("newTacheInput").value.trim();
   if(v.length < 3){ toast("Écrivez la tâche (3 lettres minimum)."); return; }
   if(TACHES.some(t => t.toLowerCase() === v.toLowerCase())){ toast("Cette tâche existe déjà."); return; }
   TACHES.push(v);
   TACHES_OK = true;
-  lsSet(K_TACHES, TACHES); lsSet(K_TACHES_OK, TACHES_OK);
+  tachesSauver();
   $("newTacheInput").value = "";
   renderTaches();
   toast("Tâche ajoutée.");
+  tachesPublier(true);
 };
 
 
 function openTravail(){
   $("recapTravail").innerHTML = "Tâche : <b>" + esc(tsel) + "</b>";
   const t = (TEDIT >= 0) ? F.travaux[TEDIT] : null;
-  $("tDuree").value = t ? String(t.duree) : "";
+  $("tDeb").value = t ? (t.debut || "") : "";
+  $("tFin").value = t ? (t.fin || "") : "";
   $("tRemarque").value = t ? (t.remarque || "") : "";
+  updateTravDur(t);
   pickTrav.set(t ? fTechs(t) : (F ? fTechs(F) : []));
   tPhotos = t ? photosOf(t) : [];
   stripTrav.set(tPhotos);
   $("btnDelTrav").hidden = !(RESP && TEDIT >= 0);
   go("travail");
 }
-document.querySelectorAll("[data-min]").forEach(b => {
-  b.onclick = () => { $("tDuree").value = b.dataset.min; };
+/* duree du travail : mêmes horaires que dans le mode Arrêt (début, fin, « Maintenant ») */
+function updateTravDur(t){
+  const deb = $("tDeb").value, fin = $("tFin").value;
+  const d = durMin(deb, fin);
+  const sv = toMin(deb), ev = toMin(fin);
+  const nuit = (sv !== null && ev !== null && ev < sv);
+  $("tDurBox").classList.toggle("warn", nuit);
+  if(d === null){
+    /* ancien travail noté en minutes seulement : on garde sa durée tant que les horaires ne sont pas saisis */
+    const garde = t && (+t.duree || 0);
+    $("tDurVal").textContent = garde ? (durTxt(+t.duree) + " (déjà notée)") : "—";
+    return;
+  }
+  $("tDurVal").textContent = durTxt(d) + (nuit ? " (après minuit)" : "");
+}
+["tDeb","tFin"].forEach(id => {
+  if(!$(id)) return;
+  $(id).addEventListener("input", () => updateTravDur());
+  $(id).addEventListener("change", () => updateTravDur());
 });
+if($("btnNowTdeb")) $("btnNowTdeb").onclick = () => { $("tDeb").value = nowHM(); updateTravDur(); };
+if($("btnNowTfin")) $("btnNowTfin").onclick = () => { $("tFin").value = nowHM(); updateTravDur(); };
 $("btnChangeTache").onclick = () => { openTaches(); };
 $("btnDelTrav").onclick = () => {
   if(TEDIT < 0) return;
@@ -4173,9 +4311,11 @@ $("btnDelTrav").onclick = () => {
 function saveTravail(){
   if(!F) return;
   if(!tsel){ toast("Choisissez la tâche."); return; }
-  const d = parseInt($("tDuree").value, 10);
-  if(!d || d <= 0 || d > 1440){ toast("Entrez la durée en minutes."); $("tDuree").focus(); return; }
-  const t = { tache:tsel, duree:d, remarque:$("tRemarque").value.trim(), techs:pickTrav.get(),
+  const deb = $("tDeb").value, fin = $("tFin").value;
+  let d = durMin(deb, fin);
+  if(d === null && TEDIT >= 0 && F.travaux[TEDIT]) d = +F.travaux[TEDIT].duree || null;   /* ancienne fiche : durée déjà notée */
+  if(!d || d <= 0 || d > 1440){ toast("Entrez l'heure de début et l'heure de fin."); ($("tDeb").value ? $("tFin") : $("tDeb")).focus(); return; }
+  const t = { tache:tsel, duree:d, debut:(deb || ""), fin:(fin || ""), remarque:$("tRemarque").value.trim(), techs:pickTrav.get(),
               photos:(tPhotos || []).slice() };
   const mTrav = (F && (F.mode || "arret") !== "arret") ? (F.travMachine || "") : "";
   if(mTrav) t.machine = mTrav;
@@ -4185,6 +4325,7 @@ function saveTravail(){
     const d = [];
     if((o.tache||"") !== t.tache) d.push("tâche " + (o.tache||"-") + " -> " + t.tache);
     if((+o.duree||0) !== t.duree) d.push("durée " + durTxt(+o.duree||0) + " -> " + durTxt(t.duree));
+    if((o.debut||"") !== t.debut || (o.fin||"") !== t.fin) d.push("horaires " + ((o.debut||"—") + "→" + (o.fin||"—")) + " -> " + ((t.debut||"—") + "→" + (t.fin||"—")));
     if((o.remarque||"") !== (t.remarque||"")) d.push("remarque corrigée");
     if(JSON.stringify(o.photos||[]) !== JSON.stringify(t.photos||[])) d.push("photos : " + (o.photos||[]).length + " -> " + t.photos.length);
     F.travaux[TEDIT] = t;
@@ -4739,6 +4880,80 @@ function atTxt(iso){
   return pad2(d.getDate()) + "/" + pad2(d.getMonth() + 1) + " à " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
 }
 /* le code magasin est publie (empreinte salée seulement) pour marcher sur tous les telephones */
+/* ecrit un morceau de configuration dans fiches/config.json (le code magasin y est deja) */
+async function configPublier(patch, message){
+  const api = "https://api.github.com/repos/" + SYNC_REPO + "/contents/" + PUB_DIR + "/" + MAG_FICHIER;
+  let sha = null, actuel = {};
+  const r = await fetch(api + "?t=" + Date.now(), { headers:pubEntete(false), cache:"no-store" });
+  if(r.status === 200){
+    const j = await r.json();
+    sha = j.sha || null;
+    try{ actuel = JSON.parse(decodeURIComponent(escape(atob(String(j.content || "").replace(/\s/g, ""))))) || {}; }catch(e){ actuel = {}; }
+  }
+  else if(r.status === 401 || r.status === 403) throw new Error("jeton refusé par GitHub (" + r.status + ")");
+  else if(r.status !== 404) throw new Error("GitHub a répondu " + r.status);
+  const corps = Object.assign({ v:1 }, actuel, patch, { maj:new Date().toISOString() });
+  const contenu = btoa(unescape(encodeURIComponent(JSON.stringify(corps, null, 1))));
+  const put = await fetch(api, { method:"PUT",
+    headers:Object.assign({ "Content-Type":"application/json" }, pubEntete(false)),
+    body:JSON.stringify(Object.assign({ message:(message || ("Configuration " + todayISO())), content:contenu },
+      sha ? { sha:sha } : {})) });
+  if(!put.ok) throw new Error("GitHub a refusé l'envoi (" + put.status + ")");
+  return corps;
+}
+/* la liste des travaux partagee : le responsable la publie, les telephones la lisent */
+async function tachesPublier(silencieux){
+  if(apiActif()){
+    if(!silencieux) toast("Liste enregistrée sur ce téléphone. Le partage par le service viendra avec le serveur.");
+    return false;
+  }
+  if(!pubToken()){
+    if(!silencieux) toast("Liste enregistrée sur ce téléphone. Sans jeton, elle ne part pas vers les autres.");
+    return false;
+  }
+  try{
+    const patch = { taches:{} };
+    LIGNES_T.forEach(n => { patch.taches[n] = (TACHES_L[n] || []).slice(0, 300); });
+    await configPublier(patch, "Liste des travaux " + todayISO());
+    if(!silencieux) toast("Liste publiée : les techniciens la verront à leur prochaine ouverture.");
+    return true;
+  }catch(e){
+    if(!silencieux) toast("Liste gardée sur ce téléphone : " + ((e && e.message) || "réseau"));
+    return false;
+  }
+}
+let TACHES_LU = false;
+async function tachesLire(){
+  if(TACHES_LU || apiActif()) return;
+  TACHES_LU = true;
+  try{
+    const t = await pubLireFichier(MAG_FICHIER);
+    if(!t) return;
+    const j = JSON.parse(t);
+    if(!j || !j.taches) return;
+    let change = false;
+    const net = a => a.map(x => String(x || "").trim()).filter(Boolean).slice(0, 300);
+    if(Array.isArray(j.taches)){                       /* ancien format : une seule liste */
+      const pub = net(j.taches);
+      if(pub.length && JSON.stringify(pub) !== JSON.stringify(TACHES_L["Ligne 1"])){
+        TACHES_L["Ligne 1"] = pub; change = true;
+      }
+    } else if(typeof j.taches === "object"){
+      LIGNES_T.forEach(n => {
+        if(!Array.isArray(j.taches[n])) return;
+        const pub = net(j.taches[n]);
+        if(pub.length && JSON.stringify(pub) !== JSON.stringify(TACHES_L[n])){
+          TACHES_L[n] = pub; change = true;
+        }
+      });
+    }
+    if(!change) return;
+    TACHES_OK = true;
+    tachesSauver();
+    setLigneTaches(TACHES_LIGNE);
+    if(screen === "taches") renderTaches();
+  }catch(e){}
+}
 async function magLireConfig(force){
   if(MAG_CFG && !force) return MAG_CFG;
   const t = await pubLireFichier(MAG_FICHIER);
