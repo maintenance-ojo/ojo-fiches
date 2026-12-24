@@ -1102,6 +1102,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   </div>
   <div class="sec">
     <button class="btn" id="btnCsv2">Exporter pour Excel (.csv)</button>
+    <button class="btn primary" id="btnXlsx" style="margin-top:8px">Exporter le classeur Excel (.xlsx) — arrêts + PDR</button>
     <button class="btn" id="btnBackup" style="margin-top:8px">Sauvegarde de sécurité (.json)</button>
     <button class="btn" id="btnRestore" style="margin-top:8px">Restaurer une sauvegarde</button>
     <input type="file" id="fRestore" accept="application/json,.json" hidden>
@@ -1569,7 +1570,7 @@ const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakar
   "Ayoub","Kamal","Jaouad","Anas"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "31";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "32";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -2160,9 +2161,30 @@ function renderPdrFiche(){
   L.forEach((p, i) => {
     const d = document.createElement("div");
     d.className = "pdr";
+    const vu = p.valide ? isoToFR(String(p.valide).slice(0, 10)) : "";
     d.innerHTML = '<div class="pt"><span>' + esc(p.des || "Pièce") + '</span>' +
       '<button class="del" title="Supprimer">×</button></div>' +
-      '<div class="plrow"><span>' + esc(p.ref || "sans référence") + '</span><span>× ' + (+p.qte || 1) + '</span></div>';
+      '<div class="plrow"><span>' + esc(p.ref || "sans référence") + '</span><span>× ' + (+p.qte || 1) + '</span></div>' +
+      (vu ? '<div class="plrow"><span>Vu par Jaouad</span><span>' + esc(vu) + '</span></div>' : '') +
+      (p.valJamal ? '<div class="plrow"><span>Validé Jamal</span><span>' + esc(p.valJamal) +
+        (p.valJamalAt ? ' · ' + esc(isoToFR(String(p.valJamalAt).slice(0, 10))) : '') + '</span></div>' : '') +
+      (RESP ? '<div class="row" style="margin-top:8px">' +
+        '<button type="button" class="btn sm" data-jamal="1">Jamal : ' + esc(p.valJamal || "à dire") + '</button>' +
+        '<button type="button" class="btn sm" data-vu="1">' + (vu ? 'Vu par Jaouad' : 'Marquer vu par Jaouad') + '</button>' +
+        '</div>' : '');
+    const bj = d.querySelector("[data-jamal]");
+    if(bj) bj.onclick = () => {
+      p.valJamal = p.valJamal === "" || p.valJamal === undefined ? "Oui" : (p.valJamal === "Oui" ? "Non" : "");
+      p.valJamalAt = p.valJamal ? new Date().toISOString() : "";
+      logModif("validation Jamal " + (p.valJamal || "effacée") + " : " + (p.des || "pièce"));
+      saveDraft(); renderFiche();
+    };
+    const bvu = d.querySelector("[data-vu]");
+    if(bvu) bvu.onclick = () => {
+      if(p.valide){ p.valide = ""; logModif("validation Jaouad annulée : " + (p.des || "pièce")); }
+      else { p.valide = new Date().toISOString(); logModif("pièce vue par Jaouad : " + (p.des || "pièce")); }
+      saveDraft(); renderFiche();
+    };
     d.querySelector(".del").onclick = () => {
       if(!confirm("Retirer cette pièce de la fiche ?\n" + (p.des || ""))) return;
       L.splice(i, 1);
@@ -2994,8 +3016,8 @@ function pdfFileName(f){
   return "Rapport_journalier_maintenance_" + techs + "_" + date + suffixe + ".pdf";
 }
 
-function downloadBlob(bytes, name){
-  const blob = new Blob([bytes], { type: "application/pdf" });
+function downloadBlob(bytes, name, mime){
+  const blob = new Blob([bytes], { type: mime || "application/pdf" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url; a.download = name; a.rel = "noopener";
@@ -3274,7 +3296,8 @@ function saveEntry(){
     debut:cur.debut, fin:cur.fin, duree:durMin(cur.debut, cur.fin),
     ligne:cur.ligne || "", machine:cur.machine, panne:cur.panne,
     panneNouvelle:!!cur.panneNouvelle, travail:(cur.travail || "").trim(),
-    pdr:PDR.map(p => ({ des:p.des || "", ref:(p.ref || "").trim(), qte:(+p.qte || 0), bon:(p.bon || "").trim() })),
+    pdr:PDR.map(p => ({ des:p.des || "", ref:(p.ref || "").trim(), qte:(+p.qte || 0), bon:(p.bon || "").trim(),
+                        valide:p.valide || "", valJamal:p.valJamal || "", valJamalAt:p.valJamalAt || "" })),
     type:cur.type || "", prio:cur.prio || "", cause:cur.cause || "", action:cur.action || "",
     rep:cur.rep || "", remise:cur.remise || "", essai:cur.essai || "", obs:(cur.obs || "").trim(),
     photos:(cur.photos || []).slice(), techs:pickEntry.get()
@@ -4067,14 +4090,190 @@ function pdrLigne(e, bonOK){
       " × " + pdrQte(p) + ((bonOK && p.bon) ? " — bon " + p.bon : "")).join(" ; "));
   return out;
 }
-function exportCsv(){
-  const EXP = fichesVues();
+/* ---------- classeur Excel (.xlsx) : une feuille par sujet ---------- */
+function xmlEsc(s){
+  return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
+}
+function colRef(n){
+  let s2 = "";
+  n = n + 1;
+  while(n > 0){ const m = (n - 1) % 26; s2 = String.fromCharCode(65 + m) + s2; n = Math.floor((n - 1) / 26); }
+  return s2;
+}
+const CRC_TAB = (function(){
+  const t = new Uint32Array(256);
+  for(let i = 0; i < 256; i++){ let c = i; for(let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); t[i] = c >>> 0; }
+  return t;
+})();
+function crc32(u8){
+  let c = 0xFFFFFFFF;
+  for(let i = 0; i < u8.length; i++) c = CRC_TAB[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function zipStore(files){
+  /* zip sans compression : suffisant pour un classeur Excel, et sans bibliothèque */
+  const enc = new TextEncoder();
+  const parts = [], centraux = [];
+  let offset = 0;
+  const u16 = v => [v & 0xFF, (v >> 8) & 0xFF];
+  const u32 = v => [v & 0xFF, (v >>> 8) & 0xFF, (v >>> 16) & 0xFF, (v >>> 24) & 0xFF];
+  files.forEach(f => {
+    const nom = enc.encode(f.name);
+    const data = f.data;
+    const crc = crc32(data);
+    const entete = [].concat([0x50, 0x4B, 0x03, 0x04], u16(20), u16(0), u16(0), u16(0), u16(0),
+      u32(crc), u32(data.length), u32(data.length), u16(nom.length), u16(0));
+    parts.push(new Uint8Array(entete), nom, data);
+    centraux.push([].concat([0x50, 0x4B, 0x01, 0x02], u16(20), u16(20), u16(0), u16(0), u16(0), u16(0),
+      u32(crc), u32(data.length), u32(data.length), u16(nom.length), u16(0), u16(0), u16(0), u16(0),
+      u32(0), u32(offset)), nom);
+    offset += 30 + nom.length + data.length;
+  });
+  const dirBytes = [];
+  centraux.forEach(c => { dirBytes.push(new Uint8Array(c)); });
+  const dirLen = dirBytes.reduce((a, b) => a + b.length, 0);
+  const fin = new Uint8Array([].concat([0x50, 0x4B, 0x05, 0x06], u16(0), u16(0),
+    u16(files.length), u16(files.length), u32(dirLen), u32(offset), u16(0)));
+  const total = offset + dirLen + fin.length;
+  const out = new Uint8Array(total);
+  let p2 = 0;
+  parts.concat(dirBytes, [fin]).forEach(chunk => { out.set(chunk, p2); p2 += chunk.length; });
+  return out;
+}
+function xlsxFeuilleXml(f){
+  const rows = [f.entetes].concat(f.lignes || []);
+  let x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">';
+  x += '<cols>';
+  (f.entetes || []).forEach((h, i) => { x += '<col min="' + (i+1) + '" max="' + (i+1) + '" width="' + (f.largeurs && f.largeurs[i] || 18) + '" customWidth="1"/>'; });
+  x += '</cols><sheetData>';
+  rows.forEach((r, ri) => {
+    x += '<row r="' + (ri + 1) + '">';
+    (r || []).forEach((v, ci) => {
+      if(v === null || v === undefined || v === "") return;
+      const ref = colRef(ci) + (ri + 1);
+      const st = ri === 0 ? ' s="1"' : '';
+      if(typeof v === "number" && isFinite(v)) x += '<c r="' + ref + '"' + st + '><v>' + v + '</v></c>';
+      else x += '<c r="' + ref + '"' + st + ' t="inlineStr"><is><t xml:space="preserve">' + xmlEsc(v) + '</t></is></c>';
+    });
+    x += '</row>';
+  });
+  x += '</sheetData>';
+  x += '<autoFilter ref="A1:' + colRef((f.entetes || []).length - 1) + Math.max(1, rows.length) + '"/>';
+  x += '</worksheet>';
+  return x;
+}
+function xlsxCreer(feuilles){
+  const enc = new TextEncoder();
+  const n = feuilles.length;
+  const CT = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+    '<Default Extension="xml" ContentType="application/xml"/>' +
+    '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+    '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+    feuilles.map((f, i) => '<Override PartName="/xl/worksheets/sheet' + (i+1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join("") +
+    '</Types>';
+  const RELS = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+    '</Relationships>';
+  const WB = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' +
+    feuilles.map((f, i) => '<sheet name="' + xmlEsc(f.nom).slice(0, 31) + '" sheetId="' + (i+1) + '" r:id="rId' + (i+1) + '"/>').join("") +
+    '</sheets></workbook>';
+  const WBR = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    feuilles.map((f, i) => '<Relationship Id="rId' + (i+1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i+1) + '.xml"/>').join("") +
+    '<Relationship Id="rId' + (n+1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+    '</Relationships>';
+  const STY = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>' +
+    '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
+    '<borders count="1"><border/></borders>' +
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+    '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+    '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>';
+  const files = [
+    { name: "[Content_Types].xml", data: enc.encode(CT) },
+    { name: "_rels/.rels", data: enc.encode(RELS) },
+    { name: "xl/workbook.xml", data: enc.encode(WB) },
+    { name: "xl/_rels/workbook.xml.rels", data: enc.encode(WBR) },
+    { name: "xl/styles.xml", data: enc.encode(STY) }
+  ];
+  feuilles.forEach((f, i) => files.push({ name: "xl/worksheets/sheet" + (i+1) + ".xml", data: enc.encode(xlsxFeuilleXml(f)) }));
+  return zipStore(files);
+}
+/* une ligne par piece sortie, tous types de fiche confondus */
+function pdrLignesExport(EXP){
+  const head = ["Date (ISO)","Date","N° fiche","Poste","Type de fiche","Ligne","Machine","Désignation","Référence",
+                "Quantité","Technicien(s)","Validation Jaouad","Visa"];
+  const rows = [];
+  const val = p => (p && p.valide) ? isoToFR(String(p.valide).slice(0, 10)) : "";
+  EXP.forEach(f => {
+    f.entries.forEach(e => {
+      ((e && e.pdr) || []).forEach(x => {
+        rows.push([f.date || "", isoToFR(f.date), f.id, f.poste, "Arrêt", e.ligne || "", e.machine || "",
+                   x.des || "", x.ref || "", pdrQte(x), techTxt(fTechs(e)), val(x), ""]);
+      });
+    });
+    (f.travaux || []).forEach(t => {
+      ((t && t.pdr) || []).forEach(x => {
+        rows.push([f.date || "", isoToFR(f.date), f.id, f.poste, "Travail CIP/OFF", "", t.machine || "",
+                   x.des || "", x.ref || "", pdrQte(x), techTxt(fTechs(t)), val(x), ""]);
+      });
+    });
+    (f.pdr || []).forEach(x => {
+      rows.push([f.date || "", isoToFR(f.date), f.id, f.poste, modeTxt(f.mode || "arret"), "", f.travMachine || "",
+                 x.des || "", x.ref || "", (+x.qte || 1), techTxt(fTechs(f)), val(x), ""]);
+    });
+  });
+  /* du plus ancien au plus recent : un classeur qui sert d'archive sur des annees */
+  rows.sort((a, b) => String(a[0]).localeCompare(String(b[0])) || String(a[2]).localeCompare(String(b[2])));
+  return { head: head, lignes: rows };
+}
+function validationsLignes(EXP){
+  const head = ["Date (ISO)","Date","N° fiche","Poste","Type de fiche","Désignation","Référence","Quantité",
+                "Technicien(s)","Validation Jamal","Date Jamal","Validation Jaouad (sortie + connue)","Date Jaouad"];
+  const rows = [];
+  const d = v => v ? isoToFR(String(v).slice(0, 10)) : "";
+  const pousser = (f, x, techs, type) => {
+    rows.push([f.date || "", isoToFR(f.date), f.id, f.poste, type, x.des || "", x.ref || "",
+               (x.qte === "" || x.qte == null) ? 0 : (+x.qte || 0), techs,
+               x.valJamal || "", d(x.valJamalAt), x.valide ? "Oui" : "", d(x.valide)]);
+  };
+  EXP.forEach(f => {
+    f.entries.forEach(e => ((e && e.pdr) || []).forEach(x => pousser(f, x, techTxt(fTechs(e)), "Arrêt")));
+    (f.travaux || []).forEach(t => ((t && t.pdr) || []).forEach(x => pousser(f, x, techTxt(fTechs(t)), "Travail CIP/OFF")));
+    (f.pdr || []).forEach(x => pousser(f, x, techTxt(fTechs(f)), modeTxt(f.mode || "arret")));
+  });
+  rows.sort((a, b) => String(a[0]).localeCompare(String(b[0])) || String(a[2]).localeCompare(String(b[2])));
+  return { head: head, lignes: rows };
+}
+function exportXlsx(){
+  /* classeur d'archive : toutes les fiches, meme celles retirées de la liste du poste.
+     Rien n'est jamais effacé : le classeur repart de l'historique complet à chaque export. */
+  const EXP = FICHES.slice();
   if(!EXP.length){ toast("Aucune fiche à exporter."); return; }
+  const comp = exportLignes(EXP);
+  const pdr = pdrLignesExport(EXP);
+  const val = validationsLignes(EXP);
+  const bytes = xlsxCreer([
+    { nom: "Compilation", entetes: comp.head, lignes: comp.rows },
+    { nom: "PDR", entetes: pdr.head, lignes: pdr.lignes },
+    { nom: "Validations", entetes: val.head, lignes: val.lignes }
+  ]);
+  downloadBlob(bytes, "Fiches_poste_OJO_" + todayISO() + ".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  toast("Classeur Excel téléchargé : Compilation, PDR et Validations.");
+}
+function exportLignes(EXP){
   const head = ["N° fiche","Date","Poste","Type","N°","Heure début","Heure fin","Temps d'arrêt (min)",
                 "Ligne","Machine","Panne","Nouvelle panne",
                 "Travail effectué / tâche","Pièces / remarque","Cause","Action corrective","Priorité","Panne répétitive",
                 "Remise en production","Essai","Observations","Technicien(s)","Photos","Visa"].concat(pdrEnTete());
-  const rows = [head.map(csvCell).join(";")];
+  const rows = [];
   const vusArret = {};
   EXP.forEach(f => {
     /* le n° de bon de sortie magasin ne sort que pour les personnes autorisées */
@@ -4087,33 +4286,40 @@ function exportCsv(){
         e.cause, e.action, e.prio, e.rep, e.remise, e.essai, e.obs,
         techTxt(fTechs(e)), photosOf(e).length || "", f.visa ? "Oui" : "Non"
       ].concat(pdrLigne(e, bonOK)).concat([(function(){
-        /* le meme arret sur deux fiches : signale, jamais supprime */
         const k = (f.date || "") + "|" + (e.machine || "") + "|" + (e.panne || "") + "|" + (e.debut || "") + "|" + (e.fin || "");
         if(vusArret[k]) return "Oui";
         vusArret[k] = 1;
         return "Non";
-      })()]).map(csvCell).join(";"));
+      })()]));
     });
     (f.pdr || []).forEach((x, i) => {
       rows.push([
         f.id, isoToFR(f.date), f.poste, "PDR fiche", i+1, "", "", "",
         "", "", "", "", (x.des || ""), "Réf. " + (x.ref || "—") + " × " + (+x.qte || 1), "", "", "", "", "", "", "",
         techTxt(fTechs(f)), "", f.visa ? "Oui" : "Non"
-      ].concat(pdrLigne({ pdr:[{ des:x.des, ref:x.ref, qte:x.qte }] }, false)).map(csvCell).join(";"));
+      ].concat(pdrLigne({ pdr:[{ des:x.des, ref:x.ref, qte:x.qte }] }, false)));
     });
     (f.travaux || []).forEach((t, i) => {
       rows.push([
         f.id, isoToFR(f.date), f.poste, "Travail CIP/OFF", i+1, "", "", (+t.duree || ""),
         "", "", "", "", t.tache, t.remarque, "", "", "", "", "", "", "",
         techTxt(fTechs(t)), photosOf(t).length || "", f.visa ? "Oui" : "Non"
-      ].concat(pdrLigne(null, bonOK)).concat([""]).map(csvCell).join(";"));
+      ].concat(pdrLigne(null, bonOK)).concat([""]));
     });
   });
+  return { head: head, rows: rows };
+}
+function exportCsv(){
+  const EXP = fichesVues();
+  if(!EXP.length){ toast("Aucune fiche à exporter."); return; }
+  const L = exportLignes(EXP);
+  const rows = [L.head.map(csvCell).join(";")].concat(L.rows.map(r => r.map(csvCell).join(";")));
   download("Fiches_poste_OJO_" + todayISO() + ".csv", "\ufeff" + rows.join("\r\n"), "text/csv;charset=utf-8");
   toast("Fichier .csv téléchargé. Envoyez-le au responsable.");
 }
 $("btnCsv").onclick = exportCsv;
 $("btnCsv2").onclick = exportCsv;
+if($("btnXlsx")) $("btnXlsx").onclick = () => exportXlsx();
 if($("btnJournal")) $("btnJournal").onclick = () => openJournal();
 if($("btnJrnCsv")) $("btnJrnCsv").onclick = () => journalCsv();
 
@@ -5485,12 +5691,19 @@ function renderPdr(){
       '<div class="pt"><span>Pièce ' + (i + 1) + '</span><button type="button" class="del" data-x="' + i + '">&times;</button></div>' +
       '<button type="button" class="btn sm pick" data-des="' + i + '"><span>' + esc(p.des || "Choisir la désignation") + '</span><span class="arw">&#8250;</span></button>' +
       '<div class="plrow"><span>Référence</span><span>Quantité <b class="req">*</b></span></div>' +
+      (p.valide ? '<div class="plrow"><span>Vu par Jaouad</span><span>' + esc(isoToFR(String(p.valide).slice(0, 10))) + '</span></div>' : '') +
       '<div class="row"><input type="text" data-ref="' + i + '" placeholder="Réf. magasin" value="' + esc(p.ref) + '" autocomplete="off">' +
       '<div class="qte' + (manqueQte(p) ? ' err' : '') + '"><button type="button" data-m="' + i + '">−</button>' +
       '<span' + (p.qte === "" ? ' class="vide"' : '') + '>' + (p.qte === "" ? "—" : p.qte) + '</span>' +
       '<button type="button" data-p="' + i + '">+</button>' +
       '<button type="button" class="z" data-z="' + i + '">0</button></div></div>' +
       (manqueQte(p) ? '<div class="perr">Quantité obligatoire : indiquez un nombre, ou 0 si aucune pièce n\'est sortie.</div>' : '') +
+      (p.valJamal ? '<div class="plrow"><span>Validé Jamal</span><span>' + esc(p.valJamal) +
+        (p.valJamalAt ? ' · ' + esc(isoToFR(String(p.valJamalAt).slice(0, 10))) : '') + '</span></div>' : '') +
+      (RESP ? '<div class="row" style="margin-top:8px">' +
+        '<button type="button" class="btn sm" data-jamal="' + i + '">Jamal : ' + esc(p.valJamal || "à dire") + '</button>' +
+        '<button type="button" class="btn sm" data-vu="' + i + '">' + (p.valide ? 'Vu par Jaouad' : 'Marquer vu par Jaouad') + '</button>' +
+        '</div>' : '') +
       (withBon ? '<div class="pl">N° bon de sortie magasin</div>' +
       '<div class="row"><input type="text" data-bon="' + i + '" placeholder="N° du bon" value="' + esc(p.bon) + '" autocomplete="off"></div>' : '');
     host.appendChild(d);
@@ -5501,6 +5714,11 @@ function renderPdr(){
   host.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { const p = PDR[+b.dataset.p]; if(!p) return;
     p.qte = (p.qte === "" ? 1 : (+p.qte || 0) + 1); renderPdr(); });
   host.querySelectorAll("[data-z]").forEach(b => b.onclick = () => { const p = PDR[+b.dataset.z]; if(!p) return; p.qte = 0; renderPdr(); });
+  host.querySelectorAll("[data-vu]").forEach(b => b.onclick = () => { const p = PDR[+b.dataset.vu]; if(!p) return;
+    p.valide = p.valide ? "" : new Date().toISOString(); renderPdr(); });
+  host.querySelectorAll("[data-jamal]").forEach(b => b.onclick = () => { const p = PDR[+b.dataset.jamal]; if(!p) return;
+    p.valJamal = p.valJamal === "" || p.valJamal === undefined ? "Oui" : (p.valJamal === "Oui" ? "Non" : "");
+    p.valJamalAt = p.valJamal ? new Date().toISOString() : ""; renderPdr(); });
   host.querySelectorAll("[data-ref]").forEach(inp => inp.oninput = () => { const p = PDR[+inp.dataset.ref]; if(p) p.ref = inp.value; });
   host.querySelectorAll("[data-bon]").forEach(inp => inp.oninput = () => { const p = PDR[+inp.dataset.bon]; if(p) p.bon = inp.value; });
   host.querySelectorAll("[data-des]").forEach(b => b.onclick = () => {
