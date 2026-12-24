@@ -1745,7 +1745,7 @@ function refusHorsPoste(pb, quoi){
   return false;
 }
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "54";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "55";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -2439,7 +2439,9 @@ function renderFiche(){
     '<div class="r"><span class="k">Technicien(s)</span><span class="v">' + esc(techTxt(fTechs(F))) + '</span></div>' +
     (F.pour ? '<div class="r"><span class="k">Pour</span><span class="v">enregistrée par ' +
       esc(nomAff(F.par || (MOI && MOI.nom) || "") || "le responsable") + ' pour ' + esc(nomAff(F.pour) || F.pour) + '</span></div>' : '') +
-    '<div class="r"><span class="k">Ce téléphone</span><span class="v">' + esc(MOI && MOI.nom ? nomCourt(MOI.nom) : "—") + '</span></div>' +
+    /* le responsable peut remplir une fiche pour un autre technicien : le nom qui compte est
+       celui des techniciens saisis, pas celui du téléphone qui sert à la saisie */
+    (RESP ? '' : '<div class="r"><span class="k">Ce téléphone</span><span class="v">' + esc(MOI && MOI.nom ? nomCourt(MOI.nom) : "—") + '</span></div>') +
     (F.modifs && F.modifs.length ? '<div class="d-mod">Corrigée : ' + esc(atTxt(F.modifs[F.modifs.length-1].at)) +
       ' par ' + esc(nomAff(F.modifs[F.modifs.length-1].by)) + '</div>' : '');
   const ebh = $("btnEditFicheHead");
