@@ -1819,12 +1819,12 @@ function refusHorsPoste(pb, quoi){
 const CODE_MAN = "MAN-0018";
 /* remise a zero : codee, mais desactivee tant que Jamal n'a pas donne son feu vert.
    Mettre true (et publier) le jour ou il lance l'operation. */
-let REMISE_ACTIVE = false;
+let REMISE_ACTIVE = true;
 /* numero de fiche : celui attribue par le service (L2-20261224-S1) quand il existe,
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "64";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "65";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
