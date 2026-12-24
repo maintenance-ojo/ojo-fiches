@@ -779,6 +779,13 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div id="tacheList"></div>
   </div>
   <button class="btn" id="btnManage">Gérer la liste</button>
+  <div class="sec" id="tacheJrnSec" hidden style="margin-top:14px">
+    <div class="h">Journal des modifications <span id="tacheJrnCount"></span></div>
+    <div class="hint" style="margin-bottom:8px">Qui a ajouté, renommé ou supprimé une ligne de la liste, et quand.
+    Les fiches déjà enregistrées ne sont pas touchées.</div>
+    <div id="tacheJrnList"></div>
+    <button class="btn sm" id="btnTacheJrnReload" style="margin-top:8px">Relire le journal du service</button>
+  </div>
   <button class="btn" id="btnTravLibre" style="margin-top:10px">Mon travail n'est pas dans la liste — l'écrire</button>
 
   <div class="sec" id="tacheAddBox" hidden style="margin-top:14px">
@@ -1745,7 +1752,7 @@ function refusHorsPoste(pb, quoi){
   return false;
 }
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "55";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "56";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -4791,6 +4798,61 @@ function openTaches(){
   go("taches");
   tachesLire();
 }
+/* ---- journal des modifications de la liste (qui, quoi, quand) ---- */
+const K_TACHES_JRN = "ojo.taches.jrn.v1";
+let TACHES_JRN = lsGet(K_TACHES_JRN, []);
+if(!Array.isArray(TACHES_JRN)) TACHES_JRN = [];
+function tacheJrnCle(e){ return e.cle || ("tache|" + (e.ligne || "") + "|" + (e.at || "") + "|" + (e.avant || e.apres || "")); }
+function tacheJrnAjouter(e){
+  if(!e || !e.at) return;
+  const k = tacheJrnCle(e);
+  if(TACHES_JRN.some(x => tacheJrnCle(x) === k)) return;
+  TACHES_JRN.push(e);
+  TACHES_JRN.sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  if(TACHES_JRN.length > 300) TACHES_JRN = TACHES_JRN.slice(-300);
+  lsSet(K_TACHES_JRN, TACHES_JRN);
+}
+function tacheJrnLog(quoi, ligne, avant, apres){
+  const e = { at:new Date().toISOString(), by:(MOI && MOI.nom) || "", type:"tache",
+              quoi:quoi, ligne:ligne || "", avant:avant || "", apres:apres || "" };
+  e.cle = tacheJrnCle(e);
+  tacheJrnAjouter(e);
+  journalEnvoyer([e]);
+  return e;
+}
+async function tacheJrnCharger(){
+  if(typeof apiActif !== "function" || !apiActif() || !API.code || !RESP) return;
+  try{
+    const r = await apiFetch("/v1/journal");
+    ((r && r.entrees) || []).forEach(e => { if(e && e.type === "tache") tacheJrnAjouter(e); });
+    if(screen === "taches") renderTacheJrn();
+  }catch(e){}
+}
+function renderTacheJrn(){
+  const host = $("tacheJrnList");
+  if(!host) return;
+  const L = TACHES_JRN.slice().sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  if($("tacheJrnCount")) $("tacheJrnCount").textContent = L.length ? L.length + " ligne(s)" : "";
+  if(!L.length){
+    host.innerHTML = '<div class="empty" style="padding:14px 10px">Aucune modification pour le moment.</div>';
+    return;
+  }
+  host.innerHTML = "";
+  L.slice(0, 60).forEach(e => {
+    const d = document.createElement("div");
+    d.className = "rec";
+    const qui = esc(nomAff(e.by) || e.by || "—");
+    const ou = esc(e.ligne || "");
+    const quoi = (e.quoi === "supprime")
+      ? ('a supprimé « ' + esc(e.avant || "") + ' »')
+      : ((e.quoi === "renomme")
+          ? ('a renommé « ' + esc(e.avant || "") + ' » en « ' + esc(e.apres || "") + ' »')
+          : ('a ajouté « ' + esc(e.apres || e.avant || "") + ' »'));
+    d.innerHTML = '<div class="l1"><span>' + esc(atTxt(e.at)) + '</span><span>' + ou + '</span></div>' +
+                  '<div class="l2">' + qui + ' ' + quoi + '</div>';
+    host.appendChild(d);
+  });
+}
 function renderTaches(){
   const intro = $("tacheIntro");
   const on = !!TACHES_LIGNE;
@@ -4815,6 +4877,10 @@ function renderTaches(){
   }
   $("btnManage").textContent = manage ? "Terminer la modification" : "Gérer la liste des travaux";
   if($("addTacheBox")) $("addTacheBox").hidden = !(RESP && manage && on);
+  if($("tacheJrnSec")){
+    $("tacheJrnSec").hidden = !(RESP && manage && on);
+    if(RESP && manage && on) renderTacheJrn();
+  }
   if($("tacheLigneNom")) $("tacheLigneNom").textContent = on ? ("— " + TACHES_LIGNE) : "";
   $("tacheCount").textContent = on ? (TACHES.length + " tâche(s)") : "";
   const q = tacheQuery.trim().toLowerCase();
@@ -4847,20 +4913,25 @@ function renderTaches(){
         if(v === null) return;
         const nv = v.trim();
         if(nv.length < 3){ toast("Nom trop court."); return; }
+        if(nv === t) return;
         TACHES[i] = nv;
         TACHES_OK = true;
         tachesSauver();
+        tacheJrnLog("renomme", TACHES_LIGNE, t, nv);
         renderTaches();
         tachesPublier(true);
+        toast("Tâche renommée.");
       };
       const bDel = document.createElement("button"); bDel.className = "del"; bDel.textContent = "Supprimer";
       bDel.onclick = () => {
-        if(!confirm("Supprimer cette tâche de la liste ?\n" + t)) return;
+        if(!confirm('Supprimer "' + t + '" de la liste ?\nLes fiches déjà enregistrées ne changent pas.')) return;
         TACHES.splice(i, 1);
         TACHES_OK = true;
         tachesSauver();
+        tacheJrnLog("supprime", TACHES_LIGNE, t, "");
         renderTaches();
         tachesPublier(true);
+        toast("Ligne supprimée de la liste. Les fiches déjà enregistrées ne changent pas.");
       };
       if(RESP){ bar.appendChild(bRen); bar.appendChild(bDel); }
       d.appendChild(bar);
@@ -4906,7 +4977,10 @@ document.querySelectorAll("#tacheLigneSel button").forEach(b => {
   };
 });
 $("tacheSearch").addEventListener("input", e => { tacheQuery = e.target.value; renderTaches(); });
-$("btnManage").onclick = () => { manage = !manage; renderTaches(); };
+$("btnManage").onclick = () => { manage = !manage; renderTaches(); if(manage) tacheJrnCharger(); };
+if($("btnTacheJrnReload")) $("btnTacheJrnReload").onclick = () => {
+  tacheJrnCharger().then(() => { renderTacheJrn(); toast("Journal relu."); });
+};
 $("btnAddTache").onclick = () => {
   if(!TACHES_LIGNE){ toast("Choisissez d'abord la ligne."); return; }
   const v = $("newTacheInput").value.trim();
@@ -8474,6 +8548,7 @@ async function journalCharger(){
     let change = false;
     srv.forEach(e => {
       if(!e || !e.cle) return;
+      if(e.type === "tache"){ tacheJrnAjouter(e); return; }
       const k = String(e.cle) + "|" + String(e.at || "");
       const loc = parEvt[k];
       if(!loc){ SUPPR.push(e); change = true; }
@@ -8520,7 +8595,7 @@ function supprRemis(cle){
 function renderJournal(){
   const host = $("jrnList");
   if(!host) return;
-  const L = SUPPR.slice().sort((x, y) => String(y.at).localeCompare(String(x.at)));
+  const L = SUPPR.filter(e => e.type !== "tache").sort((x, y) => String(y.at).localeCompare(String(x.at)));
   if($("jrnCount")) $("jrnCount").textContent = L.length ? L.length + " ligne(s)" : "";
   if($("jrnShort")) $("jrnShort").textContent = SUPPR.length ? SUPPR.length : "";
   if(!L.length){
