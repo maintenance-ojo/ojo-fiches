@@ -895,6 +895,12 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
 
 <!-- ============ PARAMÈTRES (responsable) ============ -->
 <section class="screen" id="s-param">
+  <div class="sec" id="parRemiseSec" hidden>
+    <div class="h">Remise à zéro</div>
+    <div class="hint">Pour repartir sur une base propre. Une sauvegarde complète est faite juste avant.</div>
+    <button class="btn" id="btnParRemise" style="margin-top:10px">Remise à zéro du service<span class="arw">&#8250;</span></button>
+    <button class="btn" id="btnParVider" style="margin-top:8px">Effacer les fiches de ce téléphone</button>
+  </div>
   <div class="sec">
     <div class="h">Techniciens et accès</div>
     <div class="hint">Les codes sont vérifiés par le service. Ajouter, renommer, changer un code ou désactiver un accès : tous les téléphones suivent à leur prochaine ouverture.</div>
@@ -981,6 +987,15 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
 </section>
 
 <!-- ============ AIDE / DIAGNOSTIC ============ -->
+<section class="screen" id="s-remise">
+  <div class="card" id="remiseEtat">Chargement…</div>
+  <label class="lb" for="remiseMot">Tapez SUPPRIMER pour confirmer</label>
+  <input type="text" id="remiseMot" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="SUPPRIMER">
+  <button class="btn primary" id="btnRemiseGo" style="margin-top:10px" disabled>Supprimer les fiches du service</button>
+  <div class="hint" id="remiseHint" style="margin-top:10px">Une sauvegarde complète est faite juste avant la suppression.
+  Les codes d'accès, la liste des travaux et le journal restent en place.</div>
+</section>
+
 <section class="screen" id="s-aide">
   <div class="sec">
     <div id="diagVerdict"></div>
@@ -992,6 +1007,12 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   <div class="sec">
     <div class="h">Ce qu'il faut faire</div>
     <div id="diagAdvice"></div>
+  </div>
+  <div class="sec" id="aideViderSec" hidden>
+    <div class="h">Fiches de ce téléphone</div>
+    <div class="hint">Efface les fiches enregistrées sur ce téléphone. Le service et les autres téléphones ne changent pas.</div>
+    <div class="warnline" id="aideViderEtat" style="margin-top:10px">À faire seulement après la remise à zéro du service, sinon les fiches reviennent.</div>
+    <button class="btn" id="btnAideVider" style="margin-top:10px; color:var(--rouge)">Vider les fiches de ce téléphone</button>
   </div>
   <div class="sec" id="testCodeBox" hidden>
     <div class="h">Tester les codes</div>
@@ -1795,8 +1816,15 @@ function refusHorsPoste(pb, quoi){
   toast(pb.message);
   return false;
 }
-const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "61";          /* affichee en pied d'accueil, a changer a chaque version */
+const CODE_MAN = "MAN-0018";
+/* remise a zero : codee, mais desactivee tant que Jamal n'a pas donne son feu vert.
+   Mettre true (et publier) le jour ou il lance l'operation. */
+let REMISE_ACTIVE = false;
+/* numero de fiche : celui attribue par le service (L2-20261224-S1) quand il existe,
+   sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
+function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
+function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
+const APP_VER = "62";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -2040,15 +2068,18 @@ const TITLES = {
   close:"Clôture", preview:"Fiche de poste", list:"Registre", code:"Mode responsable", aide:"Aide et diagnostic",
   journal:"Journal des suppressions",
   rap:"Rapports des techniciens",
+  remise:"Remise à zéro",
   moi:"Technicien de ce téléphone", qui:"Qui utilise ce téléphone ?", choice:"Choisir", dash:"Tableau de bord", jour:"Journée",
   mag:"Magasin — PDR", param:"Paramètres", mode:"Choisir le mode"
 };
 function go(s, push){
   /* pas de nom sur ce telephone : rien d'autre ne s'ouvre.
      En mode service, c'est le code personnel qui donne le nom : on ouvre l'ecran du code. */
-  if(!MOI || !MOI.nom) s = apiActif() ? "moi" : "qui";
+  const consultation = estDirecteurSeul() && (s === "dash" || s === "rap" || s === "jour" || s === "preview" || s === "aide");
+  if((!MOI || !MOI.nom) && !consultation) s = apiActif() ? "moi" : "qui";
   if(s === "dash" && !RESP && !aRole(API, "directeur")) return;   /* tableau de bord : responsable et directeur */
   if(s === "rap" && !RESP && !aRole(API, "directeur")) return;     /* rapports : responsable et directeur */
+  if(s === "remise" && (!RESP || !REMISE_ACTIVE)) return;          /* remise a zero : responsable, et seulement quand elle est activee */
   if(s === "jour" && !RESP && !aRole(API, "directeur")) return;   /* detail d'une journee : responsable et directeur */
   if(s === "mag" && !MAG) return;     /* magasin : code magasin seulement */
   if(s === "mode" && !aDeuxMetiers(API)) return;  /* choix : deux métiers sur le même code */
@@ -2484,7 +2515,8 @@ function renderFiche(){
   const mode = F.mode || "arret";
   const off = mode !== "arret";
   $("ficheHead").innerHTML =
-    '<div class="r"><span class="k">N°</span><span class="v">' + esc(F.id) + ' <span class="man">' + CODE_MAN + '</span></span></div>' +
+    '<div class="r"><span class="k">N°</span><span class="v">' + esc(numFiche(F)) +
+      (numProvisoire(F) ? ' <span class="man">provisoire</span>' : '') + ' <span class="man">' + CODE_MAN + '</span></span></div>' +
     '<div class="r"><span class="k">Type</span><span class="v">' + esc(modeTxt(mode)) + '</span></div>' +
     '<div class="r"><span class="k">Date</span><span class="v">' + esc(isoToFR(F.date)) + '</span></div>' +
     '<div class="r"><span class="k">Poste</span><span class="v">' + esc(F.poste) +
@@ -5520,7 +5552,7 @@ async function renderDiag(){
     ["Arrêts partagés", (typeof syncEtatTxt === "function" ? syncEtatTxt() : "—"), ""],
     ["Fiches publiées", (typeof pubEtatTxt === "function" ? pubEtatTxt() : "—"), ""],
     ["Fiches des autres téléphones", (typeof pubRecuTxt === "function" ? pubRecuTxt() : "—"), ""],
-    ["Version de l'application", "8 — 23/12/2026", ""]
+    ["Version de l'application", APP_VER + " — 24/12/2026", ""]
   ];
   $("diagRows").innerHTML = rows.map(r =>
     '<div class="drow"><span class="dk">' + esc(r[0]) + '</span><span class="dv ' + r[2] + '">' + esc(r[1]) + '</span></div>'
@@ -5579,7 +5611,7 @@ $("btnDegrade").onclick = () => {
   renderHome();
   toast("Sans enregistrement : envoyez le PDF avant de fermer.");
 };
-$("btnAide").onclick = async () => { await renderDiag(); go("aide"); };
+$("btnAide").onclick = async () => { await renderDiag(); go("aide"); if(typeof aideViderEtat === "function") aideViderEtat(); };
 $("btnDiagReload").onclick = async () => { await renderDiag(); toast("Test refait."); };
 $("btnDiagCopy").onclick = () => copyText(diagText());
 if($("btnTestCode")) $("btnTestCode").onclick = () => lancerTestCode();
@@ -5705,12 +5737,18 @@ function majNouvelles(fichiers){
   NOUVELLES = nouvellesFiches(fichiers || API_CACHE.fichiers || {});
   renderNouvelles();
 }
+function majRemiseVisible(){
+  const a = $("parRemiseSec"), b = $("aideViderSec");
+  if(a) a.hidden = !(RESP && REMISE_ACTIVE);
+  if(b) b.hidden = !REMISE_ACTIVE;
+}
 function updateRespChip(){
   const c = $("respChip"); if(c) c.hidden = !RESP;
   const mc = $("modeChip"); if(mc) mc.hidden = !(aDeuxMetiers(API) && !RESP);
   renderNouvelles();
   const d = $("btnDash"); if(d) d.hidden = !(RESP || aRole(API, "directeur"));   /* tableau de bord : responsable et directeur */
   const p = $("btnParOuvrir"); if(p) p.hidden = !(RESP && apiActif());   /* paramètres : responsable, par le service */
+  if(typeof majRemiseVisible === "function") majRemiseVisible();
 }
 function refreshLocked(){
   updateRespChip();
@@ -7389,7 +7427,7 @@ function renderRap(){
     const min = totalMin(f) || 0;
     const d = document.createElement("div");
     d.className = "dcard";
-    d.innerHTML = '<div class="dl1"><span>' + esc(f.id || "") + '</span><span>' + esc(durTxt(min)) + '</span></div>' +
+    d.innerHTML = '<div class="dl1"><span>' + esc(numFiche(f)) + '</span><span>' + esc(durTxt(min)) + '</span></div>' +
       '<div class="dl2"><span>' + esc(isoToFR(f.date || "")) + ' · poste ' + esc(f.poste || "—") + '</span><span>' + n + ' arrêt(s)</span></div>' +
       '<div class="dl2"><span>' + esc(techTxt(fTechs(f)) || "—") + '</span><span>' + (function(){
           const n = DASH_VERSIONS[String(f.id) + "|" + String(f.date || "") + "|" + String(f.poste || "")] || 1;
@@ -7489,6 +7527,88 @@ function dashDecale(sens){
 if($("dashPrev")) $("dashPrev").onclick = () => dashDecale(-1);
 if($("dashNext")) $("dashNext").onclick = () => dashDecale(1);
 
+/* ---------- remise a zero (responsable) et vidage local ---------- */
+function viderFichesLocales(){
+  FICHES = [];                       /* toutes les fiches de ce téléphone partent */
+  lsSet(K_F, FICHES);
+  lsDel(K_DRAFT);
+  F = null; lastSaved = null;
+  try{ if(typeof pubMarquer === "function") pubMarquer(); }catch(e){}
+  renderHome();
+}
+async function aideViderEtat(){
+  const box = $("aideViderEtat");
+  if(!box) return;
+  const base = "À faire seulement après la remise à zéro du service, sinon les fiches reviennent.";
+  if(typeof apiActif !== "function" || !apiActif() || !API.code){ box.textContent = base; return; }
+  try{
+    const r = await apiFetch("/v1/etat");
+    if(r && r.ok){
+      if((r.fiches || 0) > 0){
+        box.innerHTML = "<b>Le service contient encore " + r.fiches + " fiche(s)</b> (" +
+          esc(isoToFR(r.debut || "")) + " au " + esc(isoToFR(r.fin || "")) + "). " + base;
+      } else {
+        box.innerHTML = "Le service ne contient plus aucune fiche : ce téléphone peut être vidé sans que rien ne revienne.";
+      }
+      return;
+    }
+  }catch(e){}
+  box.textContent = base;
+}
+async function remiseEtatCharger(){
+  const box = $("remiseEtat");
+  if(!box) return;
+  box.textContent = "Lecture du service…";
+  try{
+    const r = await apiFetch("/v1/remise");
+    if(!r || !r.ok) throw new Error((r && r.erreur) || "service indisponible");
+    box.innerHTML = "Le service contient <b>" + (r.fichiers || 0) + "</b> fiche(s) enregistrée(s) (" +
+      (r.fiches || 0) + " distincte(s)), du <b>" + esc(isoToFR(r.debut || "")) + "</b> au <b>" + esc(isoToFR(r.fin || "")) +
+      "</b>, soit <b>" + (r.lignes || 0) + "</b> ligne(s) d'arrêt ou de travail.<br><br>" +
+      "Tout cela sera supprimé du service. Une sauvegarde complète est faite juste avant.";
+  }catch(e){
+    box.innerHTML = "Impossible de lire le service : " + esc(String(e.message || e)) + ". Rien n'a été supprimé.";
+  }
+}
+function remiseMajBouton(){
+  const b = $("btnRemiseGo"), m = $("remiseMot");
+  if(!b || !m) return;
+  b.disabled = (m.value.trim().toUpperCase() !== "SUPPRIMER");
+}
+async function remiseExecuter(){
+  const b = $("btnRemiseGo");
+  if(!b || b.disabled) return;
+  b.disabled = true; b.textContent = "Suppression…";
+  try{
+    const r = await apiFetch("/v1/remise", { method:"POST", body:JSON.stringify({ confirme:$("remiseMot").value.trim() }) });
+    if(r && r.ok){
+      viderFichesLocales();
+      $("remiseEtat").innerHTML = "<b>Remise à zéro faite.</b> " + (r.supprimees || 0) +
+        " fiche(s) supprimée(s) du service." + (r.sauvegarde ? " Sauvegarde complète enregistrée juste avant." : " <b>Attention :</b> la sauvegarde a échoué, à vérifier.");
+      $("remiseMot").value = ""; remiseMajBouton();
+      b.textContent = "Supprimer les fiches du service";
+      toast("Remise à zéro faite.");
+    } else {
+      $("remiseEtat").innerHTML = "La remise à zéro a été refusée : " + esc((r && (r.erreur || r.message)) || "service indisponible") + ".";
+      b.textContent = "Supprimer les fiches du service"; remiseMajBouton();
+    }
+  }catch(e){
+    $("remiseEtat").innerHTML = "La remise à zéro a échoué : " + esc(String(e.message || e)) + ". Rien n'a été supprimé.";
+    b.textContent = "Supprimer les fiches du service"; remiseMajBouton();
+  }
+}
+if($("btnParRemise")) $("btnParRemise").onclick = () => { remiseEtatCharger(); go("remise"); };
+if($("remiseMot")) $("remiseMot").addEventListener("input", remiseMajBouton);
+if($("btnRemiseGo")) $("btnRemiseGo").onclick = () => remiseExecuter();
+if($("btnParVider")) $("btnParVider").onclick = () => {
+  if(!confirm("Effacer les fiches enregistrées sur ce téléphone ?\nLe service et les autres téléphones ne changent pas.")) return;
+  viderFichesLocales(); toast("Fiches de ce téléphone effacées.");
+};
+if($("btnAideVider")) $("btnAideVider").onclick = () => {
+  if(!confirm("Effacer les fiches enregistrées sur ce téléphone ?\nÀ faire seulement après la remise à zéro du service : sinon les fiches reviennent à la prochaine lecture.\nLe service et les autres téléphones ne changent pas.")) return;
+  viderFichesLocales(); toast("Fiches de ce téléphone effacées.");
+};
+
 $("btnDash").onclick = async () => {
   if(!RESP && !aRole(API, "directeur")){ toast("Tableau de bord : responsable ou directeur seulement."); return; }
   lsSet(K_VU_FICHES, new Date().toISOString());   /* vu : le compteur repartira de maintenant */
@@ -7534,7 +7654,10 @@ $("btnDash").onclick = async () => {
   if(typeof syncLire === "function") syncLire(true);
   envBanner();
   initHorsLigne();
-  if(!MOI || !MOI.nom){ openQui(); } else { go("home"); }
+  if(!MOI || !MOI.nom){
+    if(estDirecteurSeul() && apiActif()){ go("dash"); }   /* PDG / directeur : le tableau de bord d'abord */
+    else openQui();
+  } else { go("home"); }
   window.addEventListener("resize", () => { if(screen === "close" && F) resetSig(F.visa); });
 })();
 
@@ -8203,6 +8326,12 @@ function aRole(o, r){
 function aDeuxMetiers(o){ return !!(o && Array.isArray(o.roles) && o.roles.length > 1); }
 /* directeur : consultation seule (tableau de bord), jamais de saisie */
 function estDirecteur(o){ return aRole(o || API, "directeur") && !RESP; }
+/* compte de consultation pure (PDG, directeur) : aucun métier de terrain, donc
+   pas de nom de technicien à choisir : il ouvre directement le tableau de bord */
+function estDirecteurSeul(o){
+  const a = o || API;
+  return aRole(a, "directeur") && !aRole(a, "technicien") && !aRole(a, "magasin") && !aRole(a, "responsable");
+}
 let API = Object.assign({}, API_VIDE, lsGet(K_API, null) || {});
 let API_CACHE = { at:0, fichiers:null, err:"" };
 function apiUrl(){ return String(API.url || API_URL_DEFAUT || "").replace(/\/+$/, ""); }
@@ -8505,6 +8634,15 @@ async function pubEnvoyerApi(silencieux){
     ok = true;
     API_CACHE = { at:0, fichiers:null, err:"" };
     if(j && j.n != null) PUB.publiees = j.n;
+    /* le service rend le numero definitif : on l'enregistre sur la fiche */
+    if(j && j.numeros){
+      let change = false;
+      FICHES.forEach(f => {
+        const n = j.numeros[String(f.id)];
+        if(n && f.numero !== n){ f.numero = n; change = true; }
+      });
+      if(change) lsSet(K_F, FICHES);
+    }
     /* les photos suivent la fiche : on repart des fiches locales, qui portent les identifiants de photo */
     try{
       const envoi = FICHES.filter(f => !f.imp && ((f.entries || []).length || (f.travaux || []).length) && pubDansFenetre(f));
