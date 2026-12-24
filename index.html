@@ -991,6 +991,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <button class="btn" id="btnMagClose">Fermer le mode magasin</button>
     <div class="hint">Les pièces ne se modifient pas ici. Le magasinier marque « sortie du stock » quand la pièce
     est retirée dans le système de stock ; le responsable confirme la sortie avec « Jamal : Oui / Non ».</div>
+    <div class="hint" id="magVer" style="margin-top:8px"></div>
   </div>
 </section>
 
@@ -1572,7 +1573,7 @@ const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakar
   "Ayoub","Kamal","Jaouad","Anas"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "34";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "35";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -5286,9 +5287,14 @@ function pdrValSet(cle, champ, val){
 /* toutes les pieces sorties, de toutes les fiches de ce telephone */
 function pdrRegistre(){
   const out = [];
+  const vus = {};   /* la meme fiche publiee par deux telephones ne compte qu'une fois */
   FICHES.forEach(f => {
     const add = (p, cle, type, ligne, machine, techs, debut, fin) => {
       if(!p) return;
+      const sig = (f.id || "") + "|" + type + "|" + (p.des || "") + "|" + (p.ref || "") + "|" +
+                  (p.qte === "" || p.qte == null ? "" : p.qte) + "|" + (debut || "") + "|" + (fin || "");
+      if(vus[sig]) return;          /* doublon : meme fiche, meme piece, memes horaires */
+      vus[sig] = 1;
       out.push({ cle:cle, f:f, p:p, type:type, ligne:ligne || "", machine:machine || "",
         des:p.des || "", ref:p.ref || "", qte:(p.qte === "" || p.qte == null) ? 0 : (+p.qte || 0),
         bon:p.bon || "", date:f.date || "", poste:f.poste || "", techs:techs || [],
@@ -5556,6 +5562,7 @@ function renderMag(){
   const qte = L.reduce((a, l) => a + (+l.qte || 0), 0);
   const nValJ = L.filter(l => l.v.jamal === "Oui").length;
   const nValQ = L.filter(l => l.v.jaouad === "Oui").length;
+  if($("magVer")) $("magVer").textContent = "Application version " + APP_VER + " · registre des fiches de ce téléphone.";
   if($("magEtat")) $("magEtat").textContent = L.length
     ? (L.length + " ligne(s) · " + qte + " pièce(s) sortie(s) · Jamal : " + nValJ + " validée(s) · Jaouad : " + nValQ + " validée(s)")
     : "Aucune pièce PDR enregistrée sur ce téléphone pour cette période.";
@@ -5645,6 +5652,15 @@ $("btnMagSave").onclick = magEnregistrer;
 /* ============================================================
    ENVIRONNEMENT + DEMARRAGE
    ============================================================ */
+/* une seule fois : on enleve tout ancien jeu de demonstration laisse par les premieres versions */
+function purgerAnciennesDemos(){
+  try{
+    if(lsGet("ojo.demopurge.v1", false)) return;
+    Object.keys(localStorage).forEach(k => { if(/demo|exemple/i.test(k)) localStorage.removeItem(k); });
+    lsSet("ojo.demopurge.v1", true);
+  }catch(e){}
+}
+purgerAnciennesDemos();
 function detectEnv(){
   const ua = navigator.userAgent || "";
   const wv = /;\s*wv\)/i.test(ua) || /WebView/i.test(ua);
