@@ -916,6 +916,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   <div class="sec">
     <div class="h">Journal des suppressions <span id="jrnCount"></span></div>
     <div class="hint" style="margin-bottom:10px">Tout ce qui a été retiré ou supprimé, du plus récent au plus ancien.
+    Une fiche retirée reste sur le téléphone d'origine ; ici, le responsable peut la <b>remettre</b> sur ce poste.
     Une fiche remise reste dans le journal, avec sa date de remise.</div>
     <div id="jrnList"></div>
   </div>
@@ -1096,12 +1097,6 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <button class="btn" id="btnJournal">Ouvrir le journal<span class="arw">&#8250;</span></button>
     <div class="hint">Chaque fiche retirée ou supprimée y reste notée : date, heure, personne, et la fiche
     elle-même. Rien ne s'efface, même après une remise.</div>
-  </div>
-  <div class="sec" id="hideBox" hidden>
-    <div class="h">Fiches retirées</div>
-    <div id="hideList"></div>
-    <div class="hint">Retirées de ce poste seulement : elles restent sur le téléphone qui les a
-    enregistrées, et « Remettre » les fait revenir ici.</div>
   </div>
   <div class="sec">
     <button class="btn" id="btnCsv2">Exporter pour Excel (.csv)</button>
@@ -1573,7 +1568,7 @@ const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakar
   "Ayoub","Kamal","Jaouad","Anas"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "38";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "39";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -7473,6 +7468,19 @@ function renderJournal(){
         (e.pour ? ' · enregistrée par ' + esc(nomAff(e.par) || e.par || "le responsable") + ' pour ' + esc(nomAff(e.pour) || e.pour) : '') + '</div>' +
       '<div class="l2">' + qui +
         (e.remis ? ' · <b>remise le ' + esc(atTxt(e.remis)) + '</b>' : '') + '</div>';
+    /* une fiche retiree de ce poste se remet depuis le journal */
+    if(RESP && !e.remis){
+      const cachee = FICHES.filter(f => estCache(f) && impCle(f) === e.cle)[0];
+      if(cachee){
+        const bar = document.createElement("div");
+        bar.className = "l3";
+        const b = document.createElement("button");
+        b.textContent = "Remettre sur ce poste";
+        b.onclick = () => { remettreFiche(e.cle); renderJournal(); };
+        bar.appendChild(b);
+        d.appendChild(bar);
+      }
+    }
     host.appendChild(d);
   });
   if($("jrnFoot")) $("jrnFoot").textContent = L.length + " ligne(s) gardée(s) sur ce téléphone.";
@@ -7546,6 +7554,7 @@ function remettreFiche(k){
   renderList();
 }
 function renderHide(){
+  /* la section separee « Fiches retirees » n'existe plus : tout se fait dans le journal */
   const box = $("hideBox");
   if(!box) return;
   const L = FICHES.filter(f => estCache(f));
