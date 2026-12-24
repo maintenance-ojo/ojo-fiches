@@ -1737,7 +1737,7 @@ function refusHorsPoste(pb, quoi){
   return false;
 }
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "51";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "52";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -3486,6 +3486,7 @@ function saveEntry(){
     F.entries[EDIT] = e;
     if(d) logModif(d);
   } else F.entries.push(e);
+  if(EDIT >= 0 && F && F.imp) marquerCorrectionRecue(F, "arrêt n°" + (EDIT + 1) + " corrigé (" + e.debut + " → " + e.fin + ")");
   if(cur && cur.preId){ preFait(cur.preId, cur.preDate); preMaj(cur.preId, cur.preDate, e); }
   EDIT = -1;
   saveDraft();
@@ -4036,8 +4037,11 @@ function renderPreview(f, from){
     if(f && f.imp){
       const np = (f.entries || []).reduce((a, e) => a + (+e.nph || 0), 0);
       $("previewImp").hidden = false;
-      $("previewImp").innerHTML = "Fiche enregistrée sur le téléphone de <b>" +
-        esc(nomAff(f.impTech) || f.impTech || "") + "</b> : lecture seule, elle se corrige sur son téléphone." +
+      $("previewImp").innerHTML = RESP
+        ? "Fiche enregistrée sur le téléphone de <b>" + esc(nomAff(f.impTech) || f.impTech || "") +
+          "</b>. Vous êtes responsable maintenance : vous pouvez la corriger — la correction sera datée, signée à votre nom, et la fiche repartira au service avec la mention « VERSION CORRIGÉE »."
+        : "Fiche enregistrée sur le téléphone de <b>" + esc(nomAff(f.impTech) || f.impTech || "") +
+          "</b> : lecture seule. Elle se corrige sur son téléphone, ou par le responsable maintenance." +
         (np ? " <b>" + np + " photo(s)</b> : elles s'affichent plus bas dès qu'elles sont arrivées au service." : "");
     } else $("previewImp").hidden = true;
   }
@@ -4060,6 +4064,22 @@ function renderPreview(f, from){
   go("preview");
   photosAfficher(f);      /* les photos de la fiche, lues sur le service */
   preparePdf(f);          /* le PDF se prépare pendant qu'il lit la fiche */
+}
+/* correction d'une fiche reçue, faite par le responsable : tracee puis renvoyee au service */
+function marquerCorrectionRecue(f, quoi){
+  if(!f || !f.imp || !RESP) return false;
+  const at = new Date().toISOString();
+  const by = quiTxt();
+  f.modifs = f.modifs || [];
+  f.modifs.push({ at: at, by: by, quoi: quoi || "correction du responsable" });
+  f.corr = { par: by, at: at, tech: (API && API.tech) || "" };
+  f.envoye = f.envoye || at;
+  const k = FICHES.findIndex(x => x.id === f.id && x.imp);
+  if(k >= 0) FICHES[k] = f;
+  lsSet(K_F, FICHES);
+  logModif("fiche " + (f.id || "") + " reçue : " + (quoi || "correction") + " (responsable)");
+  try{ pubMarquer(); }catch(e){}
+  return true;
 }
 function corrigeApresEnvoi(f){
   return !!(f && f.envoye && (f.modifs || []).some(m => m.at > f.envoye));
@@ -4105,7 +4125,7 @@ function estMon(f){
 }
 function peutEditer(f){
   if(!f) return false;
-  if(f.imp) return false;          /* fiche recue d'un autre telephone : elle se corrige chez elle */
+  if(f.imp) return !!RESP;         /* fiche recue : seul le responsable la corrige, et la correction est signee */
   if(RESP) return true;
   return estMon(f) && dansFenetre(f);
 }
@@ -4999,6 +5019,7 @@ function saveTravail(){
     F.travaux[TEDIT] = t;
     if(d.length) logModif("travail CIP n°" + (TEDIT+1) + " : " + d.join(", "));
   } else F.travaux.push(t);
+  if(TEDIT >= 0 && F && F.imp) marquerCorrectionRecue(F, "travail n°" + (TEDIT + 1) + " corrigé");
   TEDIT = -1;
   TLIBRE = false;
   saveDraft();
@@ -7780,8 +7801,20 @@ function pubFiche(f){
              nph:((t.photos || []).length), ph:((t.photos || []).filter(isPhotoId).slice(0, 8)) })) };
 }
 function pubSnapshot(){
-  /* une fiche recue d'un autre telephone ne se republie jamais depuis cet appareil */
-  const loc = FICHES.filter(f => !f.imp && ((f.entries || []).length || (f.travaux || []).length) && pubDansFenetre(f)).map(pubFiche);
+  /* une fiche recue ne se republie pas — sauf si le responsable l'a corrigee :
+     elle repart alors sous le nom de son proprietaire, avec la mention de correction */
+  const loc = FICHES.filter(f => (!f.imp || !!f.corr) &&
+                                  ((f.entries || []).length || (f.travaux || []).length) && pubDansFenetre(f))
+    .map(f => {
+      const p = pubFiche(f);
+      if(f.imp){
+        p.dev = f.impDev || p.dev;      /* meme ligne que l'original sur le service */
+        p.pour = f.impTech || "";       /* le proprietaire garde sa fiche */
+        p.corr = f.corr || null;
+        p.envoye = f.envoye || "";
+      }
+      return p;
+    });
   return { v:1, fmt:PUB_FMT, tech:(pubMoi() || "technicien"), fichier:pubFichier(),
            updated:new Date().toISOString(), del:(PUB.del || []).slice(-200), fiches:loc };
 }
