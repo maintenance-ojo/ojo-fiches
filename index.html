@@ -1193,6 +1193,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div class="hint" id="dashSrcFoot"></div>
   </div>
   <button class="btn" id="btnDashPdf" style="margin-top:12px">Exporter en PDF la vue affichée</button>
+  <button class="btn" id="btnDashRapports" style="margin-top:10px">Voir les rapports<span class="arw">&#8250;</span></button>
   <div class="sec" id="dashDoublesBox" hidden>
     <div class="h">Postes en double</div>
     <div id="dashDoubles"></div>
@@ -1202,6 +1203,29 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
 </section>
 
 <!-- ============ UNE JOURNEE ============ -->
+<section class="screen" id="s-rap">
+  <div class="card" id="rapPeriode" style="margin-bottom:10px; font-size:13.5px"></div>
+  <div class="seg c5" id="rapMode" style="margin-bottom:8px">
+    <button type="button" data-v="jour">Jour</button>
+    <button type="button" data-v="poste">Poste</button>
+    <button type="button" data-v="semaine">Semaine</button>
+    <button type="button" data-v="mois">Mois</button>
+    <button type="button" data-v="tout">Tout</button>
+  </div>
+  <div class="seg c3" id="rapPoste" style="margin-bottom:8px" hidden>
+    <button type="button" data-v="07h00">07h – 15h</button>
+    <button type="button" data-v="15h00">15h – 23h</button>
+    <button type="button" data-v="23h00">23h – 07h</button>
+  </div>
+  <label class="lb" for="rapTech">Rapports de</label>
+  <select id="rapTech"></select>
+  <div class="sec" style="margin-top:12px">
+    <div class="h">Fiches <span id="rapCount"></span></div>
+    <div id="rapList"></div>
+  </div>
+  <div class="hint" id="rapFoot"></div>
+</section>
+
 <section class="screen" id="s-jour">
   <div class="card" id="jourHead" style="font-size:14.5px; line-height:1.35; margin-bottom:10px"></div>
   <div id="jourList"></div>
@@ -1772,7 +1796,7 @@ function refusHorsPoste(pb, quoi){
   return false;
 }
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "58";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "59";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -2015,6 +2039,7 @@ const TITLES = {
   taches:"Travaux CIP / Ligne OFF", travail:"Travail CIP / Ligne OFF",
   close:"Clôture", preview:"Fiche de poste", list:"Registre", code:"Mode responsable", aide:"Aide et diagnostic",
   journal:"Journal des suppressions",
+  rap:"Rapports des techniciens",
   moi:"Technicien de ce téléphone", qui:"Qui utilise ce téléphone ?", choice:"Choisir", dash:"Tableau de bord", jour:"Journée",
   mag:"Magasin — PDR", param:"Paramètres", mode:"Choisir le mode"
 };
@@ -2022,8 +2047,9 @@ function go(s, push){
   /* pas de nom sur ce telephone : rien d'autre ne s'ouvre.
      En mode service, c'est le code personnel qui donne le nom : on ouvre l'ecran du code. */
   if(!MOI || !MOI.nom) s = apiActif() ? "moi" : "qui";
-  if(s === "dash" && !RESP) return;   /* tableau de bord : responsable seulement */
-  if(s === "jour" && !RESP) return;   /* detail d'une journee : responsable seulement */
+  if(s === "dash" && !RESP && !aRole(API, "directeur")) return;   /* tableau de bord : responsable et directeur */
+  if(s === "rap" && !RESP && !aRole(API, "directeur")) return;     /* rapports : responsable et directeur */
+  if(s === "jour" && !RESP && !aRole(API, "directeur")) return;   /* detail d'une journee : responsable et directeur */
   if(s === "mag" && !MAG) return;     /* magasin : code magasin seulement */
   if(s === "mode" && !aDeuxMetiers(API)) return;  /* choix : deux métiers sur le même code */
   if(s === "journal" && !RESP) return; /* journal des suppressions : responsable seulement */
@@ -7262,6 +7288,103 @@ function dashRender(){
     (drapeau ? " · " + drapeau + " arrêt(s) marqué(s) « panne répétitive » par le technicien" : "") +
     " · MTBF sur la base de 24 h d'ouverture par jour (" + jours + " jour(s)).";
 }
+/* ---------- rapports : fiches de la periode, par technicien ---------- */
+let RAP_TECH = "";
+function rapFiches(){
+  const w = dashFenetre();
+  const dedans = (f, e) => {
+    const x = dashInstant({ f:f, e:e });
+    if(x === null) return false;
+    return (w.from === null || x >= w.from) && (w.to === null || x < w.to);
+  };
+  const cand = [];
+  const vus = {};
+  FICHES.filter(f => !f.imp).forEach(f => { const k = (f.dev || "") + "|" + (f.id || ""); if(!vus[k]){ vus[k] = 1; cand.push(f); } });
+  if(typeof pubFiches === "function") pubFiches().forEach(o => { const f = o.f || {}; const k = (f.dev || "") + "|" + (f.id || "");
+    if(!vus[k]){ vus[k] = 1; cand.push(f); } });
+  const out = [];
+  cand.forEach(f => {
+    const ents = (f.entries || []);
+    const ok = ents.length ? ents.some(e => dedans(f, e)) : dedans(f, null);
+    if(!ok) return;
+    out.push(f);
+  });
+  return out.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+}
+function rapTechniciens(){
+  const set = {};
+  rapFiches().forEach(f => fTechs(f).forEach(t => { if(t) set[t] = 1; }));
+  return Object.keys(set).sort();
+}
+function rapListe(){
+  const nom = RAP_TECH;
+  let L = rapFiches();
+  if(nom === "__resp"){
+    L = L.filter(f => !!(f.par || f.pour || fTechs(f).some(t => /jamal|elbouamri/i.test(String(t)))));
+  } else if(nom){
+    L = L.filter(f => fTechs(f).some(t => String(t) === nom));
+  }
+  return L;
+}
+function renderRap(){
+  const w = dashFenetre();
+  if($("rapPeriode")) $("rapPeriode").innerHTML = "Période : <b>" + esc(dashPeriodeTxt(w)) + "</b>" +
+    (DASH_MODE === "poste" ? " · poste calculé sur les heures réelles" : "");
+  segSet("rapMode", DASH_MODE); segSet("rapPoste", DASH_POSTE);
+  if($("rapPoste")) $("rapPoste").hidden = (DASH_MODE !== "poste");
+  const sel = $("rapTech");
+  if(sel){
+    const garde = RAP_TECH;
+    sel.innerHTML = "";
+    const o0 = document.createElement("option"); o0.value = ""; o0.textContent = "Tous les techniciens"; sel.appendChild(o0);
+    const o1 = document.createElement("option"); o1.value = "__resp"; o1.textContent = "Fiches remplies par le responsable"; sel.appendChild(o1);
+    rapTechniciens().forEach(t => {
+      const o = document.createElement("option"); o.value = t; o.textContent = nomAff(t) || t; sel.appendChild(o);
+    });
+    if([].slice.call(sel.options).some(o => o.value === garde)) sel.value = garde; else { sel.value = ""; RAP_TECH = ""; }
+  }
+  const L = rapListe();
+  if($("rapCount")) $("rapCount").textContent = L.length ? L.length + " fiche(s)" : "";
+  const host = $("rapList");
+  if(!host) return;
+  if(!L.length){
+    host.innerHTML = '<div class="empty">Aucune fiche sur cette période.</div>';
+    if($("rapFoot")) $("rapFoot").textContent = "";
+    return;
+  }
+  host.innerHTML = "";
+  L.forEach(f => {
+    const n = (f.entries || []).length;
+    const min = totalMin(f) || 0;
+    const d = document.createElement("div");
+    d.className = "dcard";
+    d.innerHTML = '<div class="dl1"><span>' + esc(f.id || "") + '</span><span>' + esc(durTxt(min)) + '</span></div>' +
+      '<div class="dl2"><span>' + esc(isoToFR(f.date || "")) + ' · poste ' + esc(f.poste || "—") + '</span><span>' + n + ' arrêt(s)</span></div>' +
+      '<div class="dl2"><span>' + esc(techTxt(fTechs(f)) || "—") + '</span><span>' + (f.imp ? "reçue" : "sur ce téléphone") + '</span></div>';
+    d.onclick = () => { RAP_RETOUR = true; renderPreview(f, "rap"); go("preview"); };
+    host.appendChild(d);
+  });
+  if($("rapFoot")) $("rapFoot").textContent = "Lecture seule : touchez une fiche pour la lire ou l'exporter en PDF.";
+}
+let RAP_RETOUR = false;
+function openRap(){
+  RAP_RETOUR = false;
+  renderRap();
+  go("rap");
+}
+if($("btnDashRapports")) $("btnDashRapports").onclick = () => openRap();
+if($("rapTech")) $("rapTech").addEventListener("change", () => { RAP_TECH = $("rapTech").value || ""; renderRap(); });
+document.querySelectorAll("#rapMode button[data-v]").forEach(b => {
+  b.onclick = () => {
+    DASH_MODE = b.dataset.v;
+    if($("rapPoste")) $("rapPoste").hidden = (DASH_MODE !== "poste");
+    renderRap();
+  };
+});
+document.querySelectorAll("#rapPoste button[data-v]").forEach(b => {
+  b.onclick = () => { DASH_POSTE = b.dataset.v; renderRap(); };
+});
+
 /* ---------- export PDF de la vue affichée ---------- */
 function dashPdfDoc(){
   const rows = dashEntrees();
