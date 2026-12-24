@@ -1633,7 +1633,7 @@ const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakar
   "Ayoub","Kamal","Jaouad","Anas"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "43";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "44";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -7031,6 +7031,36 @@ async function syncLireApi(){
 }
 async function syncLire(silencieux){
   syncRelireStockage();
+  if(apiActif()){
+    /* mode service : les arrêts préparés viennent de la base du service */
+    if(!API.code){
+      const c0 = lsGet(K_SYNC_CACHE, null);
+      if(c0 && c0.jours) syncFusionner(c0.jours);
+      SYNC_ETAT = { at:"", ok:false, err:"code pas encore saisi", source:"" };
+      if(typeof renderPre === "function") renderPre();
+      return SYNC_ETAT;
+    }
+    try{
+      const r = await apiFetch("/v1/config");
+      const d = (r && r.config && r.config.arrets) || null;
+      if(d && d.jours){
+        const n = syncFusionner(d.jours);
+        SYNC_ETAT = { at:new Date().toISOString(), ok:true, err:"", source:"service" };
+        lsSet(K_SYNC_CACHE, { at:SYNC_ETAT.at, jours:d.jours });
+        if(d.updated) lsSet(K_SYNC_VU, String(d.updated));
+        if(!silencieux && n) toast(n + " arrêt(s) reçu(s) du responsable.");
+      }else{
+        SYNC_ETAT = { at:"", ok:false, err:"pas encore publié", source:"service" };
+      }
+    }catch(e){
+      const c = lsGet(K_SYNC_CACHE, null);
+      if(c && c.jours) syncFusionner(c.jours);
+      SYNC_ETAT = { at:(c && c.at) || "", ok:false, err:(e && e.message) || "service injoignable", source:c ? "mémoire" : "" };
+    }
+    if(typeof renderPre === "function") renderPre();
+    if($("syncEtat")) $("syncEtat").textContent = "Arrêts du responsable : " + syncEtatTxt();
+    return SYNC_ETAT;
+  }
   let txt = "", ok = false, err = "";
   try{
     const r = await fetch(SYNC_URL + "?t=" + Date.now(), { cache:"no-store" });
@@ -7087,10 +7117,27 @@ async function syncPublier(){
   }
 }
 async function syncPublier1(){
-  const token = (SYNC.token || "").trim();
-  if(!token){ toast("Collez d'abord le jeton GitHub, une seule fois."); $("syncToken").focus(); return; }
   const jours = syncJours();
   if(!Object.keys(jours).length){ toast("Aucun arrêt préparé à publier."); return; }
+  if(apiActif()){
+    /* mode service : les arrêts préparés vivent dans la base du service */
+    if(!API.code){ toast("Entrez votre code une fois pour publier les arrêts."); try{ openCode(); }catch(e){} return; }
+    try{
+      const d = { v:1, updated:new Date().toISOString(), by:(MOI && MOI.nom) ? MOI.nom : "responsable", jours:jours };
+      await apiFetch("/v1/config", { method:"POST", body:JSON.stringify({ v:1, config:{ arrets:d } }) });
+      SYNC.dernierEnvoi = new Date().toISOString(); SYNC.dernierEnvoiErr = ""; lsSet(K_SYNC, SYNC);
+      lsSet(K_SYNC_VU, String(d.updated));
+      toast("Arrêts publiés : les techniciens les verront à leur prochaine ouverture.");
+      syncAfficher();
+    }catch(e){
+      SYNC.dernierEnvoiErr = (e && e.message) || "réseau"; lsSet(K_SYNC, SYNC);
+      toast("Publication impossible : " + SYNC.dernierEnvoiErr);
+      syncAfficher();
+    }
+    return;
+  }
+  const token = (SYNC.token || "").trim();
+  if(!token){ toast("Collez d'abord le jeton GitHub, une seule fois."); $("syncToken").focus(); return; }
   const corps = JSON.stringify({ v:1, updated:new Date().toISOString(),
                                  by:(MOI && MOI.nom) ? MOI.nom : "responsable", jours:jours }, null, 1);
   const api = "https://api.github.com/repos/" + SYNC_REPO + "/contents/" + SYNC_PATH;
@@ -7125,8 +7172,9 @@ function syncAfficher(){
   if(!$("syncOwner")) return;
   $("syncOwner").hidden = !RESP;
   const jeton = !!(SYNC.token || "").trim();
-  $("syncTokenBox").hidden = jeton;
-  $("syncTokenOk").hidden = !jeton;
+  $("syncTokenBox").hidden = jeton || apiActif();      /* en mode service, aucun jeton a saisir */
+  $("syncTokenOk").hidden = !jeton || apiActif();
+  if($("btnSyncForget")) $("btnSyncForget").hidden = apiActif();
   if(jeton) $("syncTokenOk").textContent = "Jeton enregistré sur ce téléphone.";
   $("syncLast").textContent = SYNC.dernierEnvoi
     ? "Dernière publication : " + syncHeure(SYNC.dernierEnvoi) + (SYNC.dernierEnvoiErr ? " · échec : " + SYNC.dernierEnvoiErr : "")
