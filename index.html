@@ -971,7 +971,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
 <!-- ============ TABLEAU DE BORD ============ -->
 <section class="screen" id="s-dash">
   <div class="seg c4" id="dashPer" style="margin-bottom:12px">
-    <button type="button" data-v="1">Aujourd'hui</button>
+    <button type="button" data-v="1">24 h</button>
     <button type="button" data-v="7">7 jours</button>
     <button type="button" data-v="30">30 jours</button>
     <button type="button" data-v="0">Tout</button>
@@ -1530,7 +1530,7 @@ const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakar
   "Ayoub","Kamal","Jaouad","Anas"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "28";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "29";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -5328,6 +5328,9 @@ $("btnAddPdr").onclick = () => {
 let DASH_PER = 7;
 function dashLimite(){
   if(!DASH_PER) return null;
+  /* « 24 h » : les dernieres 24 heures, pas le jour calendaire, pour que le poste
+     de nuit (23h00 -> 07h00) ne disparaisse pas a minuit */
+  if(DASH_PER === 1) return new Date(Date.now() - 86400000);
   const d = new Date(); d.setHours(0, 0, 0, 0);
   return new Date(d.getTime() - (DASH_PER - 1) * 86400000);
 }
@@ -5371,16 +5374,30 @@ function dashTout(){
   out.forEach(r => { const k = dashCle(r); if(vus[k]){ perdus.push(r); return; } vus[k] = 1; garde.push(r); });
   return { rows:garde, perdus:perdus };
 }
-function dashDans(f, lim){
+function dashDans(f, lim, e){
   if(!lim) return true;
-  const d = new Date((f.date || "") + "T12:00:00");
-  return d.getTime() >= lim.getTime();
+  /* l'heure de l'arret si elle est notee, sinon midi du jour de la fiche */
+  let t = null;
+  if(e && e.debut && /^\d\d:\d\d/.test(e.debut)) t = new Date((f.date || "") + "T" + e.debut + ":00").getTime();
+  if(t === null || isNaN(t)) t = new Date((f.date || "") + "T12:00:00").getTime();
+  return t >= lim.getTime();
 }
 function dashEntrees(){
   const t = dashTout();
   const lim = dashLimite();
-  DASH_DOUBLONS = t.perdus.filter(r => dashDans(r.f, lim)).length;
-  return t.rows.filter(r => dashDans(r.f, lim));
+  DASH_DOUBLONS = t.perdus.filter(r => dashDans(r.f, lim, r.e)).length;
+  return t.rows.filter(r => dashDans(r.f, lim, r.e));
+}
+function dashInstant(r){
+  /* l'instant d'une entree : son heure de debut si elle est notee, sinon midi du jour de la fiche */
+  let x = null;
+  if(r.e && r.e.debut && /^\d\d:\d\d/.test(r.e.debut)) x = new Date((r.f.date || "") + "T" + r.e.debut + ":00").getTime();
+  if(x === null || isNaN(x)) x = new Date((r.f.date || "") + "T12:00:00").getTime();
+  return x;
+}
+function dashEntreHeures(a, b){
+  /* les entrees tombees depuis l'instant a (et avant b si b est donne) */
+  return dashTout().rows.filter(r => { const x = dashInstant(r); return x >= a && (b === undefined || x < b); });
 }
 function dashEntre(deb, fin){
   /* les entrees d'une plage de dates ISO, bornes comprises */
@@ -5415,8 +5432,10 @@ function dashEvo(){
     });
     return m;
   };
-  const a = agg(dashEntre(dt.debut, dt.fin));
-  const b = agg(dashEntre(dt.avantDebut, dt.avantFin));
+  const GLISSE = (DASH_PER === 1);   /* « 24 h » : deux fenetres glissantes de 24 h */
+  const T = Date.now();
+  const a = agg(GLISSE ? dashEntreHeures(T - 86400000) : dashEntre(dt.debut, dt.fin));
+  const b = agg(GLISSE ? dashEntreHeures(T - 172800000, T - 86400000) : dashEntre(dt.avantDebut, dt.avantFin));
   const hausse = [], baisse = [], neuf = [];
   const cles = Object.keys(a).concat(Object.keys(b).filter(k => !a[k]));
   cles.forEach(k => {
