@@ -860,6 +860,62 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   <div class="hint">Le visa est facultatif. La fiche est enregistrée dans le téléphone une fois validée.</div>
 </section>
 
+<!-- ============ PARAMÈTRES (responsable) ============ -->
+<section class="screen" id="s-param">
+  <div class="sec">
+    <div class="h">Techniciens et accès</div>
+    <div class="hint">Les codes sont vérifiés par le service. Ajouter, renommer, changer un code ou désactiver un accès : tous les téléphones suivent à leur prochaine ouverture.</div>
+    <div id="parListe" style="margin-top:10px"></div>
+    <button class="btn" id="btnParAdd" style="margin-top:10px">Ajouter un accès<span class="arw">&#8250;</span></button>
+    <div id="parBox" hidden style="margin-top:12px; border-top:1px solid var(--bord); padding-top:12px">
+      <div class="h" id="parBoxTitre" style="margin-bottom:8px">Nouvel accès</div>
+      <label class="lb" for="parNom">Nom écrit sur les fiches</label>
+      <input type="text" id="parNom" autocomplete="off" maxlength="30">
+      <label class="lb" for="parRole">Rôle</label>
+      <select id="parRole" style="width:100%; min-height:48px; font-size:16.5px; padding:8px 10px; border:1px solid var(--bord); border-radius:3px; background:#fff">
+        <option value="technicien">Technicien</option>
+        <option value="responsable">Responsable maintenance</option>
+        <option value="magasin">Magasin (sortie du stock)</option>
+      </select>
+      <label class="lb" for="parCode" id="parCodeLb">Code (4 caractères minimum)</label>
+      <input type="text" id="parCode" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="24">
+      <div class="hint" id="parCodeHint" hidden>Laisser vide pour garder le code actuel.</div>
+      <button class="btn primary" id="btnParSave" style="margin-top:10px">Enregistrer l'accès</button>
+      <button class="btn" id="btnParCancel" style="margin-top:8px">Annuler</button>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="h">Liste des travaux</div>
+    <button class="btn" id="btnParTaches">Travaux CIP / Ligne OFF<span class="arw">&#8250;</span></button>
+    <div class="hint">Chaque ligne a sa liste. Ce qui est enregistré ici arrive sur tous les téléphones.</div>
+  </div>
+
+  <div class="sec">
+    <div class="h">Machines</div>
+    <div class="hint" id="parMachHint"></div>
+    <button class="btn" id="btnParMach" style="margin-top:10px">Ajouter une machine<span class="arw">&#8250;</span></button>
+    <div id="parMachBox" hidden style="margin-top:12px; border-top:1px solid var(--bord); padding-top:12px">
+      <label class="lb" for="parMachNom">Nom de la machine</label>
+      <input type="text" id="parMachNom" autocomplete="off" maxlength="40">
+      <button class="btn primary" id="btnParMachSave" style="margin-top:10px">Enregistrer la machine</button>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="h">Codes</div>
+    <div class="hint">Votre code de responsable et le code du magasin s'enregistrent sur le service.</div>
+    <button class="btn" id="btnParMonCode" style="margin-top:10px">Changer mon code<span class="arw">&#8250;</span></button>
+    <button class="btn" id="btnParMagCode" style="margin-top:8px">Changer le code du magasin<span class="arw">&#8250;</span></button>
+    <div id="parCodeBox" hidden style="margin-top:12px; border-top:1px solid var(--bord); padding-top:12px">
+      <div class="h" id="parCodeTitre" style="margin-bottom:8px">Changer mon code</div>
+      <label class="lb" for="parCodeNew">Nouveau code (4 caractères minimum)</label>
+      <input type="text" id="parCodeNew" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="24">
+      <button class="btn primary" id="btnParCodeSave" style="margin-top:10px">Enregistrer le code</button>
+    </div>
+  </div>
+</section>
+
 <!-- ============ AIDE / DIAGNOSTIC ============ -->
 <section class="screen" id="s-aide">
   <div class="sec">
@@ -957,6 +1013,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     </div>
 
     <button class="btn" id="btnCodeLock" style="margin-top:10px" hidden>Refermer le mode responsable</button>
+    <button class="btn" id="btnParOuvrir" style="margin-top:10px" hidden>Paramètres de l'équipe<span class="arw">&#8250;</span></button>
     <a class="btn" id="btnGuideResp" href="./Guide_technicien_OJO.pdf" target="_blank" rel="noopener" style="margin-top:10px">Guide du technicien (PDF)<span class="arw">&#8250;</span></a>
     <div class="hint" id="codeFoot" style="margin-top:12px"></div>
 
@@ -1572,7 +1629,7 @@ const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakar
   "Ayoub","Kamal","Jaouad","Anas"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "40";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "41";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -1816,7 +1873,7 @@ const TITLES = {
   close:"Clôture", preview:"Fiche de poste", list:"Registre", code:"Mode responsable", aide:"Aide et diagnostic",
   journal:"Journal des suppressions",
   moi:"Technicien de ce téléphone", qui:"Qui utilise ce téléphone ?", choice:"Choisir", dash:"Tableau de bord", jour:"Journée",
-  mag:"Magasin — PDR"
+  mag:"Magasin — PDR", param:"Paramètres"
 };
 function go(s, push){
   /* pas de nom sur ce telephone : rien d'autre ne s'ouvre.
@@ -1826,6 +1883,8 @@ function go(s, push){
   if(s === "jour" && !RESP) return;   /* detail d'une journee : responsable seulement */
   if(s === "mag" && !MAG) return;     /* magasin : code magasin seulement */
   if(s === "journal" && !RESP) return; /* journal des suppressions : responsable seulement */
+  if(s === "param" && !RESP) return;   /* parametres : responsable seulement */
+  if(s === "param" && screen !== "param" && typeof parCharger === "function") parCharger();
   if(push !== false && stack[stack.length-1] !== s) stack.push(s);
   screen = s;
   document.querySelectorAll(".screen").forEach(el => el.classList.remove("on"));
@@ -5146,6 +5205,7 @@ function renderCode(){
 function updateRespChip(){
   const c = $("respChip"); if(c) c.hidden = !RESP;
   const d = $("btnDash"); if(d) d.hidden = !RESP;   /* tableau de bord : responsable seulement */
+  const p = $("btnParOuvrir"); if(p) p.hidden = !(RESP && apiActif());   /* paramètres : responsable, par le service */
 }
 function refreshLocked(){
   updateRespChip();
@@ -5256,6 +5316,169 @@ $("btnMagOk").onclick = async () => {
   }
 };
 $("magIn").addEventListener("keydown", e => { if(e.key === "Enter") $("btnMagOk").click(); });
+
+/* ============================================================
+   PARAMÈTRES — le responsable gère seul (techniciens et codes,
+   liste des travaux, machines, son code et celui du magasin).
+   Tout est écrit côté service : aucun code dans un fichier public.
+   ============================================================ */
+let PAR_CODES = null;
+let PAR_TECH = "";              /* accès en cours de modification ("" = nouvel accès) */
+function parSlug(nom){
+  return String(nom || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "").slice(0, 24);
+}
+async function apiCodesLire(){
+  const r = await apiFetch("/v1/codes");
+  return (r && r.codes) || [];
+}
+async function apiCodeEcrire(o){
+  return await apiFetch("/v1/codes", { method:"POST", body:JSON.stringify(o) });
+}
+async function parCharger(){
+  if(!apiActif() || !API.code) return;
+  const host = $("parListe");
+  if(host) host.innerHTML = '<div class="hint">Chargement des accès…</div>';
+  try{
+    PAR_CODES = await apiCodesLire();
+  }catch(e){
+    PAR_CODES = null;
+    if(host) host.innerHTML = '<div class="hint">Impossible de lire les accès : ' + esc((e && e.message) || "service injoignable") + '.</div>';
+    return;
+  }
+  parRender();
+  /* machines ajoutees par les autres telephones */
+  try{
+    const r = await apiFetch("/v1/config");
+    const l = ((r && r.config && r.config.machines) || []).filter(x => typeof x === "string");
+    let change = false;
+    l.forEach(m => { if(MACH.indexOf(m) < 0){ MACH.push(m); change = true; } });
+    if(change){ lsSet(K_MACH, MACH); renderMachines(); }
+  }catch(e){}
+  parMachines();
+}
+function parRoleTxt(r){
+  return r === "responsable" ? "Responsable maintenance" : (r === "magasin" ? "Magasin" : "Technicien");
+}
+function parRender(){
+  const host = $("parListe"); if(!host) return;
+  host.innerHTML = "";
+  if(!PAR_CODES || !PAR_CODES.length){
+    host.innerHTML = '<div class="hint">Aucun accès pour le moment.</div>';
+    return;
+  }
+  PAR_CODES.forEach(c => {
+    const d = document.createElement("div");
+    d.className = "btn";
+    d.style.cssText = "display:block; min-height:auto; padding:12px 14px; margin-bottom:8px";
+    const etat = (+c.actif) ? "" : ' <span style="color:#a12b2b;font-weight:700">· désactivé</span>';
+    d.innerHTML = '<div style="font-weight:700">' + esc(c.nom || c.tech) + '</div>' +
+      '<div style="font-weight:400;font-size:14px;color:#555;margin-top:2px">' + esc(parRoleTxt(c.role)) + etat + '</div>';
+    const bar = document.createElement("div");
+    bar.style.cssText = "display:flex;gap:8px;margin-top:10px";
+    const mk = (txt, fn, prim) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "btn sm"; b.style.flex = "1";
+      b.textContent = txt; b.onclick = fn;
+      bar.appendChild(b); return b;
+    };
+    mk("Modifier", () => parEditer(c));
+    mk((+c.actif) ? "Désactiver" : "Réactiver", () => parBasculer(c));
+    d.appendChild(bar);
+    host.appendChild(d);
+  });
+}
+function parOuvrirBox(titre, tech, nom, role){
+  PAR_TECH = tech || "";
+  $("parBoxTitre").textContent = titre;
+  $("parNom").value = nom || "";
+  $("parRole").value = role || "technicien";
+  $("parCode").value = "";
+  $("parCodeHint").hidden = !PAR_TECH;
+  $("parCodeLb").textContent = PAR_TECH ? "Nouveau code (laisser vide pour garder l'actuel)" : "Code (4 caractères minimum)";
+  $("parBox").hidden = false;
+  $("parNom").focus();
+}
+function parEditer(c){ parOuvrirBox("Modifier : " + (c.nom || c.tech), c.tech, c.nom, c.role); }
+async function parBasculer(c){
+  const actif = (+c.actif) ? 0 : 1;
+  if(!actif && !confirm("Désactiver l'accès de " + (c.nom || c.tech) + " ?\nLe téléphone ne pourra plus envoyer de fiches.")) return;
+  try{
+    await apiCodeEcrire({ tech:c.tech, nom:c.nom, role:c.role, actif:actif });
+    toast(actif ? "Accès réactivé." : "Accès désactivé.");
+    await parCharger();
+  }catch(e){ toast("Non enregistré : " + ((e && e.message) || "réseau")); }
+}
+async function parEnregistrer(){
+  const nom = $("parNom").value.trim();
+  const role = $("parRole").value;
+  const code = $("parCode").value.trim();
+  const tech = PAR_TECH || parSlug(nom);
+  if(nom.length < 2){ toast("Écrivez le nom."); $("parNom").focus(); return; }
+  if(!tech){ toast("Nom trop court."); return; }
+  if(!PAR_TECH && code.length < 4){ toast("Le code doit faire 4 caractères minimum."); $("parCode").focus(); return; }
+  if(code && code.length < 4){ toast("Le code doit faire 4 caractères minimum."); $("parCode").focus(); return; }
+  const b = $("btnParSave"), t = b.textContent;
+  b.disabled = true; b.textContent = "Enregistrement…";
+  try{
+    await apiCodeEcrire({ tech:tech, nom:nom, role:role, code:code || undefined, actif:1 });
+    $("parBox").hidden = true;
+    toast(PAR_TECH ? "Accès modifié." : "Accès ajouté.");
+    await parCharger();
+  }catch(e){
+    toast("Non enregistré : " + ((e && e.message) || "réseau"));
+  }finally{ b.disabled = false; b.textContent = t; }
+}
+function parMachines(){
+  const h = $("parMachHint"); if(!h) return;
+  const toutes = MACHINES_MAIN.concat(MACHINES_OTHER, MACH);
+  h.textContent = "Les machines de la liste (" + toutes.length + ") plus celles ajoutées ici. Une machine ajoutée arrive sur tous les téléphones.";
+}
+async function parMachAjouter(){
+  const v = $("parMachNom").value.trim();
+  if(v.length < 3){ toast("Écrivez le nom de la machine (3 lettres minimum)."); $("parMachNom").focus(); return; }
+  const toutes = MACHINES_MAIN.concat(MACHINES_OTHER, MACH);
+  if(toutes.some(x => x.toLowerCase() === v.toLowerCase())){ toast("Cette machine est déjà dans la liste."); return; }
+  MACH.push(v); lsSet(K_MACH, MACH);
+  $("parMachNom").value = ""; $("parMachBox").hidden = true;
+  renderMachines(); parMachines();
+  try{
+    await apiFetch("/v1/config", { method:"POST", body:JSON.stringify({ v:1, config:{ machines:MACH } }) });
+    toast("Machine ajoutée pour toute l'équipe.");
+  }catch(e){ toast("Machine ajoutée sur ce téléphone. Le partage repartira plus tard."); }
+}
+async function parCodeChanger(qui){
+  const v = $("parCodeNew").value.trim();
+  if(v.length < 4){ toast("Le code doit faire 4 caractères minimum."); $("parCodeNew").focus(); return; }
+  const tech = qui === "magasin" ? "magasin" : API.tech;
+  const role = qui === "magasin" ? "magasin" : "responsable";
+  if(!tech){ toast("Code du responsable introuvable : refermez et rouvrez le mode responsable."); return; }
+  const nom = qui === "magasin" ? ((PAR_CODES || []).filter(c => c.tech === "magasin")[0] || {}).nom || "Jaouad" : API.nom || "Jamal";
+  try{
+    await apiCodeEcrire({ tech:tech, nom:nom, role:role, code:v, actif:1 });
+    if(qui !== "magasin"){ API.code = v; apiSave(); }
+    $("parCodeNew").value = ""; $("parCodeBox").hidden = true;
+    toast(qui === "magasin" ? "Code du magasin changé." : "Votre code est changé : retenez-le.");
+    await parCharger();
+  }catch(e){ toast("Non enregistré : " + ((e && e.message) || "réseau")); }
+}
+if($("btnParAdd")) $("btnParAdd").onclick = () => parOuvrirBox("Nouvel accès", "", "", "technicien");
+if($("btnParCancel")) $("btnParCancel").onclick = () => { $("parBox").hidden = true; };
+if($("btnParSave")) $("btnParSave").onclick = parEnregistrer;
+if($("btnParTaches")) $("btnParTaches").onclick = () => { go("taches"); };
+if($("btnParMach")) $("btnParMach").onclick = () => { $("parMachBox").hidden = false; $("parMachNom").focus(); };
+if($("btnParMachSave")) $("btnParMachSave").onclick = parMachAjouter;
+if($("btnParMonCode")) $("btnParMonCode").onclick = () => {
+  $("parCodeTitre").textContent = "Changer mon code"; $("parCodeBox").hidden = false; $("parCodeNew").focus();
+  $("btnParCodeSave").onclick = () => parCodeChanger("moi");
+};
+if($("btnParMagCode")) $("btnParMagCode").onclick = () => {
+  $("parCodeTitre").textContent = "Changer le code du magasin"; $("parCodeBox").hidden = false; $("parCodeNew").focus();
+  $("btnParCodeSave").onclick = () => parCodeChanger("magasin");
+};
+if($("btnParOuvrir")) $("btnParOuvrir").onclick = () => { go("param"); };
+
+
 
 /* ============================================================
    MODE MAGASIN (PDR) — lecture seule, avec son propre code
