@@ -145,6 +145,8 @@ input:focus, textarea:focus, select:focus{outline:2px solid #9dc0a9; outline-off
 /* ---------- photo / signature ---------- */
 #respChip{background:#fff; color:var(--vert); border:1px solid #fff; font-size:10.5px; font-weight:700;
   letter-spacing:.7px; text-transform:uppercase; padding:6px 8px; border-radius:2px; align-self:center; margin-left:auto}
+#modeChip{background:#fff; color:var(--vert); border:1px solid #fff; font-size:10.5px; font-weight:700;
+  letter-spacing:.7px; text-transform:uppercase; padding:6px 8px; border-radius:2px; align-self:center; margin-left:auto}
 .tgrid{display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin-top:2px}
 .tname{position:relative; background:#fff; border:1px solid var(--bord); border-radius:2px; color:var(--txt);
   font-size:13.5px; padding:10px 6px; text-align:center; font-family:inherit}
@@ -360,6 +362,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div class="ttl" id="ttl">Fiche de poste</div>
   </div>
   <button id="respChip" hidden>Responsable</button>
+  <button id="modeChip" hidden>Changer de mode</button>
 </header>
 
 <main>
@@ -863,6 +866,16 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   <div class="hint">Le visa est facultatif. La fiche est enregistrée dans le téléphone une fois validée.</div>
 </section>
 
+<!-- ============ CHOIX DU MODE (magasin + fiche de poste) ============ -->
+<section class="screen" id="s-mode">
+  <div class="sec">
+    <div class="h">Que voulez-vous faire ?</div>
+    <div class="hint" id="modeChoixHint" style="margin-bottom:14px">Votre code ouvre les deux. Vous pouvez revenir ici à tout moment.</div>
+    <button class="btn primary" id="btnModeMag" style="margin-bottom:10px">Magasin — PDR</button>
+    <button class="btn primary" id="btnModeFiche">Fiche de poste (technicien)</button>
+  </div>
+</section>
+
 <!-- ============ PARAMÈTRES (responsable) ============ -->
 <section class="screen" id="s-param">
   <div class="sec">
@@ -874,12 +887,22 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
       <div class="h" id="parBoxTitre" style="margin-bottom:8px">Nouvel accès</div>
       <label class="lb" for="parNom">Nom écrit sur les fiches</label>
       <input type="text" id="parNom" autocomplete="off" maxlength="30">
-      <label class="lb" for="parRole">Rôle</label>
-      <select id="parRole" style="width:100%; min-height:48px; font-size:16.5px; padding:8px 10px; border:1px solid var(--bord); border-radius:3px; background:#fff">
-        <option value="technicien">Technicien</option>
-        <option value="responsable">Responsable maintenance</option>
-        <option value="magasin">Magasin (sortie du stock)</option>
-      </select>
+      <label class="lb">Rôles de cette personne</label>
+      <div id="parRoles" style="display:flex; flex-direction:column; gap:8px">
+        <label style="display:flex; align-items:center; gap:12px; min-height:50px; margin:0; background:#fff; border:1px solid var(--bord); border-radius:3px; padding:8px 12px; font-weight:400; font-size:16.5px; text-transform:none; letter-spacing:0">
+          <input type="checkbox" id="parRTech" style="width:24px; height:24px; margin:0">
+          <span>Technicien (fiche de poste)</span>
+        </label>
+        <label style="display:flex; align-items:center; gap:12px; min-height:50px; margin:0; background:#fff; border:1px solid var(--bord); border-radius:3px; padding:8px 12px; font-weight:400; font-size:16.5px; text-transform:none; letter-spacing:0">
+          <input type="checkbox" id="parRMag" style="width:24px; height:24px; margin:0">
+          <span>Magasin (sortie du stock)</span>
+        </label>
+        <label style="display:flex; align-items:center; gap:12px; min-height:50px; margin:0; background:#fff; border:1px solid var(--bord); border-radius:3px; padding:8px 12px; font-weight:400; font-size:16.5px; text-transform:none; letter-spacing:0">
+          <input type="checkbox" id="parRResp" style="width:24px; height:24px; margin:0">
+          <span>Responsable maintenance</span>
+        </label>
+      </div>
+      <div class="hint">Cochez tout ce que la personne fait. Deux cases cochées : son code ouvre les deux, et l'application lui demande ce qu'elle veut faire.</div>
       <label class="lb" for="parCode" id="parCodeLb">Code (4 caractères minimum)</label>
       <input type="text" id="parCode" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="24">
       <div class="hint" id="parCodeHint" hidden>Laisser vide pour garder le code actuel.</div>
@@ -1037,7 +1060,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   <div class="sec">
     <div class="h">PDR sortis du magasin</div>
     <div class="hint" id="magEtat" style="margin-bottom:10px">—</div>
-    <div class="hint" id="magRoleHint" style="margin-bottom:10px; border-left:4px solid #0f4d33; padding-left:10px">Ce code ouvre seulement le magasin : il ne sert pas à remplir une fiche. Les fiches viennent des techniciens.</div>
+    <div class="hint" id="magRoleHint" style="margin-bottom:10px; border-left:4px solid #0f4d33; padding-left:10px">Ce code ouvre le magasin. Les fiches viennent des techniciens.</div>
     <div class="seg c3" id="magPer" style="margin-bottom:10px">
       <button type="button" data-v="7">7 jours</button>
       <button type="button" data-v="30">30 jours</button>
@@ -1056,6 +1079,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div id="magListe"></div>
   </div>
   <div class="sec">
+    <button class="btn" id="btnMagMode" hidden style="margin-bottom:8px">Changer de mode</button>
     <button class="btn" id="btnMagClose">Fermer le mode magasin</button>
     <div class="hint">Les pièces ne se modifient pas ici. Le magasinier marque « sortie du stock » quand la pièce
     est retirée dans le système de stock ; le responsable valide la pièce (« Jamal : Validé / Non validé »).</div>
@@ -1641,7 +1665,7 @@ const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakar
   "Ayoub","Kamal","Jaouad","Anas"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "48";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "49";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -1885,7 +1909,7 @@ const TITLES = {
   close:"Clôture", preview:"Fiche de poste", list:"Registre", code:"Mode responsable", aide:"Aide et diagnostic",
   journal:"Journal des suppressions",
   moi:"Technicien de ce téléphone", qui:"Qui utilise ce téléphone ?", choice:"Choisir", dash:"Tableau de bord", jour:"Journée",
-  mag:"Magasin — PDR", param:"Paramètres"
+  mag:"Magasin — PDR", param:"Paramètres", mode:"Choisir le mode"
 };
 function go(s, push){
   /* pas de nom sur ce telephone : rien d'autre ne s'ouvre.
@@ -1894,6 +1918,7 @@ function go(s, push){
   if(s === "dash" && !RESP) return;   /* tableau de bord : responsable seulement */
   if(s === "jour" && !RESP) return;   /* detail d'une journee : responsable seulement */
   if(s === "mag" && !MAG) return;     /* magasin : code magasin seulement */
+  if(s === "mode" && !aDeuxMetiers(API)) return;  /* choix : deux métiers sur le même code */
   if(s === "journal" && !RESP) return; /* journal des suppressions : responsable seulement */
   if(s === "param" && !RESP) return;   /* parametres : responsable seulement */
   if(s === "param" && screen !== "param" && typeof parCharger === "function") parCharger();
@@ -4968,16 +4993,18 @@ $("btnMoiOk").onclick = async () => {
     $("moiErr").textContent = "";
     try{
       const id = await apiAuth(v);
-      API = { url:apiUrl(), code:v, tech:id.tech, nom:id.nom, role:id.role };
+      API = { url:apiUrl(), code:v, tech:id.tech, nom:id.nom, role:id.role, roles:id.roles };
+      RESP = aRole(id, "responsable");
+      if(RESP) API.role = "responsable";
       apiSave();
       API_CACHE = { at:0, fichiers:null, err:"" };
       $("moiCode").value = "";
-      RESP = (id.role === "responsable");
       updateRespChip();
       applyMoi(id.nom, true);
       TACHES_LU = false;              /* avec un code, on relit la liste partagée */
       try{ tachesLire(); }catch(e){}
-      if(id.role === "magasin" && typeof openMag === "function") openMag();
+      if(!RESP && aDeuxMetiers(API) && typeof ouvrirChoixMode === "function"){ ouvrirChoixMode(); return; }
+      if(API.role === "magasin" && typeof openMag === "function") openMag();
       else if(RESP) impAuto();
       else if(PUB.fmt !== PUB_FMT || pubARepublier()){ PUB.queue = true; lsSet(K_PUB, PUB); }
       return;
@@ -5346,6 +5373,7 @@ function majNouvelles(fichiers){
 }
 function updateRespChip(){
   const c = $("respChip"); if(c) c.hidden = !RESP;
+  const mc = $("modeChip"); if(mc) mc.hidden = !(aDeuxMetiers(API) && !RESP);
   renderNouvelles();
   const d = $("btnDash"); if(d) d.hidden = !RESP;   /* tableau de bord : responsable seulement */
   const p = $("btnParOuvrir"); if(p) p.hidden = !(RESP && apiActif());   /* paramètres : responsable, par le service */
@@ -5407,9 +5435,19 @@ $("btnCodeOk").onclick = async () => {
     /* mode service : c'est le service qui dit si ce code est celui du responsable */
     try{
       const id = await apiAuth(v);
-      if(id.role === "magasin"){ $("codeIn").value = ""; closeCode(); openMag(); return; }
-      if(id.role !== "responsable"){ toast("Ce code n'ouvre pas le mode responsable."); $("codeIn").value = ""; $("codeIn").focus(); return; }
-      API = { url:apiUrl(), code:v, tech:id.tech, nom:id.nom, role:id.role };
+      if(!aRole(id, "responsable")){
+        if(aRole(id, "magasin") || aRole(id, "technicien")){
+          API = { url:apiUrl(), code:v, tech:id.tech, nom:id.nom, role:id.role, roles:id.roles };
+          apiSave(); API_CACHE = { at:0, fichiers:null, err:"" };
+          $("codeIn").value = ""; closeCode();
+          if(aDeuxMetiers(API) && typeof ouvrirChoixMode === "function"){ ouvrirChoixMode(); return; }
+          if(aRole(API, "magasin")) openMag();
+          else { setStack(["home"], "home"); toast("Ce code publie les fiches de " + (id.nom || "") + "."); }
+          return;
+        }
+        toast("Ce code n'ouvre pas le mode responsable."); $("codeIn").value = ""; $("codeIn").focus(); return;
+      }
+      API = { url:apiUrl(), code:v, tech:id.tech, nom:id.nom, role:"responsable", roles:id.roles };
       apiSave(); API_CACHE = { at:0, fichiers:null, err:"" };
       RESP = true; updateRespChip();
       toast("Mode responsable ouvert.");
@@ -5503,6 +5541,10 @@ async function parCharger(){
 function parRoleTxt(r){
   return r === "responsable" ? "Responsable maintenance" : (r === "magasin" ? "Magasin" : "Technicien");
 }
+function parRolesTxt(l){
+  const noms = (l || []).map(parRoleTxt);
+  return noms.length ? noms.join(" + ") : "Technicien";
+}
 function parRender(){
   const host = $("parListe"); if(!host) return;
   host.innerHTML = "";
@@ -5516,7 +5558,7 @@ function parRender(){
     d.style.cssText = "display:block; min-height:auto; padding:12px 14px; margin-bottom:8px";
     const etat = (+c.actif) ? "" : ' <span style="color:#a12b2b;font-weight:700">· désactivé</span>';
     d.innerHTML = '<div style="font-weight:700">' + esc(c.nom || c.tech) + '</div>' +
-      '<div style="font-weight:400;font-size:14px;color:#555;margin-top:2px">' + esc(parRoleTxt(c.role)) + etat + '</div>';
+      '<div style="font-weight:400;font-size:14px;color:#555;margin-top:2px">' + esc(parRolesTxt(c.roles && c.roles.length ? c.roles : [c.role])) + etat + '</div>';
     const bar = document.createElement("div");
     bar.style.cssText = "display:flex;gap:8px;margin-top:10px";
     const mk = (txt, fn, prim) => {
@@ -5531,40 +5573,48 @@ function parRender(){
     host.appendChild(d);
   });
 }
-function parOuvrirBox(titre, tech, nom, role){
+function parOuvrirBox(titre, tech, nom, role, roles){
   PAR_TECH = tech || "";
   $("parBoxTitre").textContent = titre;
   $("parNom").value = nom || "";
-  $("parRole").value = role || "technicien";
+  const l = (Array.isArray(roles) && roles.length) ? roles : [role || "technicien"];
+  $("parRTech").checked = l.indexOf("technicien") >= 0;
+  $("parRMag").checked = l.indexOf("magasin") >= 0;
+  $("parRResp").checked = l.indexOf("responsable") >= 0;
   $("parCode").value = "";
   $("parCodeHint").hidden = !PAR_TECH;
   $("parCodeLb").textContent = PAR_TECH ? "Nouveau code (laisser vide pour garder l'actuel)" : "Code (4 caractères minimum)";
   $("parBox").hidden = false;
   $("parNom").focus();
 }
-function parEditer(c){ parOuvrirBox("Modifier : " + (c.nom || c.tech), c.tech, c.nom, c.role); }
+function parEditer(c){ parOuvrirBox("Modifier : " + (c.nom || c.tech), c.tech, c.nom, c.role, c.roles); }
 async function parBasculer(c){
   const actif = (+c.actif) ? 0 : 1;
   if(!actif && !confirm("Désactiver l'accès de " + (c.nom || c.tech) + " ?\nLe téléphone ne pourra plus envoyer de fiches.")) return;
   try{
-    await apiCodeEcrire({ tech:c.tech, nom:c.nom, role:c.role, actif:actif });
+    await apiCodeEcrire({ tech:c.tech, nom:c.nom, role:c.role, roles:c.roles, actif:actif });
     toast(actif ? "Accès réactivé." : "Accès désactivé.");
     await parCharger();
   }catch(e){ toast("Non enregistré : " + ((e && e.message) || "réseau")); }
 }
 async function parEnregistrer(){
   const nom = $("parNom").value.trim();
-  const role = $("parRole").value;
+  const roles = [];
+  if($("parRTech").checked) roles.push("technicien");
+  if($("parRMag").checked) roles.push("magasin");
+  if($("parRResp").checked) roles.push("responsable");
+  const role = roles[0] || "technicien";
   const code = $("parCode").value.trim();
   const tech = PAR_TECH || parSlug(nom);
   if(nom.length < 2){ toast("Écrivez le nom."); $("parNom").focus(); return; }
+  if(!roles.length){ toast("Cochez au moins un rôle."); return; }
   if(!tech){ toast("Nom trop court."); return; }
   if(!PAR_TECH && code.length < 4){ toast("Le code doit faire 4 caractères minimum."); $("parCode").focus(); return; }
   if(code && code.length < 4){ toast("Le code doit faire 4 caractères minimum."); $("parCode").focus(); return; }
   const b = $("btnParSave"), t = b.textContent;
   b.disabled = true; b.textContent = "Enregistrement…";
   try{
-    await apiCodeEcrire({ tech:tech, nom:nom, role:role, code:code || undefined, actif:1 });
+    await apiCodeEcrire({ tech:tech, nom:nom, role:role, roles:roles, code:code || undefined, actif:1 });
     $("parBox").hidden = true;
     toast(PAR_TECH ? "Accès modifié." : "Accès ajouté.");
     await parCharger();
@@ -6006,9 +6056,39 @@ async function magEnregistrer(){
     b.disabled = false; b.textContent = txt;
   }
 }
+/* ---------- deux métiers sur le même code : magasin + fiche de poste ----------
+   Le service dit quels rôles porte le code. Quand il y en a deux, la personne
+   choisit ce qu'elle vient faire, et peut revenir au choix quand elle veut. */
+function ouvrirChoixMode(){
+  if(!aDeuxMetiers(API)) return false;
+  MAG = false; majGuideMag();
+  const h = $("modeChoixHint");
+  if(h) h.textContent = (API.nom ? (API.nom + " : ") : "") +
+    "ce code ouvre le magasin et la fiche de poste. Vous pouvez revenir ici à tout moment.";
+  setStack(["home", "mode"], "mode");
+  return true;
+}
+function modeChoisir(m){
+  if(!aDeuxMetiers(API)) return false;
+  if(m === "magasin"){
+    API.role = "magasin"; apiSave(); updateRespChip();
+    openMag();
+    return true;
+  }
+  API.role = "technicien"; apiSave();
+  MAG = false; majGuideMag(); updateRespChip();
+  setStack(["home"], "home");
+  renderHome();
+  toast("Mode fiche de poste : vous publiez sous " + (API.nom || "votre nom") + ".");
+  return true;
+}
 function openMag(){
   MAG = true;
   majGuideMag();
+  const rh = $("magRoleHint");
+  if(rh) rh.hidden = !!(aRole(API, "technicien") || RESP);
+  const bm = $("btnMagMode");
+  if(bm) bm.hidden = !aDeuxMetiers(API);
   setStack(["home", "mag"], "mag");
   renderMag();
   magCharger().then(renderMag);
@@ -6230,7 +6310,15 @@ function magXlsx(){
 }
 $("btnMagCsv").onclick = magExportCsv;
 $("btnMagRefresh").onclick = () => { MAG_LIGNES = null; magCharger().then(renderMag); };
-$("btnMagClose").onclick = () => { MAG = false; majGuideMag(); setStack(["home"], "home"); toast("Mode magasin refermé."); };
+$("btnMagClose").onclick = () => {
+  MAG = false; majGuideMag();
+  if(aDeuxMetiers(API) && aRole(API, "technicien") && !RESP){ modeChoisir("fiche"); return; }
+  setStack(["home"], "home"); toast("Mode magasin refermé.");
+};
+$("btnMagMode").onclick = () => ouvrirChoixMode();
+$("btnModeMag").onclick = () => modeChoisir("magasin");
+$("btnModeFiche").onclick = () => modeChoisir("fiche");
+$("modeChip").onclick = () => ouvrirChoixMode();
 $("btnMagSave").onclick = magEnregistrer;
 
 /* ============================================================
@@ -6796,6 +6884,15 @@ $("btnDash").onclick = async () => {
     lsSet(K_CODE, CODE);
   }
   updateRespChip();
+  /* le code gardé dans le téléphone : on redemande ses rôles au service
+     (un accès peut passer de magasin à magasin + technicien) */
+  if(apiActif() && API.code && typeof apiAuth === "function"){
+    apiAuth(API.code).then(id => {
+      if(!id || id.tech !== API.tech) return;
+      API.roles = id.roles; API.nom = id.nom || API.nom;
+      apiSave(); updateRespChip();
+    }).catch(() => {});
+  }
   try{ supprReprise(); }catch(e){}
   renderHome();
   $("homeFoot").textContent = "Version " + APP_VER + " — 24/12/2026 · fonctionne sans Internet";
@@ -7437,7 +7534,15 @@ function pubDev(){
    ============================================================ */
 const API_URL_DEFAUT = "https://ojo-fiches.ojo-fiches-jamal.workers.dev";   /* ex. « https://ojo-fiches.jamal.workers.dev » — rempli au déploiement */
 const K_API = "ojo.api.v1";
-const API_VIDE = { url:"", code:"", tech:"", nom:"", role:"" };
+const API_VIDE = { url:"", code:"", tech:"", nom:"", role:"", roles:[] };
+const ROLES_CONNUS = ["technicien", "magasin", "responsable"];
+/* une personne peut avoir plusieurs rôles : magasin et technicien par exemple */
+function aRole(o, r){
+  if(!o) return false;
+  if(Array.isArray(o.roles) && o.roles.length) return o.roles.indexOf(r) >= 0;
+  return o.role === r;
+}
+function aDeuxMetiers(o){ return !!(o && Array.isArray(o.roles) && o.roles.length > 1); }
 let API = Object.assign({}, API_VIDE, lsGet(K_API, null) || {});
 let API_CACHE = { at:0, fichiers:null, err:"" };
 function apiUrl(){ return String(API.url || API_URL_DEFAUT || "").replace(/\/+$/, ""); }
@@ -7460,7 +7565,9 @@ async function apiFetch(chemin, options){
 /* le code personnel est vérifié par le service : il donne le nom, et les droits */
 async function apiAuth(code){
   const j = await apiFetch("/v1/auth", { method:"POST", body:JSON.stringify({ code:String(code || "").trim() }) });
-  return { tech:j.tech || "", nom:j.nom || "", role:j.role || "technicien" };
+  let roles = Array.isArray(j.roles) ? j.roles.filter(r => ROLES_CONNUS.indexOf(r) >= 0) : [];
+  if(!roles.length) roles = [j.role || "technicien"];
+  return { tech:j.tech || "", nom:j.nom || "", role:(j.role || roles[0]), roles:roles };
 }
 /* toutes les fiches publiées, en une seule lecture (responsable, magasin) */
 async function apiFichiers(force){
