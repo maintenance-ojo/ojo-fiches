@@ -919,6 +919,14 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   </div>
 
   <div class="sec">
+    <div class="h">Téléphone et technicien</div>
+    <div class="hint" id="parPairTxt">—</div>
+    <button class="btn" id="btnParPair" style="margin-top:10px">Ré-appairer ce téléphone</button>
+    <div class="hint">À utiliser quand un téléphone change de main : l'appairage est effacé, et le prochain code
+    saisi sur ce téléphone devient son technicien.</div>
+  </div>
+
+  <div class="sec">
     <div class="h">Horaires des postes</div>
     <div class="hint">Un arrêt ou un travail doit tomber dans le poste. Un technicien peut rester aider l'équipe
     suivante : la tolérance ci-dessous dit de combien de temps il peut dépasser la fin du poste.</div>
@@ -1737,7 +1745,7 @@ function refusHorsPoste(pb, quoi){
   return false;
 }
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "53";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "54";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -4072,8 +4080,10 @@ function renderPreview(f, from){
         ? " <b style=\"color:#a12b2b\">Attention : cette fiche est arrivée dans le fichier du téléphone de " +
           esc(nomProprietaire) + ", qui n'est pas le technicien écrit sur la fiche.</b>"
         : "";
-      $("previewImp").innerHTML = ("Fiche reçue d'un téléphone technicien. Technicien écrit sur la fiche : <b>" +
-          esc(declare || "non précisé") + "</b>.") +
+      $("previewImp").innerHTML = (proprietaire
+          ? "Fiche reçue du téléphone de <b>" + esc(nomProprietaire) + "</b>."
+          : "Fiche reçue d'un téléphone technicien.") +
+        " Technicien écrit sur la fiche : <b>" + esc(declare || "non précisé") + "</b>." +
         (RESP
           ? " Vous êtes responsable maintenance : vous pouvez la corriger — la correction sera datée, signée à votre nom, et la fiche repartira au service avec la mention « VERSION CORRIGÉE »."
           : " Lecture seule : elle se corrige sur son téléphone, ou par le responsable maintenance.") +
@@ -5159,6 +5169,8 @@ $("btnMoiOk").onclick = async () => {
     $("moiErr").textContent = "";
     try{
       const id = await apiAuth(v);
+      const refus = verifierAppairage(id);
+      if(refus){ $("moiErr").textContent = refus; $("moiCode").value = ""; $("moiCode").focus(); return; }
       API = { url:apiUrl(), code:v, tech:id.tech, nom:id.nom, role:id.role, roles:id.roles };
       RESP = aRole(id, "responsable");
       if(RESP) API.role = "responsable";
@@ -5695,6 +5707,7 @@ async function parCharger(){
   }
   parRender();
   parTolRender();
+  parPairRender();
   /* machines ajoutees par les autres telephones */
   try{
     const r = await apiFetch("/v1/config");
@@ -5710,6 +5723,19 @@ async function parCharger(){
   }catch(e){}
   parMachines();
 }
+function parPairRender(){
+  const t = $("parPairTxt");
+  if(!t) return;
+  t.innerHTML = (PAIR && PAIR.tech)
+    ? "Ce téléphone est appairé à <b>" + esc(pairNom()) + "</b> depuis le " + esc(atTxt(new Date(PAIR.at || Date.now()).toISOString())) + "."
+    : "Ce téléphone n'est pas encore appairé : le prochain code saisi deviendra son technicien.";
+}
+if($("btnParPair")) $("btnParPair").onclick = () => {
+  if(!confirm("Détacher ce téléphone de " + (pairNom() || "son technicien") + " ?\nLe prochain code saisi sur ce téléphone deviendra son technicien.")) return;
+  detacherTelephone();
+  parPairRender();
+  toast("Téléphone détaché. Le prochain code saisi devient son technicien.");
+};
 function parTolRender(){
   if(!$("parTolH")) return;
   $("parTolH").value = tolPosteH();
@@ -7727,6 +7753,29 @@ function pubDev(){
    ============================================================ */
 const API_URL_DEFAUT = "https://ojo-fiches.ojo-fiches-jamal.workers.dev";   /* ex. « https://ojo-fiches.jamal.workers.dev » — rempli au déploiement */
 const K_API = "ojo.api.v1";
+/* Appairage : un téléphone appartient à un technicien. Le premier code saisi sur un téléphone
+   neuf le lie à ce technicien ; ensuite seul ce code (ou celui du responsable) est accepté. */
+const K_PAIR = "ojo.pair.v1";
+let PAIR = lsGet(K_PAIR, null);
+function pairNom(){ return (PAIR && (PAIR.nom || PAIR.tech)) ? (PAIR.nom || PAIR.tech) : ""; }
+function verifierAppairage(id){
+  if(!id || !id.tech) return "Code refusé.";
+  if(aRole(id, "responsable")) return null;                  /* le responsable passe partout */
+  if(!PAIR || !PAIR.tech){
+    PAIR = { tech:id.tech, nom:id.nom || id.tech, at:Date.now() };
+    lsSet(K_PAIR, PAIR);
+    return null;                                             /* premier code = appairage */
+  }
+  if(String(PAIR.tech) === String(id.tech)){
+    if(PAIR.nom !== (id.nom || id.tech)){ PAIR.nom = id.nom || id.tech; lsSet(K_PAIR, PAIR); }
+    return null;
+  }
+  return "Ce téléphone est celui de " + (pairNom() || "un autre technicien") +
+         ". Saisissez votre propre code, ou utilisez votre téléphone.";
+}
+function detacherTelephone(){
+  PAIR = null; lsSet(K_PAIR, null);
+}
 const API_VIDE = { url:"", code:"", tech:"", nom:"", role:"", roles:[] };
 const ROLES_CONNUS = ["technicien", "magasin", "responsable"];
 /* une personne peut avoir plusieurs rôles : magasin et technicien par exemple */
