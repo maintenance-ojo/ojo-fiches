@@ -1641,7 +1641,7 @@ const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakar
   "Ayoub","Kamal","Jaouad","Anas"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "46";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "47";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -3045,7 +3045,7 @@ async function buildFichePDF(f){
   /* --- pied de page --- */
   const footG = "OJO Industriel Settat  ·  " + f.id + "  ·  " + CODE_MAN;
   const footD = "établie le " + isoToFR((f.cree || "").slice(0, 10)) + " à " + (f.cree || "").slice(11, 16) +
-    "  —  aucune donnée envoyée sur Internet  ·  page ";
+    "  —  enregistrée sur le téléphone et envoyée au service OJO  ·  page ";
   doc.pages.forEach((p, i) => {
     p.ops.push(CLR.lig + " RG 0.6 w " + PM + " " + (PM + 20) + " m " + (PM + PCW) + " " + (PM + 20) + " l S");
     p.ops.push(CLR.gris + " rg BT /F1 6.8 Tf 1 0 0 1 " + PM + " " + (PM + 8) + " Tm (" + txtEsc(txtEnc(footG)) + ") Tj ET");
@@ -3775,7 +3775,7 @@ function ficheHTML(f){
   p.push('<div>Visa responsable maintenance<br>' + OWNER_LONG + '</div>');
   p.push('</div>');
   p.push('<div class="d-foot">Fiche établie le ' + esc(isoToFR((f.cree || "").slice(0,10))) + ' à ' + esc((f.cree || "").slice(11,16)) +
-         ' — application locale, aucune donnée envoyée sur Internet.</div>');
+         ' — enregistrée sur le téléphone et envoyée au service OJO quand il est joignable.</div>');
   p.push('</div>');
   return p.join("");
 }
