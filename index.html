@@ -452,6 +452,12 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     </div>
     <div class="hint" id="modeHint" style="margin-bottom:12px"></div>
 
+    <div id="pourBox" hidden>
+      <label class="lb">Enregistrer pour…</label>
+      <div class="tgrid" id="pourGrid"></div>
+      <div class="hint" id="pourHint" style="margin-bottom:12px"></div>
+    </div>
+
     <label class="lb">Technicien(s)</label>
     <div class="tgrid" id="fTechGrid"></div>
     <div class="hint" id="fTechHint"></div>
@@ -800,6 +806,15 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div class="h">Ce qu'il faut faire</div>
     <div id="diagAdvice"></div>
   </div>
+  <div class="sec" id="testCodeBox" hidden>
+    <div class="h">Tester les codes</div>
+    <div class="hint" style="margin-bottom:10px">Tapez un code : l'app dit à qui il correspond.
+    Rien n'est modifié sur ce téléphone, et aucune fiche n'est créée.</div>
+    <input type="text" id="testCodeIn" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" maxlength="24" placeholder="0108, 210521, Pdr2027…">
+    <button class="btn primary" id="btnTestCode" style="margin-top:10px">Tester le code</button>
+    <div class="hint" id="testCodeOut" style="margin-top:10px"></div>
+  </div>
+
   <div class="sec">
     <button class="btn primary" id="btnDiagCopy">Copier le diagnostic</button>
     <div class="hint">Collez-le dans WhatsApp à Jamal si les photos ou le PDF ne marchent pas.</div>
@@ -1490,7 +1505,7 @@ const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakar
   "Ayoub","Kamal","Jaouad","Anas"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "24";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "26";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -1754,6 +1769,7 @@ function go(s, push){
   if(s === "entry") $("btnNext").textContent = "Enregistrer l'arrêt";
   if(s === "close") $("btnNext").textContent = "Valider la fiche";
   if(s === "travail") $("btnNext").textContent = "Enregistrer le travail";
+  if($("testCodeBox")) $("testCodeBox").hidden = !(RESP && s === "aide");
   if(s === "home") renderHome();
   window.scrollTo(0, 0);
 }
@@ -1894,9 +1910,38 @@ $("btnList").onclick = () => { renderList(); go("list"); impAuto(); };
    ============================================================ */
 let selPoste = "";
 let selMode = "arret";        /* arret | ligneoff | cf */
+let selPour = "";             /* responsable : fiche enregistree pour un autre technicien */
 let startEdit = false;
 const MODES = { arret:"Arrêt", ligneoff:"Ligne OFF", cf:"CF" };
 function modeTxt(m){ return MODES[m] || MODES.arret; }
+function markPour(){
+  const box = $("pourBox");
+  if(!box) return;
+  box.hidden = !RESP;
+  if(!RESP){ selPour = ""; return; }
+  const g = $("pourGrid");
+  if(!g) return;
+  if(!g.childElementCount){
+    const moi = document.createElement("button");
+    moi.type = "button"; moi.className = "tname"; moi.dataset.pour = "";
+    moi.textContent = "Ce téléphone";
+    moi.onclick = () => { selPour = ""; markPour(); };
+    g.appendChild(moi);
+    TECHS.filter(t => !(MOI && MOI.nom && nomAff(t) === nomAff(MOI.nom))).forEach(t => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "tname"; b.dataset.pour = t;
+      b.textContent = nomCourt(t);
+      b.onclick = () => { selPour = t; pickFiche.set([t]); markPour(); };
+      g.appendChild(b);
+    });
+  }
+  Array.from(g.children).forEach(b => b.classList.toggle("sel", (b.dataset.pour || "") === selPour));
+  const h = $("pourHint");
+  if(h) h.textContent = selPour
+    ? "La fiche sera enregistrée au nom de " + (nomAff(selPour) || selPour) + ". Ce téléphone garde son nom : " +
+      ((MOI && MOI.nom) ? nomCourt(MOI.nom) : "le vôtre") + "."
+    : "La fiche est au nom de ce téléphone. Touchez un technicien pour l'enregistrer à sa place (sans changer le nom de ce téléphone).";
+}
 function markMode(){
   document.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("sel", b.dataset.mode === selMode));
   const h = $("modeHint");
@@ -1918,8 +1963,10 @@ function openStart(edit){
   $("fDate").value = startEdit ? F.date : todayISO();
   selPoste = startEdit ? F.poste : (SET.poste || "");
   selMode = startEdit ? (F.mode || "arret") : "arret";
+  selPour = startEdit ? (F.pour || "") : "";
   markPoste();
   markMode();
+  markPour();
   pickFiche.set(startEdit ? fTechs(F).slice()
     : (MOI && MOI.nom ? [MOI.nom] : (SET.techs && SET.techs.length ? SET.techs : (SET.tech ? [SET.tech] : []))));
   if($("startMoi")) $("startMoi").innerHTML = (MOI && MOI.nom)
@@ -2002,6 +2049,8 @@ $("btnStart").onclick = () => {
     if(techRaw(fTechs(F)) !== techRaw(techs)) d.push("technicien(s) " + (techTxt(fTechs(F)) || "-") + " -> " + techTxt(techs));
     if((F.mode || "arret") !== selMode) d.push("type " + modeTxt(F.mode) + " -> " + modeTxt(selMode));
     F.mode = selMode;
+    if(RESP && selPour){ if(F.pour !== selPour) d.push("enregistrée pour " + (nomAff(selPour) || selPour)); F.pour = selPour; F.par = (MOI && MOI.nom) || ""; }
+    else if(F.pour){ d.push("plus « pour » " + (nomAff(F.pour) || F.pour)); delete F.pour; delete F.par; }
     F.poste = selPoste; F.techs = techs.slice(); F.tech = techs[0];
     if(d.length) logModif(d.join(", "));
     saveDraft(); renderFiche(); setStack(["home","fiche"], "fiche");
@@ -2012,6 +2061,8 @@ $("btnStart").onclick = () => {
   SET.poste = selPoste; SET.techs = techs.slice(); SET.tech = techs[0]; lsSet(K_SET, SET);
   F = emptyFiche(date, selPoste, techs);
   F.mode = selMode;
+  if(RESP && selPour){ F.pour = selPour; F.par = (MOI && MOI.nom) || ""; }
+  else { delete F.pour; delete F.par; }
   F.id = "FP-" + date.replace(/-/g,"") + "-" + pad2(nextSeq(date));
   saveDraft();
   renderFiche();
@@ -2038,6 +2089,8 @@ function renderFiche(){
     '<div class="r"><span class="k">Poste</span><span class="v">' + esc(F.poste) +
       '<button class="lnk" id="btnEditFicheHead">Modifier</button></span></div>' +
     '<div class="r"><span class="k">Technicien(s)</span><span class="v">' + esc(techTxt(fTechs(F))) + '</span></div>' +
+    (F.pour ? '<div class="r"><span class="k">Pour</span><span class="v">enregistrée par ' +
+      esc(nomAff(F.par || (MOI && MOI.nom) || "") || "le responsable") + ' pour ' + esc(nomAff(F.pour) || F.pour) + '</span></div>' : '') +
     '<div class="r"><span class="k">Ce téléphone</span><span class="v">' + esc(MOI && MOI.nom ? nomCourt(MOI.nom) : "—") + '</span></div>' +
     (F.modifs && F.modifs.length ? '<div class="d-mod">Corrigée : ' + esc(atTxt(F.modifs[F.modifs.length-1].at)) +
       ' par ' + esc(nomAff(F.modifs[F.modifs.length-1].by)) + '</div>' : '');
@@ -3372,7 +3425,9 @@ function ficheHTML(f){
   p.push('N° <b>' + esc(f.id) + '</b> · <b>' + CODE_MAN + '</b><br>');
   p.push('Date : <b>' + esc(isoToFR(f.date)) + '</b><br>');
   p.push('Poste : <b>' + esc(f.poste) + '</b>' +
-    ((f.mode && f.mode !== "arret") ? ' · <b>' + esc(modeTxt(f.mode)) + '</b>' : '') + '<br>');
+    ((f.mode && f.mode !== "arret") ? ' · <b>' + esc(modeTxt(f.mode)) + '</b>' : '') + '<br>' +
+    (f.pour ? 'Enregistrée par <b>' + esc(nomAff(f.par) || f.par || "le responsable") + '</b> pour <b>' +
+      esc(nomAff(f.pour) || f.pour) + '</b><br>' : ''));
   p.push('Technicien(s) : <b>' + esc(techTxt(fTechs(f))) + '</b>');
   p.push('</div></div>');
   if(corrigeApresEnvoi(f)){
@@ -3764,6 +3819,7 @@ function renderList(){
         (f.modifs && f.modifs.length ? '<span class="mod">corrigée</span>' : '') +
         (f.envoye ? '<span class="mod">envoyée</span>' : '') +
         (f.imp ? '<span class="mod">reçue</span>' : '') +
+        (f.pour ? '<span class="mod">pour ' + esc(nomCourt(f.pour)) + '</span>' : '') +
         (ficheDoublon(f) ? '<span class="mod dup">doublon</span>' : '') + '</div>';
       const bar = document.createElement("div");
       bar.className = "l3";
@@ -4467,6 +4523,8 @@ $("btnDegrade").onclick = () => {
 $("btnAide").onclick = async () => { await renderDiag(); go("aide"); };
 $("btnDiagReload").onclick = async () => { await renderDiag(); toast("Test refait."); };
 $("btnDiagCopy").onclick = () => copyText(diagText());
+if($("btnTestCode")) $("btnTestCode").onclick = () => lancerTestCode();
+if($("testCodeIn")) $("testCodeIn").addEventListener("keydown", e => { if(e.key === "Enter") lancerTestCode(); });
 
 /* ============================================================
    MODE RESPONSABLE — code local, stocké en hash, jamais en clair
@@ -4681,6 +4739,42 @@ async function magLireConfig(force){
   }
   if(!MAG_CFG && MAG_SEED) MAG_CFG = { s:MAG_SEED.s, a:MAG_SEED.a, h:MAG_SEED.h, maj:"" };
   return MAG_CFG;
+}
+/* teste un code sans rien changer : ni le nom du telephone, ni les droits, ni une fiche */
+async function testerCode(v){
+  const c = String(v || "").trim();
+  if(!c) return { ok:false, txt:"Entrez un code." };
+  if(typeof apiActif === "function" && apiActif()){
+    try{
+      const id = await apiAuth(c);
+      return { ok:true, nom:(nomAff(id.nom) || id.nom), role:id.role };
+    }catch(e){
+      return { ok:false, txt:"Code refusé : " + ((e && e.message) || "service injoignable") + "." };
+    }
+  }
+  const sansEsp = c.replace(/\s+/g, "");
+  if(CODES[sansEsp]) return { ok:true, nom:(nomAff(CODES[sansEsp]) || CODES[sansEsp]), role:"technicien" };
+  if(CODE){
+    try{ if((await hashCode(c, CODE.s, CODE.a)) === CODE.h) return { ok:true, nom:(nomAff((MOI && MOI.nom) || "Jamal")), role:"responsable" }; }catch(e){}
+  }
+  try{ if(await magVerifier(c)) return { ok:true, nom:"JAOUAD", role:"magasin" }; }catch(e){}
+  return { ok:false, txt:"Code inconnu : personne ne l'a dans cette version de l'application." };
+}
+function roleTxt(r){
+  return r === "responsable" ? "Responsable maintenance"
+       : r === "magasin" ? "Magasin (lecture seule)"
+       : "Technicien";
+}
+async function lancerTestCode(){
+  const v = $("testCodeIn") ? $("testCodeIn").value : "";
+  const out = $("testCodeOut");
+  if(out) out.textContent = "Vérification…";
+  const r = await testerCode(v);
+  if(!out) return r;
+  if(!r.ok){ out.innerHTML = '<b style="color:var(--rouge)">' + esc(r.txt || "Code inconnu.") + '</b>'; return r; }
+  out.innerHTML = '<b>' + esc(r.nom) + '</b> — ' + esc(roleTxt(r.role)) +
+    '<br><span class="hint" style="display:inline">Ce code est valide. Le nom de ce téléphone n\'a pas changé.</span>';
+  return r;
 }
 async function magVerifier(v){
   const c = await magLireConfig(true);
@@ -6042,6 +6136,7 @@ function pubFiche(f){
   return { id:(f.id || ""), dev:pubDev(), date:(f.date || ""), poste:(f.poste || ""), techs:fTechs(f),
            cree:(f.cree || ""), envoye:(f.envoye || ""), visa:!!f.visa,
            mode:(f.mode || "arret"), travMachine:(f.travMachine || ""),
+           pour:(f.pour || ""), par:(f.par || ""),
            entries:(f.entries || []).map(pubE),
            travaux:(f.travaux || []).map(t => ({ tache:String(t.tache || "").slice(0, 120),
              duree:(+t.duree || 0), machine:(t.machine || f.travMachine || ""),
@@ -6534,6 +6629,7 @@ function supprLog(f, quoi){
               nArrets:(f.entries || []).length, nTravaux:(f.travaux || []).length,
               duree:totalMin(f) || 0, trav:totalTrav(f) || 0,
               quoi:(quoi || "retirée"), imp:!!f.imp, impTech:(f.impTech || ""),
+              pour:(f.pour || ""), par:(f.par || ""),
               remis:"", remisAt:"" };
   SUPPR.push(e);
   if(SUPPR.length > 500) SUPPR = SUPPR.slice(-500);
@@ -6576,7 +6672,8 @@ function renderJournal(){
       '<div class="l2">' + esc(e.id) + ' · ' + esc(isoToFR(e.date)) + ' · poste ' + esc(e.poste) +
         ((e.mode && e.mode !== "arret") ? ' · ' + esc(modeTxt(e.mode)) : '') + '</div>' +
       '<div class="l2">' + esc(techTxt(e.techs) || "—") +
-        (e.imp ? ' · reçue de ' + esc(nomAff(e.impTech) || e.impTech || "un autre téléphone") : '') + '</div>' +
+        (e.imp ? ' · reçue de ' + esc(nomAff(e.impTech) || e.impTech || "un autre téléphone") : '') +
+        (e.pour ? ' · enregistrée par ' + esc(nomAff(e.par) || e.par || "le responsable") + ' pour ' + esc(nomAff(e.pour) || e.pour) : '') + '</div>' +
       '<div class="l2">' + qui +
         (e.remis ? ' · <b>remise le ' + esc(atTxt(e.remis)) + '</b>' : '') + '</div>';
     host.appendChild(d);
@@ -6721,6 +6818,7 @@ function impFiche(f, tech){
            techs:techs, technicien:techRaw(techs),
            visa:null, visaRecu:!!f.visa, cree:(f.cree || ""), envoye:(f.envoye || ""),
            mode:(f.mode || "arret"), travMachine:(f.travMachine || ""),
+           pour:(f.pour || ""), par:(f.par || ""),
            entries:es, travaux:ts, imp:true, impDev:(f.dev || ""), impTech:(tech || ""),
            impSig:impSigPublie(f) };
 }
