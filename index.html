@@ -1629,7 +1629,7 @@ const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakar
   "Ayoub","Kamal","Jaouad","Anas"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "41";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "42";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -5846,6 +5846,10 @@ async function magCharger(){
   MAG_BUSY = true;
   try{
     await apiValSync();          /* les validations des deux telephones avant d'afficher */
+    if(apiActif()){
+      try{ MAG_SRV = await apiPdrLire(); }
+      catch(e){ if(!MAG_SRV) MAG_SRV = null; }
+    }
     const liste = await pubListerFiches();
     const noms = liste.noms;
     if(!noms.length){
@@ -5895,20 +5899,46 @@ async function magCharger(){
     MAG_BUSY = false;
   }
 }
-function renderMag(){
-  if(!$("magListe")) return;
-  const TOUT = pdrRegistre();
-  /* filtre par periode */
-  let L = TOUT;
+let MAG_SRV = null;        /* registre des pieces venu du service (complet sur tout telephone) */
+async function apiPdrLire(){
+  const r = await apiFetch("/v1/pdr");
+  return (r && r.lignes) || [];
+}
+function magLignesService(){
+  /* les lignes du service, avec ce que ce telephone vient de noter par-dessus */
+  const L = (MAG_SRV || []).map(x => ({
+    cle: x.cle, cles: [x.cle], date: x.date || "", poste: x.poste || "", type: x.type || "",
+    machine: x.machine || "", ligne: x.ligne || "", des: x.des || "", ref: x.ref || "",
+    qte: (+x.qte || 0), bon: x.bon || "", techs: x.techs || [], debut: x.debut || "", fin: x.fin || "",
+    f: { id: x.fiche || "" },
+    v: { jamal: x.jamal || "", jamalAt: x.jamalAt || "", jaouad: x.jaouad || "", jaouadAt: x.jaouadAt || "" }
+  }));
+  L.forEach(l => {
+    const v = VALID[l.cle];
+    if(!v) return;
+    if(v.jamal !== undefined && String(v.jamalAt || "") >= String(l.v.jamalAt || "")){ l.v.jamal = v.jamal; l.v.jamalAt = v.jamalAt || ""; }
+    if(v.jaouad !== undefined && String(v.jaouadAt || "") >= String(l.v.jaouadAt || "")){ l.v.jaouad = v.jaouad; l.v.jaouadAt = v.jaouadAt || ""; }
+  });
+  return L;
+}
+function magLignesAffichees(){
+  /* exactement ce que l'ecran montre : le registre du service s'il est la, sinon celui du telephone,
+     filtre par la periode choisie */
+  let L = (apiActif() && MAG_SRV) ? magLignesService() : pdrRegistre();
   if(MAG_PER){
     const lim = new Date(Date.now() - (MAG_PER - 1) * 86400000);
     const limIso = lim.getFullYear() + "-" + pad2(lim.getMonth() + 1) + "-" + pad2(lim.getDate());
-    L = TOUT.filter(l => String(l.date || "") >= limIso);
+    L = L.filter(l => String(l.date || "") >= limIso);
   }
+  return L;
+}
+function renderMag(){
+  if(!$("magListe")) return;
+  const L = magLignesAffichees();
   const qte = L.reduce((a, l) => a + (+l.qte || 0), 0);
   const nValJ = L.filter(l => l.v.jamal === "Oui").length;
   const nValQ = L.filter(l => l.v.jaouad === "Oui").length;
-  if($("magVer")) $("magVer").textContent = "Application version " + APP_VER + (apiActif() ? " · fiches lues depuis le service" : " · registre des fiches de ce téléphone.");
+  if($("magVer")) $("magVer").textContent = "Application version " + APP_VER + (apiActif() ? " · registre lu depuis le service" : " · registre des fiches de ce téléphone.");
   if($("magEtat")) $("magEtat").textContent = L.length
     ? (L.length + " ligne(s) · " + qte + " pièce(s) sortie(s) · Jamal : " + nValJ + " validée(s) · Jaouad : " + nValQ + " validée(s)")
     : "Aucune pièce PDR enregistrée sur ce téléphone pour cette période.";
@@ -5979,10 +6009,10 @@ if($("magPer")) $("magPer").querySelectorAll("button[data-v]").forEach(b => b.on
   $("magPer").querySelectorAll("button[data-v]").forEach(x => x.classList.toggle("on", x === b));
   renderMag();
 });
-if($("btnMagXlsx")) $("btnMagXlsx").onclick = () => exportXlsx();
+if($("btnMagXlsx")) $("btnMagXlsx").onclick = () => magXlsx();
 /* export Excel du magasin : une ligne par piece sortie */
 function magExportCsv(){
-  const L = MAG_LIGNES;
+  const L = magLignesAffichees();
   if(!L || !L.length){ toast("Aucune pièce PDR à exporter."); return; }
   const head = ["Date","Poste","Machine","Ligne","Arrêt","Pièce","Référence","Quantité","Bon de sortie","Technicien(s)"];
   const rows = [head.map(csvCell).join(";")];
@@ -5995,6 +6025,34 @@ function magExportCsv(){
   });
   download("PDR_magasin_OJO_" + todayISO() + ".csv", "\ufeff" + rows.join("\r\n"), "text/csv;charset=utf-8");
   toast("Fichier .csv téléchargé.");
+}
+function magXlsx(){
+  /* le classeur du magasin part du registre affiche : il n'est jamais vide
+     parce que ce telephone n'a pas de fiche a lui. */
+  const L = magLignesAffichees();
+  if(!L.length){ toast("Aucune pièce PDR à exporter."); return; }
+  const dFR = v => v ? isoToFR(String(v).slice(0, 10)) : "";
+  const registre = {
+    nom: "Registre PDR",
+    entetes: ["Date", "Poste", "Machine", "Ligne", "Type", "Pièce", "Référence", "Quantité",
+              "Bon de sortie", "Technicien(s)", "N° fiche",
+              "Jaouad : sortie du stock", "Date sortie", "Jamal : Validé / Non validé", "Date Jamal"],
+    lignes: L.map(l => [ l.date || "", l.poste || "", l.machine || "", l.ligne || "", l.type || "",
+      l.des || "", l.ref || "", (+l.qte || 0), l.bon || "", techTxt(l.techs), (l.f && l.f.id) || "",
+      l.v.jaouad === "Oui" ? "Oui" : "", dFR(l.v.jaouadAt),
+      l.v.jamal === "Oui" ? "Validé" : (l.v.jamal === "Non" ? "Non validé" : ""), dFR(l.v.jamalAt) ])
+  };
+  const tot = {};
+  L.forEach(l => { const k = (l.des || "pièce") + "|" + (l.ref || ""); tot[k] = (tot[k] || 0) + (+l.qte || 0); });
+  const totaux = {
+    nom: "Totaux par pièce",
+    entetes: ["Pièce", "Référence", "Quantité"],
+    lignes: Object.keys(tot).sort().map(k => { const p = k.split("|"); return [p[0], p[1], tot[k]]; })
+  };
+  const bytes = xlsxCreer([registre, totaux]);
+  downloadBlob(bytes, "Registre_PDR_magasin_" + todayISO() + ".xlsx",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  toast("Registre PDR téléchargé : pièces et totaux.");
 }
 $("btnMagCsv").onclick = magExportCsv;
 $("btnMagRefresh").onclick = () => { MAG_LIGNES = null; magCharger().then(renderMag); };
