@@ -1796,7 +1796,7 @@ function refusHorsPoste(pb, quoi){
   return false;
 }
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "60";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "61";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -7165,8 +7165,18 @@ function dashSources(){
   const dist = (typeof pubDist === "function") ? pubDist() : { at:"", fichiers:{} };
   const moi = (typeof pubFichier === "function") ? pubFichier() : "";
   /* les memes chiffres que le tableau : chaque arret compte une seule fois */
-  const par = {};
-  dashEntrees().forEach(r => { const k = r.src || ""; par[k] = (par[k] || 0) + 1; });
+  const par = {}, plages = {};
+  dashEntrees().forEach(r => {
+    const k = r.src || "";
+    par[k] = (par[k] || 0) + 1;
+    const d = r.f.date || "";
+    if(d){ const o = plages[k] || (plages[k] = { a:d, b:d }); if(d < o.a) o.a = d; if(d > o.b) o.b = d; }
+  });
+  const plageTxt = k => {
+    const o = plages[k];
+    if(!o) return "";
+    return o.a === o.b ? ("fiches du " + isoToFR(o.a)) : ("fiches du " + isoToFR(o.a) + " au " + isoToFR(o.b));
+  };
   const lignes = [];
   if(par[""]) lignes.push({ nom:"Ce téléphone", n:par[""], at:"", moi:true });
   Object.keys(par).forEach(k => {
@@ -7176,13 +7186,13 @@ function dashSources(){
       const o = dist.fichiers[nom] || {};
       if((o.tech || nom) === k && o.updated) at = o.updated;
     });
-    lignes.push({ nom:k, n:par[k], at:at, moi:false });
+    lignes.push({ nom:k, n:par[k], at:at, moi:false, cle:k });
   });
   $("dashSrcCnt").textContent = lignes.length + " téléphone(s)";
-  if(!lignes.length) lignes.push({ nom:"Aucune fiche pour le moment", n:0, at:"", moi:true });
+  if(!lignes.length) lignes.push({ nom:"Aucune fiche pour le moment", n:0, at:"", moi:true, cle:"" });
   $("dashSrc").innerHTML = lignes.map(l =>
     '<div class="dcard"><div class="dl1"><span>' + esc(l.nom) + '</span><span>' + l.n + ' arrêt(s)</span></div>' +
-    '<div class="dl2"><span>' + (l.moi ? "fiches enregistrées ici" : "reçu " + (syncHeure(l.at) || "date inconnue")) +
+    '<div class="dl2"><span>' + (l.moi ? "fiches enregistrées ici" : esc(plageTxt(l.cle || ""))) +
     '</span><span></span></div></div>').join("");
   const at = dist.at ? syncHeure(dist.at) : "";
   $("dashSrcFoot").textContent = at ? ("Dernière lecture des fiches des autres téléphones : " + at)
