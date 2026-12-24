@@ -919,6 +919,18 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   </div>
 
   <div class="sec">
+    <div class="h">Horaires des postes</div>
+    <div class="hint">Un arrêt ou un travail doit tomber dans le poste. Un technicien peut rester aider l'équipe
+    suivante : la tolérance ci-dessous dit de combien de temps il peut dépasser la fin du poste.</div>
+    <label class="lb" for="parTolH">Tolérance après la fin du poste (heures)</label>
+    <input type="number" id="parTolH" min="0" max="8" step="0.5" inputmode="decimal">
+    <button class="btn primary" id="btnParTolSave" style="margin-top:10px">Enregistrer la tolérance</button>
+    <div class="hint" id="parTolEtat"></div>
+    <div class="hint">Postes : 07h00 → 07:00 à 15:00 · 15h00 → 15:00 à 23:00 · 23h00 → 23:00 à 07:00 le lendemain.
+    Le poste « Normal » n'est pas contrôlé.</div>
+  </div>
+
+  <div class="sec">
     <div class="h">Liste des travaux</div>
     <button class="btn" id="btnParTaches">Travaux CIP / Ligne OFF<span class="arw">&#8250;</span></button>
     <div class="hint">Chaque ligne a sa liste. Ce qui est enregistré ici arrive sur tous les téléphones.</div>
@@ -1671,8 +1683,61 @@ const MACHINES_OTHER = [
 const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakaria","Mohati",
   "Ayoub","Kamal","Jaouad","Anas"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
+/* Fenêtre de chaque poste, en minutes depuis minuit. Le 23h00 traverse minuit :
+   sa fin (07:00) est plus petite que son début (23:00). « Normal » n'a pas d'horaires. */
+const POSTE_FEN = {
+  "07h00": { d: 7 * 60,  f: 15 * 60 },
+  "15h00": { d: 15 * 60, f: 23 * 60 },
+  "23h00": { d: 23 * 60, f: 7 * 60 }
+};
+/* tolérance après la fin du poste, en heures (réglable dans Paramètres, défaut 2 h) */
+function tolPosteH(){
+  const v = (SET && SET.tolH !== undefined && SET.tolH !== null && SET.tolH !== "") ? +SET.tolH : 2;
+  return (isFinite(v) && v >= 0 && v <= 8) ? v : 2;
+}
+function tolPosteMin(){ return Math.round(tolPosteH() * 60); }
+function mnTxt(m){
+  m = ((Math.round(m) % 1440) + 1440) % 1440;
+  return pad2(Math.floor(m / 60)) + ":" + pad2(m % 60);
+}
+/* null = l'heure est dans la fenêtre ; sinon le message à afficher */
+function horsPoste(poste, hhmm){
+  const fen = POSTE_FEN[poste];
+  if(!fen) return null;                       /* poste « Normal » : aucun horaire fixe */
+  const t = toMin(hhmm);
+  if(t === null) return null;
+  const longueur = ((fen.f - fen.d) + 1440) % 1440 || 1440;
+  const tol = tolPosteMin();
+  const off = ((t - fen.d) + 1440) % 1440;
+  if(off <= longueur + tol) return null;
+  return "Le poste " + poste + " va de " + mnTxt(fen.d) + " à " + mnTxt(fen.f) +
+         ", tolérance jusqu'à " + mnTxt(fen.f + tol) + ". " + hhmm + " est hors du poste.";
+}
+/* contrôle complet d'une ligne (arrêt ou travail) */
+function controleHoraires(poste, debut, fin){
+  const fen = POSTE_FEN[poste];
+  if(!fen) return null;
+  const m = horsPoste(poste, debut) || horsPoste(poste, fin);
+  if(m) return { ok:false, message:m };
+  const longueur = ((fen.f - fen.d) + 1440) % 1440 || 1440;
+  const d = durMin(debut, fin);
+  if(d !== null && d > longueur + tolPosteMin()){
+    return { ok:false, message:"La durée (" + durTxt(d) + ") dépasse la fenêtre du poste " + poste +
+      " (" + mnTxt(fen.d) + " à " + mnTxt(fen.f) + ", tolérance " + tolPosteH() + " h)." };
+  }
+  return null;
+}
+/* rend false si l'enregistrement doit s'arrêter */
+function refusHorsPoste(pb, quoi){
+  if(!pb || pb.ok !== false) return true;
+  if(RESP){
+    return confirm(pb.message + "\n\nVous êtes responsable maintenance : corriger quand même " + (quoi || "cette ligne") + " ?");
+  }
+  toast(pb.message);
+  return false;
+}
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "50";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "51";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -3403,6 +3468,7 @@ function saveEntry(){
     return;
   }
   if(!cur.debut || !cur.fin){ toast("Entrez l'heure de début et de fin."); return; }
+  if(!refusHorsPoste(controleHoraires(F && F.poste, cur.debut, cur.fin), "cet arrêt")) return;
   const e = {
     debut:cur.debut, fin:cur.fin, duree:durMin(cur.debut, cur.fin),
     ligne:cur.ligne || "", machine:cur.machine, panne:cur.panne,
@@ -4912,6 +4978,7 @@ function saveTravail(){
   let d = durMin(deb, fin);
   if(d === null && TEDIT >= 0 && F.travaux[TEDIT]) d = +F.travaux[TEDIT].duree || null;   /* ancienne fiche : durée déjà notée */
   if(!d || d <= 0 || d > 1440){ toast("Entrez l'heure de début et l'heure de fin."); ($("tDeb").value ? $("tFin") : $("tDeb")).focus(); return; }
+  if(!refusHorsPoste(controleHoraires(F && F.poste, deb, fin), "ce travail")) return;
   const t = { tache:tsel, duree:d, debut:(deb || ""), fin:(fin || ""), remarque:$("tRemarque").value.trim(), techs:pickTrav.get(),
               photos:(tPhotos || []).slice() };
   if(LIBRE){ t.libre = true; t.auteur = SET.tech || (typeof MOI !== "undefined" && MOI && MOI.nom) || ""; }
@@ -5570,9 +5637,15 @@ async function parCharger(){
     return;
   }
   parRender();
+  parTolRender();
   /* machines ajoutees par les autres telephones */
   try{
     const r = await apiFetch("/v1/config");
+    const th = (r && r.config && r.config.tolH);
+    if(th !== undefined && th !== null && th !== "" && +th !== +tolPosteH()){
+      SET.tolH = Math.max(0, Math.min(8, +th)); lsSet(K_SET, SET);
+      if($("parTolH")) $("parTolH").value = SET.tolH;
+    }
     const l = ((r && r.config && r.config.machines) || []).filter(x => typeof x === "string");
     let change = false;
     l.forEach(m => { if(MACH.indexOf(m) < 0){ MACH.push(m); change = true; } });
@@ -5580,6 +5653,23 @@ async function parCharger(){
   }catch(e){}
   parMachines();
 }
+function parTolRender(){
+  if(!$("parTolH")) return;
+  $("parTolH").value = tolPosteH();
+  if($("parTolEtat")) $("parTolEtat").textContent =
+    "En vigueur : " + tolPosteH() + " h après la fin du poste (" + (POSTE_FEN["07h00"] ? "poste 07h00 : jusqu'à " + mnTxt(POSTE_FEN["07h00"].f + tolPosteMin()) : "") + ").";
+}
+async function parTolSauver(){
+  const v = +($("parTolH").value);
+  if(!isFinite(v) || v < 0 || v > 8){ toast("Entrez un nombre d'heures entre 0 et 8."); return; }
+  SET.tolH = v; lsSet(K_SET, SET);
+  parTolRender();
+  try{
+    await apiFetch("/v1/config", { method:"POST", body:JSON.stringify({ v:1, config:{ tolH:v } }) });
+    toast("Tolérance enregistrée : " + v + " h. Elle arrive sur tous les téléphones.");
+  }catch(e){ toast("Tolérance enregistrée sur ce téléphone. Le partage repartira plus tard."); }
+}
+if($("btnParTolSave")) $("btnParTolSave").onclick = parTolSauver;
 function parRoleTxt(r){
   return r === "responsable" ? "Responsable maintenance" : (r === "magasin" ? "Magasin" : "Technicien");
 }
@@ -5976,6 +6066,9 @@ async function tachesLire(){
       if(!API.code) return;                     /* sans code, on garde la liste du téléphone */
       const r = await apiFetch("/v1/config");
       const c = (r && r.config) || {};
+      if(c.tolH !== undefined && c.tolH !== null && c.tolH !== "" && +c.tolH !== +tolPosteH()){
+        SET.tolH = Math.max(0, Math.min(8, +c.tolH)); lsSet(K_SET, SET);
+      }
       j = { taches: c.taches || null };
     }else{
       const t = await pubLireFichier(MAG_FICHIER);
