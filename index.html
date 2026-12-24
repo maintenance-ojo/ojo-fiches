@@ -975,7 +975,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
       <button type="button" data-v="30">30 jours</button>
       <button type="button" data-v="0">Tout</button>
     </div>
-    <button class="btn primary" id="btnMagXlsx">Exporter le classeur Excel (.xlsx)</button>
+    <button class="btn" id="btnMagXlsx" style="margin-top:8px">Télécharger l'Excel (.xlsx)</button>
     <button class="btn" id="btnMagRefresh" style="margin-top:8px">Relire les fiches des autres téléphones</button>
     <button class="btn" id="btnMagCsv" style="margin-top:8px">Exporter la liste (.csv)</button>
   </div>
@@ -989,7 +989,8 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   </div>
   <div class="sec">
     <button class="btn" id="btnMagClose">Fermer le mode magasin</button>
-    <div class="hint">Les pièces ne se modifient pas ici. Seul le responsable peut marquer les validations.</div>
+    <div class="hint">Les pièces ne se modifient pas ici. Le magasinier marque « sortie du stock » quand la pièce
+    est retirée dans le système de stock ; le responsable confirme la sortie avec « Jamal : Oui / Non ».</div>
   </div>
 </section>
 
@@ -1571,7 +1572,7 @@ const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakar
   "Ayoub","Kamal","Jaouad","Anas"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "33";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "34";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -4215,7 +4216,7 @@ function xlsxCreer(feuilles){
 /* une ligne par piece sortie, tous types de fiche confondus */
 function pdrLignesExport(EXP){
   const head = ["Date (ISO)","Date","N° fiche","Poste","Type de fiche","Ligne","Machine","Désignation","Référence",
-                "Quantité","Technicien(s)","Validation Jaouad","Visa"];
+                "Quantité","Technicien(s)","Jaouad : sortie du stock","Visa"];
   const rows = [];
   const dFR = v => v ? isoToFR(String(v).slice(0, 10)) : "";
   EXP.forEach(f => {
@@ -4238,7 +4239,7 @@ function pdrLignesExport(EXP){
 }
 function validationsLignes(EXP){
   const head = ["Date (ISO)","Date","N° fiche","Poste","Type de fiche","Désignation","Référence","Quantité",
-                "Technicien(s)","Validation Jamal","Date Jamal","Validation Jaouad (sortie + connue)","Date Jaouad"];
+                "Technicien(s)","Jamal : Oui / Non","Date Jamal","Jaouad : sortie du stock","Date Jaouad"];
   const rows = [];
   const dFR = v => v ? isoToFR(String(v).slice(0, 10)) : "";
   EXP.forEach(f => {
@@ -5136,7 +5137,8 @@ function renderCode(){
   const has = !!CODE;
   $("codeSet").hidden = !(RESP || !has);
   $("codeAsk").hidden = RESP ? true : false;
-  if($("magAsk")) $("magAsk").hidden = RESP;   /* deux champs distincts : responsable, puis magasin */
+  /* le code magasin reste toujours proposé : le responsable comme le magasinier peuvent ouvrir le registre PDR */
+  if($("magAsk")) $("magAsk").hidden = false;
   $("codeTitle").textContent = RESP ? "Mode responsable activé" : "Mode responsable";
   $("codeIntro").textContent = RESP
     ? "Les suppressions sont ouvertes : fiche, photo, tâche de la liste. Le mode se referme quand vous quittez cette page. Il agit seulement sur les fiches enregistrées dans ce téléphone."
@@ -5585,15 +5587,15 @@ function renderMag(){
         ' <b>× ' + (+l.qte || 0) + '</b>' + (l.bon ? ' · <span class="nw">bon ' + esc(l.bon) + '</span>' : '') + '</div>' +
       '<div class="ms">' + (l.debut && l.fin ? esc(l.debut) + '–' + esc(l.fin) + ' · ' : '') +
         (l.poste ? esc(l.poste) + ' · ' : '') + esc(techTxt(l.techs)) + ' · ' + esc(l.f.id || "") + '</div>' +
-      (RESP
+      ((RESP || MAG)
         ? '<div class="row" style="margin-top:10px">' +
-            '<button type="button" class="btn sm" data-jamal="' + idx + '">Jamal : ' + esc(l.v.jamal || "à dire") + '</button>' +
-            '<button type="button" class="btn sm" data-jaouad="' + idx + '">Jaouad : ' + (l.v.jaouad === "Oui" ? "Validé" : "Non validé") + '</button>' +
+            (RESP ? '<button type="button" class="btn sm" data-jamal="' + idx + '">Jamal : ' + esc(l.v.jamal || "à dire") + '</button>' : '') +
+            '<button type="button" class="btn sm" data-jaouad="' + idx + '">Jaouad : ' + (l.v.jaouad === "Oui" ? "sortie du stock" : "pas encore sortie") + '</button>' +
           '</div>' +
           '<div class="ms">' + (dJ ? 'Jamal ' + esc(dJ) : '') + (dJ && dQ ? ' · ' : '') + (dQ ? 'Jaouad ' + esc(dQ) : '') + '</div>'
         : (l.v.jamal || l.v.jaouad
             ? '<div class="ms">' + (l.v.jamal ? 'Jamal : ' + esc(l.v.jamal) + (dJ ? ' · ' + esc(dJ) : '') : '') +
-              (l.v.jaouad ? ' · Jaouad : validé' + (dQ ? ' · ' + esc(dQ) : '') : '') + '</div>'
+              (l.v.jaouad ? ' · Jaouad : sortie du stock' + (dQ ? ' · ' + esc(dQ) : '') : '') + '</div>'
             : '')) +
       '</div>');
   });
