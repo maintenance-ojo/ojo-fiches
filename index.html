@@ -1573,7 +1573,7 @@ const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakar
   "Ayoub","Kamal","Jaouad","Anas"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "37";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "38";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -2177,7 +2177,7 @@ function renderPdrFiche(){
         '</div>' : '');
     const bj = d.querySelector("[data-jamal]");
     if(bj) bj.onclick = () => {
-      const cle = (F.id || "brouillon") + "|f" + i;
+      const cle = pdrCle(F, modeTxt(F.mode || "arret"), "f", i, p);
       const suite = (p.valJamal === "" || p.valJamal === undefined) ? "Oui" : (p.valJamal === "Oui" ? "Non" : "");
       pdrValSet(cle, "jamal", suite);
       p.valJamal = suite; p.valJamalAt = suite ? (VALID[cle] || {}).jamalAt : "";
@@ -2186,7 +2186,7 @@ function renderPdrFiche(){
     };
     const bvu = d.querySelector("[data-vu]");
     if(bvu) bvu.onclick = () => {
-      const cle = (F.id || "brouillon") + "|f" + i;
+      const cle = pdrCle(F, modeTxt(F.mode || "arret"), "f", i, p);
       const suite = p.valide ? "" : "Oui";
       pdrValSet(cle, "jaouad", suite);
       p.valide = suite ? (VALID[cle] || {}).jaouadAt : "";
@@ -5268,23 +5268,40 @@ function pdrValSet(cle, champ, val){
   lsSet(K_VALID, VALID);
 }
 /* toutes les pieces sorties, de toutes les fiches de ce telephone */
+function pdrSlug(v){ return String(v == null ? "" : v).trim().toLowerCase().replace(/\s+/g, " "); }
+function ficheCle(f){ return String((f && (f.id || f.cree)) || "sans-fiche"); }
+/* clé de validation d'une pièce : fiche + type + emplacement + rang + désignation + référence.
+   Deux fiches différentes ne peuvent donc jamais partager une validation. */
+function pdrCle(f, type, emplacement, k, p){
+  return ficheCle(f) + "|" + type + "|" + emplacement + "|" + k + "|" + pdrSlug(p && p.des) + "|" + pdrSlug(p && p.ref);
+}
+function pdrCleAncienne(f, emplacement, k){
+  /* ancien format : « FP-…|a0|0 », « FP-…|t0|1 », « FP-…|f0 » */
+  return ficheCle(f) + "|" + emplacement + (emplacement === "f" ? "" : "|" + k) + (emplacement === "f" ? String(k) : "");
+}
 function pdrRegistre(fiches){
-  /* une seule ligne par pièce d'une même fiche (désignation + référence), quantité additionnée.
+  /* une seule ligne par pièce d'un même arrêt/travail (désignation + référence), quantités additionnées.
      Les validations déjà saisies unité par unité sont fusionnées : une seule suffit pour valider la ligne. */
   const src = fiches || FICHES;
   const parCle = {};
   const out = [];
-  const ajouter = (f, p, cle, type, ligne, machine, techs, debut, fin) => {
+  const ajouter = (f, p, type, empl, k, ligne, machine, techs, debut, fin) => {
     if(!p) return;
-    const k = (f.id || "") + "|" + type + "|" + String(p.des || "").trim().toLowerCase() + "|" + String(p.ref || "").trim().toLowerCase();
-    let l = parCle[k];
+    const cle = pdrCle(f, type, empl, k, p);
+    const gk = ficheCle(f) + "|" + type + "|" + empl + "|" + pdrSlug(p.des) + "|" + pdrSlug(p.ref);
+    let l = parCle[gk];
     if(!l){
-      l = parCle[k] = { cle:cle, cles:[], f:f, type:type, ligne:ligne || "", machine:machine || "",
+      l = parCle[gk] = { cle:cle, cles:[], clesOld:[], f:f, type:type, ligne:ligne || "", machine:machine || "",
         des:p.des || "", ref:p.ref || "", qte:0, bon:p.bon || "", date:f.date || "", poste:f.poste || "",
         techs:techs || [], debut:debut || "", fin:fin || "", v:{} };
       out.push(l);
     }
-    if(l.cles.indexOf(cle) < 0) l.cles.push(cle);
+    if(l.cles.indexOf(cle) < 0){
+      l.cles.push(cle);
+      l.clesOld.push(pdrCleAncienne(f, empl, k));
+    }
+    if(!l.ps) l.ps = [];
+    l.ps.push(p);
     l.qte += (p.qte === "" || p.qte == null) ? 0 : (+p.qte || 0);
     if(!l.bon && p.bon) l.bon = p.bon;
     if(debut && (!l.debut || debut < l.debut)) l.debut = debut;
@@ -5292,27 +5309,27 @@ function pdrRegistre(fiches){
   };
   src.forEach(f => {
     (f.entries || []).forEach((e, i) => ((e && e.pdr) || []).forEach((p, k) =>
-      ajouter(f, p, f.id + "|a" + i + "|" + k, "Arrêt", e.ligne, e.machine, fTechs(e), e.debut, e.fin)));
+      ajouter(f, p, "Arrêt", "a" + i, k, e.ligne, e.machine, fTechs(e), e.debut, e.fin)));
     (f.travaux || []).forEach((t, i) => ((t && t.pdr) || []).forEach((p, k) =>
-      ajouter(f, p, f.id + "|t" + i + "|" + k, "Travail CIP/OFF", "", t.machine || f.travMachine, fTechs(t), t.debut, t.fin)));
-    (f.pdr || []).forEach((p, k) => ajouter(f, p, f.id + "|f" + k, modeTxt(f.mode || "arret"), "", f.travMachine, fTechs(f), "", ""));
+      ajouter(f, p, "Travail CIP/OFF", "t" + i, k, "", t.machine || f.travMachine, fTechs(t), t.debut, t.fin)));
+    (f.pdr || []).forEach((p, k) => ajouter(f, p, modeTxt(f.mode || "arret"), "f", k, "", f.travMachine, fTechs(f), "", ""));
   });
-  /* validations fusionnees : au moins une unité validée suffit */
+  /* validations fusionnées : au moins une unité validée suffit, et on relit aussi l'ancien format de clé */
   out.forEach(l => {
     let jamal = "", jamalAt = "", jaouad = "", jaouadAt = "";
-    l.cles.forEach(cle => {
-      const p = (function(){
-        const m = /^(.*)\|([at])(\d+)\|(\d+)$/.exec(cle);
-        if(!m) return null;
-        const f = src.filter(x => x.id === m[1])[0];
-        if(!f) return null;
-        const i = +m[3], k = +m[4];
-        if(m[2] === "a") return ((f.entries || [])[i] || {}).pdr ? f.entries[i].pdr[k] : null;
-        return ((f.travaux || [])[i] || {}).pdr ? f.travaux[i].pdr[k] : null;
-      })();
-      const v = pdrValid(cle, p || {});
-      if(!jamal && v.jamal) { jamal = v.jamal; jamalAt = v.jamalAt; }
-      if(!jaouad && v.jaouad) { jaouad = v.jaouad; jaouadAt = v.jaouadAt; }
+    l.cles.forEach((cle, n) => {
+      const v = pdrValid(cle, null);
+      const vOld = pdrValid(l.clesOld[n], null);
+      /* validations notees directement sur la pièce par les versions précédentes */
+      const p2 = (l.ps || [])[n] || {};
+      const vPiece = { jamal: p2.valJamal || "", jamalAt: p2.valJamalAt || "",
+                       jaouad: p2.valide ? "Oui" : "", jaouadAt: p2.valide || "" };
+      const j = v.jamal || vOld.jamal || vPiece.jamal;
+      const jAt = v.jamal ? v.jamalAt : (vOld.jamal ? vOld.jamalAt : vPiece.jamalAt);
+      const q = v.jaouad || vOld.jaouad || vPiece.jaouad;
+      const qAt = v.jaouad ? v.jaouadAt : (vOld.jaouad ? vOld.jaouadAt : vPiece.jaouadAt);
+      if(!jamal && j) { jamal = j; jamalAt = jAt; }
+      if(!jaouad && q) { jaouad = q; jaouadAt = qAt; }
     });
     l.v = { jamal:jamal, jamalAt:jamalAt, jaouad:jaouad, jaouadAt:jaouadAt };
   });
@@ -5827,13 +5844,13 @@ function renderPdr(){
     p.qte = (p.qte === "" ? 1 : (+p.qte || 0) + 1); renderPdr(); });
   host.querySelectorAll("[data-z]").forEach(b => b.onclick = () => { const p = PDR[+b.dataset.z]; if(!p) return; p.qte = 0; renderPdr(); });
   host.querySelectorAll("[data-vu]").forEach(b => b.onclick = () => { const p = PDR[+b.dataset.vu]; if(!p) return;
-    const cle = ((F && F.id) || "brouillon") + "|a" + (EDIT >= 0 ? EDIT : "n") + "|" + b.dataset.vu;
+    const cle = pdrCle(F, "Arrêt", "a" + (EDIT >= 0 ? EDIT : "n"), b.dataset.vu, p);
     const suite = p.valide ? "" : "Oui";
     pdrValSet(cle, "jaouad", suite);
     p.valide = suite ? (VALID[cle] || {}).jaouadAt : "";
     renderPdr(); });
   host.querySelectorAll("[data-jamal]").forEach(b => b.onclick = () => { const p = PDR[+b.dataset.jamal]; if(!p) return;
-    const cle = ((F && F.id) || "brouillon") + "|a" + (EDIT >= 0 ? EDIT : "n") + "|" + b.dataset.jamal;
+    const cle = pdrCle(F, "Arrêt", "a" + (EDIT >= 0 ? EDIT : "n"), b.dataset.jamal, p);
     const suite = (p.valJamal === "" || p.valJamal === undefined) ? "Oui" : (p.valJamal === "Oui" ? "Non" : "");
     pdrValSet(cle, "jamal", suite);
     p.valJamal = suite; p.valJamalAt = suite ? (VALID[cle] || {}).jamalAt : "";
