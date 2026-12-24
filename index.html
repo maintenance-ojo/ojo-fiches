@@ -1758,7 +1758,7 @@ const MACHINES_MAIN = [
 const MACHINES_OTHER = [
   "Capsuleuse", "Visseuse", "Inspectrice", "Inspectrice BT",
   "Convoyeur à air", "Convoyeur BT", "Convoyeur Packs", "Convoyeur mécanique",
-  "Mixeur", "Ligne (non précisé)"
+  "Mixeur", "Ligne (non précisé)", "Atelier"
 ];
 const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakaria","Mohati",
   "Ayoub","Kamal","Jaouad","Anas"];
@@ -1824,7 +1824,7 @@ let REMISE_ACTIVE = false;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "63";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "64";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
