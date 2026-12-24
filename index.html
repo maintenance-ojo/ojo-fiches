@@ -160,6 +160,7 @@ input:focus, textarea:focus, select:focus{outline:2px solid #9dc0a9; outline-off
 .seg.c2{grid-template-columns:1fr 1fr}
 .seg.c3{grid-template-columns:repeat(3,1fr)}
 .seg.c4{grid-template-columns:repeat(4,1fr)}
+.seg.c5{grid-template-columns:repeat(5,1fr)}
 .seg button{min-height:50px; padding:8px 4px; border:1px solid var(--bord); border-radius:2px; background:#fff;
   color:var(--txt); font-size:14px; font-weight:600; font-family:inherit; line-height:1.15}
 .seg button.on{background:var(--vert); border-color:var(--vert); color:#fff; font-weight:700}
@@ -1140,12 +1141,24 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
 
 <!-- ============ TABLEAU DE BORD ============ -->
 <section class="screen" id="s-dash">
-  <div class="seg c4" id="dashPer" style="margin-bottom:12px">
-    <button type="button" data-v="1">24 h</button>
-    <button type="button" data-v="7">7 jours</button>
-    <button type="button" data-v="30">30 jours</button>
-    <button type="button" data-v="0">Tout</button>
+  <div class="seg c5" id="dashMode" style="margin-bottom:8px">
+    <button type="button" data-v="jour">Jour</button>
+    <button type="button" data-v="poste">Poste</button>
+    <button type="button" data-v="semaine">Semaine</button>
+    <button type="button" data-v="mois">Mois</button>
+    <button type="button" data-v="tout">Tout</button>
   </div>
+  <div class="row" id="dashDateRow" style="margin-bottom:8px">
+    <button class="btn fix sm" id="dashPrev" style="min-width:56px; justify-content:center">&#8249;</button>
+    <input type="date" id="dashDate">
+    <button class="btn fix sm" id="dashNext" style="min-width:56px; justify-content:center">&#8250;</button>
+  </div>
+  <div class="seg c3" id="dashPoste" style="margin-bottom:8px" hidden>
+    <button type="button" data-v="07h00">07h – 15h</button>
+    <button type="button" data-v="15h00">15h – 23h</button>
+    <button type="button" data-v="23h00">23h – 07h</button>
+  </div>
+  <div class="card" id="dashPeriode" style="margin-bottom:12px; font-size:13.5px"></div>
   <div class="dbig" id="dashTot"></div>
   <div class="sec">
     <div class="h">Évolution <span id="dashEvoCnt"></span></div>
@@ -1162,6 +1175,10 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div id="dashMach"></div>
   </div>
   <div class="sec">
+    <div class="h">Par cause <span id="dashCauseCnt"></span></div>
+    <div id="dashCause"></div>
+  </div>
+  <div class="sec">
     <div class="h">Ligne 1 / Ligne 2</div>
     <div id="dashLigne"></div>
   </div>
@@ -1175,6 +1192,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <button class="btn sm" id="btnDashReload" style="margin-top:8px">Relire les fiches des téléphones</button>
     <div class="hint" id="dashSrcFoot"></div>
   </div>
+  <button class="btn" id="btnDashPdf" style="margin-top:12px">Exporter en PDF la vue affichée</button>
   <div class="sec" id="dashDoublesBox" hidden>
     <div class="h">Postes en double</div>
     <div id="dashDoubles"></div>
@@ -1754,7 +1772,7 @@ function refusHorsPoste(pb, quoi){
   return false;
 }
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "57";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "58";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -4182,6 +4200,7 @@ function estMon(f){
 }
 function peutEditer(f){
   if(!f) return false;
+  if(estDirecteur()) return false;      /* directeur : consultation seule */
   if(f.imp) return !!RESP;         /* fiche recue : seul le responsable la corrige, et la correction est signee */
   if(RESP) return true;
   return estMon(f) && dansFenetre(f);
@@ -5664,7 +5683,7 @@ function updateRespChip(){
   const c = $("respChip"); if(c) c.hidden = !RESP;
   const mc = $("modeChip"); if(mc) mc.hidden = !(aDeuxMetiers(API) && !RESP);
   renderNouvelles();
-  const d = $("btnDash"); if(d) d.hidden = !RESP;   /* tableau de bord : responsable seulement */
+  const d = $("btnDash"); if(d) d.hidden = !(RESP || aRole(API, "directeur"));   /* tableau de bord : responsable et directeur */
   const p = $("btnParOuvrir"); if(p) p.hidden = !(RESP && apiActif());   /* paramètres : responsable, par le service */
 }
 function refreshLocked(){
@@ -6707,7 +6726,13 @@ document.querySelectorAll(".seg").forEach(g => {
     const b = ev.target.closest ? ev.target.closest("button[data-v]") : null;
     if(!b || !g.contains(b)) return;
     g.querySelectorAll("button[data-v]").forEach(x => x.classList.toggle("on", x === b));
-    if(g.id === "dashPer"){ DASH_PER = +b.dataset.v; dashRender(); return; }
+    if(g.id === "dashMode"){
+      DASH_MODE = b.dataset.v; segSet("dashMode", DASH_MODE);
+      if($("dashPoste")) $("dashPoste").hidden = (DASH_MODE !== "poste");
+      if($("dashDateRow")) $("dashDateRow").hidden = (DASH_MODE === "tout");
+      dashRender(); return;
+    }
+    if(g.id === "dashPoste"){ DASH_POSTE = b.dataset.v; segSet("dashPoste", DASH_POSTE); dashRender(); return; }
     if(typeof cur !== "undefined" && cur) syncCur();
   });
 });
@@ -6840,17 +6865,46 @@ $("btnAddPdr").onclick = () => {
 };
 
 /* ---------- tableau de bord : toutes les fiches de l'equipe ---------- */
-let DASH_PER = 7;
+/* periode du tableau de bord : jour, poste (heures reelles), semaine, mois, depuis le debut */
+let DASH_MODE = "mois";
+let DASH_ANCRE = isoJour(new Date());
+let DASH_POSTE = "07h00";
+function dashFenetre(){
+  const d = new Date((DASH_ANCRE || isoJour(new Date())) + "T12:00:00");
+  const y = d.getFullYear(), m = d.getMonth(), j = d.getDate();
+  const T = (yy, mm, jj, h) => new Date(yy, mm, jj, h || 0, 0, 0, 0).getTime();
+  if(DASH_MODE === "jour")    return { from:T(y,m,j),    to:T(y,m,j+1),  jours:1 };
+  if(DASH_MODE === "poste"){
+    if(DASH_POSTE === "15h00") return { from:T(y,m,j,15), to:T(y,m,j,23), jours:1 };
+    if(DASH_POSTE === "23h00") return { from:T(y,m,j,23), to:T(y,m,j+1,7), jours:1 };
+    return { from:T(y,m,j,7), to:T(y,m,j,15), jours:1 };
+  }
+  if(DASH_MODE === "semaine"){ const w = (d.getDay() + 6) % 7; return { from:T(y,m,j-w), to:T(y,m,j-w+7), jours:7 }; }
+  if(DASH_MODE === "mois")    return { from:T(y,m,1), to:T(y,m+1,1), jours:new Date(y,m+1,0).getDate() };
+  return { from:null, to:null, jours:0 };       /* depuis le debut */
+}
+function dashFenetreAvant(){
+  const w = dashFenetre();
+  if(w.from === null) return { from:null, to:null, jours:0 };
+  const len = w.to - w.from;
+  return { from:w.from - len, to:w.from, jours:w.jours };
+}
+function dashPeriodeTxt(w){
+  const opt = { day:"2-digit", month:"2-digit", year:"numeric" };
+  const d1 = new Date(w.from), d2 = new Date(w.to - 1);
+  if(DASH_MODE === "jour") return d1.toLocaleDateString("fr-FR", opt);
+  if(DASH_MODE === "poste") return d1.toLocaleDateString("fr-FR", opt) + " · poste " + DASH_POSTE.replace("h00", "h") + " – " + (DASH_POSTE === "23h00" ? "07h" : (DASH_POSTE === "15h00" ? "23h" : "15h"));
+  if(DASH_MODE === "semaine") return "semaine du " + d1.toLocaleDateString("fr-FR", opt) + " au " + d2.toLocaleDateString("fr-FR", opt);
+  if(DASH_MODE === "mois") return d1.toLocaleDateString("fr-FR", { month:"long", year:"numeric" });
+  return "depuis le début";
+}
 function dashLimite(){
-  if(!DASH_PER) return null;
-  /* « 24 h » : les dernieres 24 heures, pas le jour calendaire, pour que le poste
-     de nuit (23h00 -> 07h00) ne disparaisse pas a minuit */
-  if(DASH_PER === 1) return new Date(Date.now() - 86400000);
-  const d = new Date(); d.setHours(0, 0, 0, 0);
-  return new Date(d.getTime() - (DASH_PER - 1) * 86400000);
+  const w = dashFenetre();
+  return w.from === null ? null : new Date(w.from);
 }
 function dashJours(){
-  if(DASH_PER) return DASH_PER;
+  const w = dashFenetre();
+  if(w.from !== null) return Math.max(1, w.jours);
   const set = {};
   const noter = f => { if((f.entries || []).length) set[f.date] = 1; };
   FICHES.forEach(noter);
@@ -6861,14 +6915,10 @@ let DASH_DOUBLONS = 0;
 function isoJour(d){ return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
 function dashDates(){
   /* bornes de la periode choisie, et de la periode precedente de meme longueur */
-  const j = DASH_PER || 0;
-  const d = new Date(); d.setHours(0, 0, 0, 0);
-  const fin = isoJour(d);
-  if(!j) return { j:0, debut:"", fin:fin, avantDebut:"", avantFin:"" };
-  const debut = new Date(d.getTime() - (j - 1) * 86400000);
-  const avantFin = new Date(debut.getTime() - 86400000);
-  const avantDebut = new Date(avantFin.getTime() - (j - 1) * 86400000);
-  return { j:j, debut:isoJour(debut), fin:fin, avantDebut:isoJour(avantDebut), avantFin:isoJour(avantFin) };
+  const w = dashFenetre(), a = dashFenetreAvant();
+  if(w.from === null) return { j:0, debut:"", fin:isoJour(new Date()), avantDebut:"", avantFin:"" };
+  return { j:w.jours, debut:isoJour(new Date(w.from)), fin:isoJour(new Date(w.to - 1)),
+           avantDebut:isoJour(new Date(a.from)), avantFin:isoJour(new Date(a.to - 1)) };
 }
 function dashCle(r){
   const e = r.e || {};
@@ -6889,25 +6939,27 @@ function dashTout(){
   out.forEach(r => { const k = dashCle(r); if(vus[k]){ perdus.push(r); return; } vus[k] = 1; garde.push(r); });
   return { rows:garde, perdus:perdus };
 }
-function dashDans(f, lim, e){
-  if(!lim) return true;
-  /* l'heure de l'arret si elle est notee, sinon midi du jour de la fiche */
-  let t = null;
-  if(e && e.debut && /^\d\d:\d\d/.test(e.debut)) t = new Date((f.date || "") + "T" + e.debut + ":00").getTime();
-  if(t === null || isNaN(t)) t = new Date((f.date || "") + "T12:00:00").getTime();
-  return t >= lim.getTime();
+function dashDansFenetre(w, rows){
+  const src = rows || dashTout().rows;
+  if(!w || w.from === null) return src;
+  return src.filter(r => { const x = dashInstant(r); return x !== null && x >= w.from && x < w.to; });
 }
 function dashEntrees(){
   const t = dashTout();
-  const lim = dashLimite();
-  DASH_DOUBLONS = t.perdus.filter(r => dashDans(r.f, lim, r.e)).length;
-  return t.rows.filter(r => dashDans(r.f, lim, r.e));
+  const w = dashFenetre();
+  DASH_DOUBLONS = dashDansFenetre(w, t.perdus).length;
+  return dashDansFenetre(w, t.rows);
 }
 function dashInstant(r){
-  /* l'instant d'une entree : son heure de debut si elle est notee, sinon midi du jour de la fiche */
-  let x = null;
-  if(r.e && r.e.debut && /^\d\d:\d\d/.test(r.e.debut)) x = new Date((r.f.date || "") + "T" + r.e.debut + ":00").getTime();
-  if(x === null || isNaN(x)) x = new Date((r.f.date || "") + "T12:00:00").getTime();
+  /* l'instant d'une entree : son heure de debut si elle est notee, sinon midi du jour de la fiche.
+     Poste de nuit (23h00 -> 07h00) : une heure apres minuit appartient au poste commence la veille. */
+  const f = (r && r.f) || {}, e = (r && r.e) || {};
+  const base = f.date || "";
+  if(!base) return null;
+  const hm = (e.debut && /^\d\d:\d\d/.test(e.debut)) ? e.debut : "";
+  if(!hm) return new Date(base + "T12:00:00").getTime();
+  let x = new Date(base + "T" + hm + ":00").getTime();
+  if(String(f.poste || "") === "23h00" && hm < "07:00") x += 86400000;
   return x;
 }
 function dashEntreHeures(a, b){
@@ -6933,7 +6985,7 @@ function dashEvo(){
   const dt = dashDates();
   if(!dt.j){
     if($("dashEvoCnt")) $("dashEvoCnt").textContent = "";
-    host.innerHTML = '<div class="empty">Choisissez « Aujourd\'hui », « 7 jours » ou « 30 jours » pour voir l\'évolution.</div>';
+    host.innerHTML = '<div class="empty">Choisissez une période (jour, poste, semaine ou mois) pour voir l\'évolution.</div>';
     if($("dashEvoFoot")) $("dashEvoFoot").textContent = "";
     return;
   }
@@ -6947,10 +6999,8 @@ function dashEvo(){
     });
     return m;
   };
-  const GLISSE = (DASH_PER === 1);   /* « 24 h » : deux fenetres glissantes de 24 h */
-  const T = Date.now();
-  const a = agg(GLISSE ? dashEntreHeures(T - 86400000) : dashEntre(dt.debut, dt.fin));
-  const b = agg(GLISSE ? dashEntreHeures(T - 172800000, T - 86400000) : dashEntre(dt.avantDebut, dt.avantFin));
+  const a = agg(dashDansFenetre(dashFenetre()));
+  const b = agg(dashDansFenetre(dashFenetreAvant()));
   const hausse = [], baisse = [], neuf = [];
   const cles = Object.keys(a).concat(Object.keys(b).filter(k => !a[k]));
   cles.forEach(k => {
@@ -7096,6 +7146,14 @@ function dashRender(){
   const ouv = jours * 24 * 60;
   const mttr = n ? Math.round(arr / n) : null;
   const mtbf = n ? Math.round(Math.max(0, ouv - arr) / n) : null;
+  /* bandeau de periode + fiches concernees */
+  const w = dashFenetre();
+  const fichesVues = {};
+  rows.forEach(r => { const f = r.f || {}; fichesVues[(f.dev || "") + "|" + (f.id || "")] = 1; });
+  const nFiches = Object.keys(fichesVues).length;
+  if($("dashPeriode")) $("dashPeriode").innerHTML =
+    "Période : <b>" + esc(dashPeriodeTxt(w)) + "</b> · <b>" + nFiches + "</b> fiche(s) concernée(s)" +
+    (DASH_MODE === "poste" ? "<br><span class='hint' style='display:inline'>Poste calculé sur les heures réelles, pas sur la journée civile.</span>" : "");
   $("dashTot").innerHTML =
     '<div><div class="n">' + n + '</div><div class="l">Arrêts</div></div>' +
     '<div><div class="n">' + esc(durTxt(arr)) + '</div><div class="l">Temps d\'arrêt</div></div>' +
@@ -7136,6 +7194,23 @@ function dashRender(){
       '<div class="dl2"><span>' + o.n + ' arrêt(s)</span><span>MTTR ' + (o.mttr === null ? "—" : esc(durTxt(o.mttr))) +
       ' · MTBF ' + (mtbfL === null ? "—" : esc(durTxt(mtbfL))) + '</span></div></div>';
   }).join("");
+
+  /* par cause */
+  const parC = {};
+  rows.forEach(r => {
+    const k = r.e.cause || "non précisée";
+    parC[k] = parC[k] || { n:0, arr:0 };
+    parC[k].n++; parC[k].arr += (arretMin(r.e) || 0);
+  });
+  const ck = Object.keys(parC).sort((a, b) => parC[b].n - parC[a].n || parC[b].arr - parC[a].arr);
+  if($("dashCauseCnt")) $("dashCauseCnt").textContent = ck.length ? ck.length + " cause(s)" : "";
+  if($("dashCause")) $("dashCause").innerHTML = ck.length
+    ? ck.map(k => {
+        const o = parC[k];
+        return '<div class="dcard"><div class="dl1"><span>' + esc(k) + '</span><span>' + esc(durTxt(o.arr)) + '</span></div>' +
+          '<div class="dl2"><span>' + o.n + ' arrêt(s)</span><span>' + Math.round(o.n * 100 / (n || 1)) + ' %</span></div></div>';
+      }).join("")
+    : '<div class="empty">Aucun arrêt sur la période.</div>';
 
   /* pannes repetitives */
   const parP = {};
@@ -7187,10 +7262,83 @@ function dashRender(){
     (drapeau ? " · " + drapeau + " arrêt(s) marqué(s) « panne répétitive » par le technicien" : "") +
     " · MTBF sur la base de 24 h d'ouverture par jour (" + jours + " jour(s)).";
 }
+/* ---------- export PDF de la vue affichée ---------- */
+function dashPdfDoc(){
+  const rows = dashEntrees();
+  const w = dashFenetre();
+  const n = rows.length;
+  const arr = rows.reduce((a, r) => a + (arretMin(r.e) || 0), 0);
+  const fichesVues = {};
+  rows.forEach(r => { const f = r.f || {}; fichesVues[(f.dev || "") + "|" + (f.id || "")] = 1; });
+  const agg = cle => {
+    const m = {};
+    rows.forEach(r => {
+      const k = (cle === "cause" ? (r.e.cause || "non précisée") : (r.e.machine || "—"));
+      m[k] = m[k] || { n:0, min:0 };
+      m[k].n++; m[k].min += (arretMin(r.e) || 0);
+    });
+    return Object.keys(m).sort((a, b) => m[b].min - m[a].min).map(k => ({ k:k, n:m[k].n, min:m[k].min }));
+  };
+  const rep = (() => {
+    const m = {};
+    rows.forEach(r => {
+      const k = r.e.panne || "—";
+      m[k] = m[k] || { n:0, min:0, mach:r.e.machine || "" };
+      m[k].n++; m[k].min += (arretMin(r.e) || 0);
+    });
+    return Object.keys(m).filter(k => m[k].n > 1).sort((a, b) => m[b].n - m[a].n).map(k => ({ k:k, n:m[k].n, min:m[k].min, mach:m[k].mach }));
+  })();
+  const tab = (titre, lignes, th) => lignes.length
+    ? '<div class="d-ttl" style="font-size:12pt; margin-top:12px">' + esc(titre) + '</div>' +
+      '<table class="d-tab" style="width:100%; border-collapse:collapse"><thead><tr>' +
+      th.map(h => '<th style="text-align:left; border-bottom:1px solid #999; padding:3px 5px">' + esc(h) + '</th>').join("") +
+      '</tr></thead><tbody>' + lignes.map(l => '<tr>' + l.map((c, i) =>
+        '<td style="padding:3px 5px; border-bottom:1px solid #ddd' + (i ? '; text-align:right' : '') + '">' + esc(String(c)) + '</td>').join("") + '</tr>').join("") +
+      '</tbody></table>'
+    : '';
+  return '<div class="doc">' +
+    '<div class="d-ttl">OJO INDUSTRIEL — SETTAT</div>' +
+    '<div style="font-weight:700; font-size:13pt; margin-bottom:2px">TABLEAU DE BORD MAINTENANCE</div>' +
+    '<div style="font-size:11pt; margin-bottom:10px">Période : ' + esc(dashPeriodeTxt(w)) + ' · ' + Object.keys(fichesVues).length + ' fiche(s) concernée(s)' +
+      ' · édité le ' + esc(new Date().toLocaleDateString("fr-FR")) + '</div>' +
+    '<table class="d-tab" style="width:100%; border-collapse:collapse"><tbody>' +
+      '<tr><td style="padding:3px 5px"><b>Arrêts</b></td><td style="padding:3px 5px; text-align:right"><b>' + n + '</b></td></tr>' +
+      '<tr><td style="padding:3px 5px"><b>Temps d\'arrêt total</b></td><td style="padding:3px 5px; text-align:right"><b>' + esc(durTxt(arr)) + '</b></td></tr>' +
+      '<tr><td style="padding:3px 5px">MTTR</td><td style="padding:3px 5px; text-align:right">' + (n ? esc(durTxt(Math.round(arr / n))) : "—") + '</td></tr>' +
+    '</tbody></table>' +
+    tab("Par machine", agg("machine").map(o => [o.k, o.n, durTxt(o.min)]), ["Machine", "Arrêts", "Temps d'arrêt"]) +
+    tab("Par cause", agg("cause").map(o => [o.k, o.n, durTxt(o.min)]), ["Cause", "Arrêts", "Temps d'arrêt"]) +
+    tab("Pannes répétées", rep.map(o => [o.k, o.mach, o.n + "×", durTxt(o.min)]), ["Panne", "Machine", "Fois", "Total"]) +
+    '</div>';
+}
+if($("btnDashPdf")) $("btnDashPdf").onclick = () => {
+  $("printRoot").innerHTML = dashPdfDoc();
+  setTimeout(() => window.print(), 60);
+};
+if($("dashDate")) $("dashDate").addEventListener("change", () => {
+  const v = $("dashDate").value;
+  if(/^\d{4}-\d{2}-\d{2}$/.test(v)){ DASH_ANCRE = v; dashRender(); }
+});
+function dashDecale(sens){
+  const d = new Date(DASH_ANCRE + "T12:00:00");
+  if(DASH_MODE === "jour" || DASH_MODE === "poste") d.setDate(d.getDate() + sens);
+  else if(DASH_MODE === "semaine") d.setDate(d.getDate() + 7 * sens);
+  else if(DASH_MODE === "mois") d.setMonth(d.getMonth() + sens);
+  else return;
+  DASH_ANCRE = isoJour(d);
+  if($("dashDate")) $("dashDate").value = DASH_ANCRE;
+  dashRender();
+}
+if($("dashPrev")) $("dashPrev").onclick = () => dashDecale(-1);
+if($("dashNext")) $("dashNext").onclick = () => dashDecale(1);
+
 $("btnDash").onclick = async () => {
-  if(!RESP){ toast("Tableau de bord : mode responsable seulement."); return; }
+  if(!RESP && !aRole(API, "directeur")){ toast("Tableau de bord : responsable ou directeur seulement."); return; }
   lsSet(K_VU_FICHES, new Date().toISOString());   /* vu : le compteur repartira de maintenant */
-  segSet("dashPer", String(DASH_PER));
+  segSet("dashMode", DASH_MODE); segSet("dashPoste", DASH_POSTE);
+  if($("dashDate")) $("dashDate").value = DASH_ANCRE;
+  if($("dashPoste")) $("dashPoste").hidden = (DASH_MODE !== "poste");
+  if($("dashDateRow")) $("dashDateRow").hidden = (DASH_MODE === "tout");
   dashRender();                 /* tout de suite, avec ce que ce telephone connait */
   go("dash");
   if(typeof pubCharger === "function"){
@@ -7888,7 +8036,7 @@ function detacherTelephone(){
   PAIR = null; lsSet(K_PAIR, null);
 }
 const API_VIDE = { url:"", code:"", tech:"", nom:"", role:"", roles:[] };
-const ROLES_CONNUS = ["technicien", "magasin", "responsable"];
+const ROLES_CONNUS = ["technicien", "magasin", "responsable", "directeur"];
 /* une personne peut avoir plusieurs rôles : magasin et technicien par exemple */
 function aRole(o, r){
   if(!o) return false;
@@ -7896,6 +8044,8 @@ function aRole(o, r){
   return o.role === r;
 }
 function aDeuxMetiers(o){ return !!(o && Array.isArray(o.roles) && o.roles.length > 1); }
+/* directeur : consultation seule (tableau de bord), jamais de saisie */
+function estDirecteur(o){ return aRole(o || API, "directeur") && !RESP; }
 let API = Object.assign({}, API_VIDE, lsGet(K_API, null) || {});
 let API_CACHE = { at:0, fichiers:null, err:"" };
 function apiUrl(){ return String(API.url || API_URL_DEFAUT || "").replace(/\/+$/, ""); }
