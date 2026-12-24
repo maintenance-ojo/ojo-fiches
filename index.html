@@ -1824,7 +1824,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "65";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "66";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -7295,7 +7295,8 @@ function dashRender(){
   const w = dashFenetre();
   const fichesVues = {};
   rows.forEach(r => { const f = r.f || {}; fichesVues[(f.dev || "") + "|" + (f.id || "")] = 1; });
-  const nFiches = Object.keys(fichesVues).length;
+  /* toutes les fiches de la période, y compris celles qui n'ont que des travaux */
+  const nFiches = (typeof rapFiches === "function") ? rapFiches().length : Object.keys(fichesVues).length;
   if($("dashPeriode")) $("dashPeriode").innerHTML =
     "Période : <b>" + esc(dashPeriodeTxt(w)) + "</b> · <b>" + nFiches + "</b> fiche(s) concernée(s)" +
     (DASH_MODE === "poste" ? "<br><span class='hint' style='display:inline'>Poste calculé sur les heures réelles, pas sur la journée civile.</span>" : "");
@@ -7476,7 +7477,7 @@ function renderRap(){
     d.className = "dcard";
     d.innerHTML = '<div class="dl1"><span>' + esc(numFiche(f)) + '</span><span>' + esc(durTxt(min)) + '</span></div>' +
       '<div class="dl2"><span>' + esc(isoToFR(f.date || "")) + ' · poste ' + esc(f.poste || "—") + '</span><span>' + n + ' arrêt(s)</span></div>' +
-      '<div class="dl2"><span>' + esc(techTxt(fTechs(f)) || "—") + '</span><span>' + (function(){
+      '<div class="dl2"><span>' + esc(fTechs(f).map(n => "TS " + String(n).toUpperCase()).join(" + ") || "—") + '</span><span>' + (function(){
           const n = DASH_VERSIONS[String(f.id) + "|" + String(f.date || "") + "|" + String(f.poste || "")] || 1;
           return (f.imp ? "reçue" : "sur ce téléphone") + (n > 1 ? " · reçue de " + n + " téléphones" : "");
         })() + '</span></div>';
@@ -7512,6 +7513,7 @@ function dashPdfDoc(){
   const arr = rows.reduce((a, r) => a + (arretMin(r.e) || 0), 0);
   const fichesVues = {};
   rows.forEach(r => { const f = r.f || {}; fichesVues[(f.dev || "") + "|" + (f.id || "")] = 1; });
+  const nFichesPdf = (typeof rapFiches === "function") ? rapFiches().length : Object.keys(fichesVues).length;
   const agg = cle => {
     const m = {};
     rows.forEach(r => {
@@ -7541,7 +7543,7 @@ function dashPdfDoc(){
   return '<div class="doc">' +
     '<div class="d-ttl">OJO INDUSTRIEL — SETTAT</div>' +
     '<div style="font-weight:700; font-size:13pt; margin-bottom:2px">TABLEAU DE BORD MAINTENANCE</div>' +
-    '<div style="font-size:11pt; margin-bottom:10px">Période : ' + esc(dashPeriodeTxt(w)) + ' · ' + Object.keys(fichesVues).length + ' fiche(s) concernée(s)' +
+    '<div style="font-size:11pt; margin-bottom:10px">Période : ' + esc(dashPeriodeTxt(w)) + ' · ' + nFichesPdf + ' fiche(s) concernée(s)' +
       ' · édité le ' + esc(new Date().toLocaleDateString("fr-FR")) + '</div>' +
     '<table class="d-tab" style="width:100%; border-collapse:collapse"><tbody>' +
       '<tr><td style="padding:3px 5px"><b>Arrêts</b></td><td style="padding:3px 5px; text-align:right"><b>' + n + '</b></td></tr>' +
