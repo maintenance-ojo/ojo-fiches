@@ -990,7 +990,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   <div class="sec">
     <button class="btn" id="btnMagClose">Fermer le mode magasin</button>
     <div class="hint">Les pièces ne se modifient pas ici. Le magasinier marque « sortie du stock » quand la pièce
-    est retirée dans le système de stock ; le responsable confirme la sortie avec « Jamal : Oui / Non ».</div>
+    est retirée dans le système de stock ; le responsable valide la pièce (« Jamal : Validé / Non validé »).</div>
     <div class="hint" id="magVer" style="margin-top:8px"></div>
   </div>
 </section>
@@ -1573,7 +1573,7 @@ const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakar
   "Ayoub","Kamal","Jaouad","Anas"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "35";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "36";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -2169,10 +2169,10 @@ function renderPdrFiche(){
       '<button class="del" title="Supprimer">×</button></div>' +
       '<div class="plrow"><span>' + esc(p.ref || "sans référence") + '</span><span>× ' + (+p.qte || 1) + '</span></div>' +
       (vu ? '<div class="plrow"><span>Vu par Jaouad</span><span>' + esc(vu) + '</span></div>' : '') +
-      (p.valJamal ? '<div class="plrow"><span>Validé Jamal</span><span>' + esc(p.valJamal) +
+      (p.valJamal ? '<div class="plrow"><span>Jamal</span><span>' + esc(p.valJamal) +
         (p.valJamalAt ? ' · ' + esc(isoToFR(String(p.valJamalAt).slice(0, 10))) : '') + '</span></div>' : '') +
       (RESP ? '<div class="row" style="margin-top:8px">' +
-        '<button type="button" class="btn sm" data-jamal="1">Jamal : ' + esc(p.valJamal || "à dire") + '</button>' +
+        '<button type="button" class="btn sm" data-jamal="1">Jamal : ' + (p.valJamal === "Oui" ? "Validé" : (p.valJamal === "Non" ? "Non validé" : "à valider")) + '</button>' +
         '<button type="button" class="btn sm" data-vu="1">' + (vu ? 'Vu par Jaouad' : 'Marquer vu par Jaouad') + '</button>' +
         '</div>' : '');
     const bj = d.querySelector("[data-jamal]");
@@ -4240,7 +4240,7 @@ function pdrLignesExport(EXP){
 }
 function validationsLignes(EXP){
   const head = ["Date (ISO)","Date","N° fiche","Poste","Type de fiche","Désignation","Référence","Quantité",
-                "Technicien(s)","Jamal : Oui / Non","Date Jamal","Jaouad : sortie du stock","Date Jaouad"];
+                "Technicien(s)","Jamal : Validé / Non validé","Date Jamal","Jaouad : sortie du stock","Date Jaouad"];
   const rows = [];
   const dFR = v => v ? isoToFR(String(v).slice(0, 10)) : "";
   EXP.forEach(f => {
@@ -4248,7 +4248,7 @@ function validationsLignes(EXP){
       const v = pdrValid(cle, p);
       rows.push([f.date || "", isoToFR(f.date), f.id, f.poste, type, p.des || "", p.ref || "",
                  (p.qte === "" || p.qte == null) ? 0 : (+p.qte || 0), techs,
-                 v.jamal || "", dFR(v.jamalAt), v.jaouad === "Oui" ? "Oui" : "", dFR(v.jaouadAt)]);
+                 v.jamal === 'Oui' ? 'Validé' : (v.jamal === 'Non' ? 'Non validé' : ''), dFR(v.jamalAt), v.jaouad === "Oui" ? "Oui" : "", dFR(v.jaouadAt)]);
     };
     (f.entries || []).forEach((e, i) => ((e && e.pdr) || []).forEach((p2, k) =>
       pousser(p2, f.id + "|a" + i + "|" + k, "Arrêt", techTxt(fTechs(e)))));
@@ -5596,17 +5596,23 @@ function renderMag(){
         (l.poste ? esc(l.poste) + ' · ' : '') + esc(techTxt(l.techs)) + ' · ' + esc(l.f.id || "") + '</div>' +
       ((RESP || MAG)
         ? '<div class="row" style="margin-top:10px">' +
-            (RESP ? '<button type="button" class="btn sm" data-jamal="' + idx + '">Jamal : ' + esc(l.v.jamal || "à dire") + '</button>' : '') +
+            (RESP ? '<button type="button" class="btn sm" data-jamal="' + idx + '">Jamal : ' + (l.v.jamal === "Oui" ? "Validé" : (l.v.jamal === "Non" ? "Non validé" : "à valider")) + '</button>' : '') +
             '<button type="button" class="btn sm" data-jaouad="' + idx + '">Jaouad : ' + (l.v.jaouad === "Oui" ? "sortie du stock" : "pas encore sortie") + '</button>' +
           '</div>' +
           '<div class="ms">' + (dJ ? 'Jamal ' + esc(dJ) : '') + (dJ && dQ ? ' · ' : '') + (dQ ? 'Jaouad ' + esc(dQ) : '') + '</div>'
         : (l.v.jamal || l.v.jaouad
-            ? '<div class="ms">' + (l.v.jamal ? 'Jamal : ' + esc(l.v.jamal) + (dJ ? ' · ' + esc(dJ) : '') : '') +
+            ? '<div class="ms">' + (l.v.jamal ? 'Jamal : ' + esc(l.v.jamal === 'Oui' ? 'Validé' : (l.v.jamal === 'Non' ? 'Non validé' : l.v.jamal)) + (dJ ? ' · ' + esc(dJ) : '') : '') +
               (l.v.jaouad ? ' · Jaouad : sortie du stock' + (dQ ? ' · ' + esc(dQ) : '') : '') + '</div>'
             : '')) +
       '</div>');
   });
+  if(!RESP && MAG){
+    html.push('<button type="button" class="btn" id="btnMagResp" style="margin-top:10px">Valider la pièce montée (code du responsable)</button>' +
+      '<div class="hint">Le magasinier marque la sortie du stock. Pour dire si la pièce a été montée sur la machine, ouvrez le mode responsable : le bouton apparaîtra ici.</div>');
+  }
   $("magListe").innerHTML = html.join("");
+  const br = $("btnMagResp");
+  if(br) br.onclick = () => openCode();
   /* un appui : Jamal dit oui ou non, Jaouad valide ou non */
   $("magListe").querySelectorAll("[data-jamal]").forEach(b => b.onclick = () => {
     const l = L[+b.dataset.jamal];
@@ -5790,10 +5796,10 @@ function renderPdr(){
       '<button type="button" data-p="' + i + '">+</button>' +
       '<button type="button" class="z" data-z="' + i + '">0</button></div></div>' +
       (manqueQte(p) ? '<div class="perr">Quantité obligatoire : indiquez un nombre, ou 0 si aucune pièce n\'est sortie.</div>' : '') +
-      (p.valJamal ? '<div class="plrow"><span>Validé Jamal</span><span>' + esc(p.valJamal) +
+      (p.valJamal ? '<div class="plrow"><span>Jamal</span><span>' + esc(p.valJamal) +
         (p.valJamalAt ? ' · ' + esc(isoToFR(String(p.valJamalAt).slice(0, 10))) : '') + '</span></div>' : '') +
       (RESP ? '<div class="row" style="margin-top:8px">' +
-        '<button type="button" class="btn sm" data-jamal="' + i + '">Jamal : ' + esc(p.valJamal || "à dire") + '</button>' +
+        '<button type="button" class="btn sm" data-jamal="' + i + '">Jamal : ' + (p.valJamal === "Oui" ? "Validé" : (p.valJamal === "Non" ? "Non validé" : "à valider")) + '</button>' +
         '<button type="button" class="btn sm" data-vu="' + i + '">' + (p.valide ? 'Vu par Jaouad' : 'Marquer vu par Jaouad') + '</button>' +
         '</div>' : '') +
       (withBon ? '<div class="pl">N° bon de sortie magasin</div>' +
