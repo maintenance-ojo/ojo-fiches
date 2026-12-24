@@ -1641,7 +1641,7 @@ const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakar
   "Ayoub","Kamal","Jaouad","Anas"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "47";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "48";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -2614,7 +2614,8 @@ async function toJpeg(dataURL, maxPx, whiteBg, quality){
    FICHE DE POSTE -> PDF
    ============================================================ */
 function photosOf(o){
-  const a = (o && o.photos && o.photos.length) ? o.photos : (o && o.photo ? [o.photo] : []);
+  const a = (o && o.photos && o.photos.length) ? o.photos
+          : ((o && o.ph && o.ph.length) ? o.ph : (o && o.photo ? [o.photo] : []));
   const out = [];
   a.forEach(x => {
     const d = (typeof x === "string" && x.indexOf("data:") === 0) ? x : PHOTOS[x];
@@ -3890,6 +3891,28 @@ async function photosAfficher(f){
     return;
   }
   if(!photos.length){ foot.textContent = "Aucune photo sur le service pour cette fiche."; return; }
+  /* les photos entrent dans la fiche : l'aperçu et le PDF les prennent ici */
+  photos.forEach(p => { PHOTOS[p.id] = photoDataUrl(p); });
+  let attache = false;
+  const aDesIds = (f.entries || []).some(e => (e.ph || []).length) || (f.travaux || []).some(t => (t.ph || []).length);
+  if(!aDesIds){
+    /* fiches publiées avant cette version : les photos n'ont pas d'identifiant dans la fiche.
+       On les rattache dans l'ordre des arrêts, sans jamais modifier la fiche d'origine. */
+    let k = 0;
+    (f.entries || []).forEach(e => {
+      const n = Math.min(+e.nph || 0, photos.length - k);
+      if(n > 0 && !(e.ph || []).length){ e.ph = []; for(let i = 0; i < n; i++) e.ph.push(photos[k++].id); attache = true; }
+    });
+    (f.travaux || []).forEach(t => {
+      const n = Math.min(+t.nph || 0, photos.length - k);
+      if(n > 0 && !(t.ph || []).length){ t.ph = []; for(let i = 0; i < n; i++) t.ph.push(photos[k++].id); attache = true; }
+    });
+  }
+  /* les fonctions d'affichage lisent photos / ph selon la source */
+  if(screen === "preview" && FICHE_VUE === f){
+    try{ $("paper").innerHTML = ficheHTML(f); }catch(e){}
+    try{ preparePdf(f); }catch(e){}
+  }
   foot.textContent = photos.length + " photo(s). Touchez une photo pour la voir en grand, ou téléchargez-la.";
   photos.forEach((p, i) => {
     const d = document.createElement("div");
@@ -3907,8 +3930,10 @@ async function photosAfficher(f){
     grid.appendChild(d);
   });
 }
+let FICHE_VUE = null;      /* la fiche affichée dans l'aperçu (pour y ajouter les photos du service) */
 function renderPreview(f, from){
   previewFrom = from || "save";
+  FICHE_VUE = f || null;
   if($("previewImp")){
     if(f && f.imp){
       const np = (f.entries || []).reduce((a, e) => a + (+e.nph || 0), 0);
@@ -7498,6 +7523,7 @@ function pubE(e){
            pdr:pubPdr(e),
            obs:String(e.obs || "").slice(0, 300),
            nph:((e.photos || []).length),
+           ph:((e.photos || []).filter(isPhotoId).slice(0, 8)),
            techs:fTechs(e).slice() };
 }
 function pubFiche(f){
@@ -7509,7 +7535,7 @@ function pubFiche(f){
            travaux:(f.travaux || []).map(t => ({ tache:String(t.tache || "").slice(0, 120),
              duree:(+t.duree || 0), machine:(t.machine || f.travMachine || ""),
              remarque:String(t.remarque || "").slice(0, 300), techs:fTechs(t).slice(),
-             nph:((t.photos || []).length) })) };
+             nph:((t.photos || []).length), ph:((t.photos || []).filter(isPhotoId).slice(0, 8)) })) };
 }
 function pubSnapshot(){
   /* une fiche recue d'un autre telephone ne se republie jamais depuis cet appareil */
