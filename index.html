@@ -1505,7 +1505,7 @@ const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakar
   "Ayoub","Kamal","Jaouad","Anas"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "26";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "27";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -2109,7 +2109,13 @@ function renderFiche(){
   if($("btnTravMach")){
     $("btnTravMach").hidden = !off;
     $("btnTravMach").innerHTML = 'Machine : <b>' + esc(F.travMachine || "à choisir") + '</b><span class="arw">&#8250;</span>';
-    $("btnTravMach").onclick = () => { TRAV_MACH = true; go("machine"); };
+    $("btnTravMach").onclick = () => {
+      TRAV_MACH = true;
+      if(!MACH_LIGNE) MACH_LIGNE = SET.ligne || "Ligne 1";
+      cur = null;
+      renderMachineSel();
+      go("machine");
+    };
   }
   /* tableau récapitulatif : une ligne par arrêt, la validation visible */
   const tt = $("entTable");
@@ -2894,18 +2900,23 @@ $("btnSaveNewMach").onclick = () => {
   $("newMachBox").hidden = true;
   pickMachine(nom);
 };
+/* la ligne choisie : celle de l'arret en cours, ou celle gardee pour les travaux
+   (Ligne OFF / CF : il n'y a pas d'arret, donc pas de « cur ») */
+let MACH_LIGNE = "";
+function machLigne(){ return cur ? (cur.ligne || "") : (MACH_LIGNE || ""); }
+function setMachLigne(v){ if(cur) cur.ligne = v; else MACH_LIGNE = v; }
 function renderMachineSel(){
   if($("lineSec")) $("lineSec").hidden = false;
-  const on = !!(cur && cur.ligne);
+  const L = machLigne();
+  const on = !!L;
   $("machineBlock").hidden = !on;
   $("lineHint").hidden = on;
-  document.querySelectorAll("[data-ligne]").forEach(b => b.classList.toggle("sel", cur && b.dataset.ligne === cur.ligne));
+  document.querySelectorAll("[data-ligne]").forEach(b => b.classList.toggle("sel", b.dataset.ligne === L));
 }
 document.querySelectorAll("[data-ligne]").forEach(b => {
   b.onclick = () => {
-    if(!cur) return;
-    cur.ligne = b.dataset.ligne;
-    SET.ligne = cur.ligne; lsSet(K_SET, SET);
+    setMachLigne(b.dataset.ligne);
+    SET.ligne = b.dataset.ligne; lsSet(K_SET, SET);
     renderMachineSel();
   };
 });
@@ -2913,7 +2924,8 @@ document.querySelectorAll("[data-ligne]").forEach(b => {
 function addEntry(){
   if(!F) return;
   EDIT = -1;
-  cur = { debut:"", fin:"", duree:null, ligne:SET.ligne || "", machine:null, panne:null,
+  MACH_LIGNE = SET.ligne || MACH_LIGNE || "Ligne 1";
+  cur = { debut:"", fin:"", duree:null, ligne:SET.ligne || MACH_LIGNE || "", machine:null, panne:null,
           panneNouvelle:false, travail:"", pieces:"", pdr:[], type:"Corrective", prio:"Moyenne",
           cause:"", action:"", rep:"Non", remise:"Oui", essai:"Conforme", obs:"", photos:[],
           techs:(F ? fTechs(F).slice() : []) };
