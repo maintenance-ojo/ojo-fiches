@@ -1,7 +1,7 @@
 /* Service worker — Fiche de poste OJO Industriel Settat
    Réseau d'abord pour la page : une nouvelle version arrive dès qu'il y a du réseau.
    Cache ensuite : le technicien travaille sans connexion après la première ouverture. */
-const VERSION = "ojo-v31";
+const VERSION = "ojo-v32";
 const CACHE = "ojo-fiches-" + VERSION;
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icone-192.png", "./icone-512.png"];
 
