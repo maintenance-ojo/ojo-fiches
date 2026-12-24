@@ -4845,7 +4845,9 @@ function openTravail(){
   if($("travMachBox")) $("travMachBox").hidden = !avecMachine;
   if(avecMachine){
     remplirMachinesTrav();
-    const voulue = (t && t.machine) || machineDuLabel(tsel) || (F && F.travMachine) || "";
+    /* la tâche dit sa machine (« Palettiseur : … ») : elle passe avant une machine
+       recopiée par erreur d'une autre ligne */
+    const voulue = machineDuLabel(tsel) || (t && t.machine) || (F && F.travMachine) || "";
     if($("tMachSel") && voulue) $("tMachSel").value = voulue;
   }
   $("tDeb").value = t ? (t.debut || "") : "";
