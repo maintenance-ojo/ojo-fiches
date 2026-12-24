@@ -430,6 +430,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div class="h">Responsable</div>
     <button class="btn" id="btnResp">Mode responsable<span class="arw">&#8250;</span></button>
     <button class="btn" id="btnDash" style="margin-top:8px" hidden>Tableau de bord<span class="arw">&#8250;</span></button>
+    <div class="hint" id="newFiches" hidden style="margin-top:6px; font-weight:700; color:#0f4d33"></div>
     <div class="hint">Supprimer une fiche, une photo ou une tâche de la liste demande le code du responsable.
     Chaque téléphone publie ses fiches ; le tableau de bord additionne celles de toute l'équipe.</div>
   </div>
@@ -896,6 +897,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   <div class="sec">
     <div class="h">Machines</div>
     <div class="hint" id="parMachHint"></div>
+    <div id="parMachListe" style="margin-top:10px"></div>
     <button class="btn" id="btnParMach" style="margin-top:10px">Ajouter une machine<span class="arw">&#8250;</span></button>
     <div id="parMachBox" hidden style="margin-top:12px; border-top:1px solid var(--bord); padding-top:12px">
       <label class="lb" for="parMachNom">Nom de la machine</label>
@@ -1117,6 +1119,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div class="h">Postes en double</div>
     <div id="dashDoubles"></div>
   </div>
+  <div class="hint" id="dashNouvelles" hidden style="font-weight:700; color:#0f4d33; margin-bottom:10px"></div>
   <div class="hint" id="dashFoot"></div>
 </section>
 
@@ -1633,7 +1636,7 @@ const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakar
   "Ayoub","Kamal","Jaouad","Anas"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "44";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "45";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -5208,8 +5211,46 @@ function majGuideMag(){
   const on = (typeof MAG !== "undefined") && MAG;
   ["btnGuideMag", "btnGuideMagDl"].forEach(id => { const e = $(id); if(e) e.hidden = !on; });
 }
+/* ---------- nouvelles fiches depuis la derniere lecture du responsable ---------- */
+const K_VU_FICHES = "ojo.vu.fiches.v1";
+let NOUVELLES = 0;
+function nouvellesFiches(fichiers){
+  const vu = lsGet(K_VU_FICHES, "");
+  const moi = (typeof pubDev === "function") ? pubDev() : "";
+  let n = 0;
+  Object.keys(fichiers || {}).forEach(nom => {
+    ((fichiers[nom] && fichiers[nom].fiches) || []).forEach(f => {
+      const t = String((f && (f.envoye || f.cree)) || "");
+      if(!t) return;
+      if(vu && t <= vu) return;
+      if(moi && (f.dev || "") === moi) return;      /* ses propres fiches */
+      n++;
+    });
+  });
+  return n;
+}
+function renderNouvelles(){
+  const h = $("newFiches");
+  if(h){
+    h.hidden = !RESP;
+    h.textContent = NOUVELLES
+      ? (NOUVELLES + " nouvelle(s) fiche(s) depuis votre dernière lecture")
+      : "Aucune nouvelle fiche depuis votre dernière lecture.";
+  }
+  const d = $("dashNouvelles");
+  if(d){
+    d.hidden = !RESP || !NOUVELLES;
+    d.textContent = NOUVELLES ? (NOUVELLES + " nouvelle(s) fiche(s) depuis votre dernière lecture") : "";
+  }
+}
+function majNouvelles(fichiers){
+  if(!RESP) { NOUVELLES = 0; renderNouvelles(); return; }
+  NOUVELLES = nouvellesFiches(fichiers || API_CACHE.fichiers || {});
+  renderNouvelles();
+}
 function updateRespChip(){
   const c = $("respChip"); if(c) c.hidden = !RESP;
+  renderNouvelles();
   const d = $("btnDash"); if(d) d.hidden = !RESP;   /* tableau de bord : responsable seulement */
   const p = $("btnParOuvrir"); if(p) p.hidden = !(RESP && apiActif());   /* paramètres : responsable, par le service */
 }
@@ -5438,7 +5479,36 @@ async function parEnregistrer(){
 function parMachines(){
   const h = $("parMachHint"); if(!h) return;
   const toutes = MACHINES_MAIN.concat(MACHINES_OTHER, MACH);
-  h.textContent = "Les machines de la liste (" + toutes.length + ") plus celles ajoutées ici. Une machine ajoutée arrive sur tous les téléphones.";
+  h.textContent = "Les machines de la liste (" + toutes.length + ") plus celles ajoutées ici. Une machine ajoutée arrive sur tous les téléphones ; une machine retirée disparaît des autres téléphones.";
+  const box = $("parMachListe");
+  if(!box) return;
+  box.innerHTML = "";
+  if(!MACH.length){ box.innerHTML = '<div class="hint">Aucune machine ajoutée pour le moment.</div>'; return; }
+  MACH.forEach(m => {
+    const d = document.createElement("div");
+    d.className = "btn";
+    d.style.cssText = "display:flex; align-items:center; justify-content:space-between; min-height:auto; padding:10px 14px; margin-bottom:8px";
+    const nom = document.createElement("span");
+    nom.textContent = m;
+    nom.style.fontWeight = "700";
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "btn sm"; b.textContent = "Retirer";
+    b.onclick = () => parMachRetirer(m);
+    d.appendChild(nom); d.appendChild(b);
+    box.appendChild(d);
+  });
+}
+async function parMachRetirer(m){
+  if(!confirm("Retirer « " + m + " » de la liste des machines ?\nElle disparaîtra des autres téléphones à leur prochaine ouverture.")) return;
+  const i = MACH.indexOf(m);
+  if(i < 0) return;
+  MACH.splice(i, 1);
+  lsSet(K_MACH, MACH);
+  renderMachines(); parMachines();
+  try{
+    await apiFetch("/v1/config", { method:"POST", body:JSON.stringify({ v:1, config:{ machines:MACH } }) });
+    toast("Machine retirée pour toute l'équipe.");
+  }catch(e){ toast("Machine retirée sur ce téléphone. Le partage repartira plus tard."); }
 }
 async function parMachAjouter(){
   const v = $("parMachNom").value.trim();
@@ -6606,6 +6676,7 @@ function dashRender(){
 }
 $("btnDash").onclick = async () => {
   if(!RESP){ toast("Tableau de bord : mode responsable seulement."); return; }
+  lsSet(K_VU_FICHES, new Date().toISOString());   /* vu : le compteur repartira de maintenant */
   segSet("dashPer", String(DASH_PER));
   dashRender();                 /* tout de suite, avec ce que ce telephone connait */
   go("dash");
@@ -7666,6 +7737,7 @@ async function pubCharger(silencieux, force){
   PUB_LECT = true;
   await apiValSync();            /* validations du magasin et du responsable */
   const liste = await pubListerFiches();
+  if(RESP && apiActif()) majNouvelles(API_CACHE.fichiers);
   const noms = liste.ok ? liste.noms : null;
   if(noms){
     const fichiers = {};
@@ -7857,6 +7929,36 @@ function supprCle(f){
   if(!f) return "";
   return f.imp ? impCle(f) : ((f.dev || (typeof pubDev === "function" ? pubDev() : "x")) + "|" + (f.id || ""));
 }
+/* le journal part au service : le responsable voit les retraits de tous les telephones */
+async function journalEnvoyer(entrees){
+  if(typeof apiActif !== "function" || !apiActif() || !API.code) return;
+  if(!Array.isArray(entrees) || !entrees.length) return;
+  try{ await apiFetch("/v1/journal", { method:"POST", body:JSON.stringify({ v:1, entrees:entrees }) }); }catch(e){}
+}
+async function journalCharger(){
+  if(!apiActif() || !API.code || !RESP) return;
+  try{
+    const r = await apiFetch("/v1/journal");
+    const srv = (r && r.entrees) || [];
+    const parEvt = {};
+    SUPPR.forEach(e => { parEvt[String(e.cle) + "|" + String(e.at || "")] = e; });
+    let change = false;
+    srv.forEach(e => {
+      if(!e || !e.cle) return;
+      const k = String(e.cle) + "|" + String(e.at || "");
+      const loc = parEvt[k];
+      if(!loc){ SUPPR.push(e); change = true; }
+      else if(e.remis && !loc.remis){ loc.remis = e.remis; loc.remisAt = e.remisAt || e.remis; loc.remisBy = e.remisBy || ""; change = true; }
+    });
+    if(change){
+      SUPPR.sort((x, y) => String(x.at).localeCompare(String(y.at)));
+      if(SUPPR.length > 500) SUPPR = SUPPR.slice(-500);
+      lsSet(K_SUPPR, SUPPR);
+      if(screen === "journal") renderJournal();
+      if($("jrnShort")) $("jrnShort").textContent = SUPPR.length ? SUPPR.length : "";
+    }
+  }catch(e){}
+}
 function supprLog(f, quoi){
   if(!f || !f.id) return null;
   const e = { at:new Date().toISOString(), by:(MOI && MOI.nom) || "",
@@ -7870,6 +7972,7 @@ function supprLog(f, quoi){
   SUPPR.push(e);
   if(SUPPR.length > 500) SUPPR = SUPPR.slice(-500);
   lsSet(K_SUPPR, SUPPR);
+  journalEnvoyer([e]);
   return e;
 }
 function supprRemis(cle){
@@ -7879,6 +7982,7 @@ function supprRemis(cle){
       SUPPR[i].remisAt = SUPPR[i].remis;
       SUPPR[i].remisBy = (MOI && MOI.nom) || "";
       lsSet(K_SUPPR, SUPPR);
+      journalEnvoyer([SUPPR[i]]);
       return SUPPR[i];
     }
   }
@@ -7978,6 +8082,7 @@ function openJournal(){
   if(!RESP){ toast("Journal des suppressions : réservé au responsable."); return; }
   renderJournal();
   go("journal");
+  journalCharger().then(() => { if(screen === "journal") renderJournal(); });
 }
 function estCache(f){ return !!(f && f.imp && HIDE.indexOf(impCle(f)) >= 0); }
 function clePubliee(f){ return (((f && f.dev) ? f.dev : "x") + "|" + ((f && f.id) ? f.id : "")); }
