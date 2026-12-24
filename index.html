@@ -421,6 +421,8 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <button class="btn" id="btnAide">Aide et diagnostic<span class="arw">&#8250;</span></button>
     <a class="btn" id="btnGuide" href="./Guide_technicien_OJO.pdf" target="_blank" rel="noopener" style="margin-top:8px">Guide du technicien (PDF)<span class="arw">&#8250;</span></a>
     <a class="btn" id="btnGuideDl" href="./Guide_technicien_OJO.pdf" download="Guide_technicien_OJO.pdf" style="margin-top:8px">Télécharger le guide (PDF)<span class="arw">&#8250;</span></a>
+    <a class="btn" id="btnGuideMag" href="./Guide_magasin_OJO.pdf" target="_blank" rel="noopener" style="margin-top:8px" hidden>Guide du magasin (PDF)<span class="arw">&#8250;</span></a>
+    <a class="btn" id="btnGuideMagDl" href="./Guide_magasin_OJO.pdf" download="Guide_magasin_OJO.pdf" style="margin-top:8px" hidden>Télécharger le guide du magasin<span class="arw">&#8250;</span></a>
     <div class="hint">Le guide s'ouvre dans le téléphone, même sans Internet après la première ouverture.</div>
   </div>
 
@@ -1015,6 +1017,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <button class="btn" id="btnCodeLock" style="margin-top:10px" hidden>Refermer le mode responsable</button>
     <button class="btn" id="btnParOuvrir" style="margin-top:10px" hidden>Paramètres de l'équipe<span class="arw">&#8250;</span></button>
     <a class="btn" id="btnGuideResp" href="./Guide_technicien_OJO.pdf" target="_blank" rel="noopener" style="margin-top:10px">Guide du technicien (PDF)<span class="arw">&#8250;</span></a>
+    <a class="btn" id="btnGuideMagResp" href="./Guide_magasin_OJO.pdf" target="_blank" rel="noopener" style="margin-top:8px">Guide du magasin (PDF)<span class="arw">&#8250;</span></a>
     <div class="hint" id="codeFoot" style="margin-top:12px"></div>
 
     <div id="magSet" hidden style="margin-top:20px; border-top:1px solid var(--bord); padding-top:14px">
@@ -1032,6 +1035,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   <div class="sec">
     <div class="h">PDR sortis du magasin</div>
     <div class="hint" id="magEtat" style="margin-bottom:10px">—</div>
+    <div class="hint" id="magRoleHint" style="margin-bottom:10px; border-left:4px solid #0f4d33; padding-left:10px">Ce code ouvre seulement le magasin : il ne sert pas à remplir une fiche. Les fiches viennent des techniciens.</div>
     <div class="seg c3" id="magPer" style="margin-bottom:10px">
       <button type="button" data-v="7">7 jours</button>
       <button type="button" data-v="30">30 jours</button>
@@ -1629,7 +1633,7 @@ const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakar
   "Ayoub","Kamal","Jaouad","Anas"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "42";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "43";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -4806,9 +4810,7 @@ function renderMoi(){
   intro.textContent = MOI && MOI.nom
     ? "Ce téléphone est au nom de " + MOI.nom + ". Entrez le code du technicien qui va l'utiliser pour changer de nom."
     : "Entrez votre code personnel. Il vous est donné par le responsable maintenance. Il reste dans ce téléphone et il écrit votre nom sur les fiches. Le responsable maintenance peut aussi entrer son propre code.";
-  foot.innerHTML = MOI && MOI.nom
-    ? "Le changement est enregistré dans le diagnostic."
-    : "Code perdu : demandez-le au responsable maintenance.";
+  foot.textContent = (MOI && MOI.nom) ? "" : "Code perdu : demandez-le au responsable maintenance.";
   $("moiErr").textContent = "";
   $("moiCode").value = "";
   /* un code magasin contient des lettres : le clavier doit les donner */
@@ -5201,6 +5203,10 @@ function renderCode(){
       });
     }
   }
+}
+function majGuideMag(){
+  const on = (typeof MAG !== "undefined") && MAG;
+  ["btnGuideMag", "btnGuideMagDl"].forEach(id => { const e = $(id); if(e) e.hidden = !on; });
 }
 function updateRespChip(){
   const c = $("respChip"); if(c) c.hidden = !RESP;
@@ -5836,6 +5842,7 @@ async function magEnregistrer(){
 }
 function openMag(){
   MAG = true;
+  majGuideMag();
   setStack(["home", "mag"], "mag");
   renderMag();
   magCharger().then(renderMag);
@@ -5938,6 +5945,7 @@ function renderMag(){
   const qte = L.reduce((a, l) => a + (+l.qte || 0), 0);
   const nValJ = L.filter(l => l.v.jamal === "Oui").length;
   const nValQ = L.filter(l => l.v.jaouad === "Oui").length;
+  majGuideMag();
   if($("magVer")) $("magVer").textContent = "Application version " + APP_VER + (apiActif() ? " · registre lu depuis le service" : " · registre des fiches de ce téléphone.");
   if($("magEtat")) $("magEtat").textContent = L.length
     ? (L.length + " ligne(s) · " + qte + " pièce(s) sortie(s) · Jamal : " + nValJ + " validée(s) · Jaouad : " + nValQ + " validée(s)")
@@ -6056,7 +6064,7 @@ function magXlsx(){
 }
 $("btnMagCsv").onclick = magExportCsv;
 $("btnMagRefresh").onclick = () => { MAG_LIGNES = null; magCharger().then(renderMag); };
-$("btnMagClose").onclick = () => { MAG = false; setStack(["home"], "home"); toast("Mode magasin refermé."); };
+$("btnMagClose").onclick = () => { MAG = false; majGuideMag(); setStack(["home"], "home"); toast("Mode magasin refermé."); };
 $("btnMagSave").onclick = magEnregistrer;
 
 /* ============================================================
