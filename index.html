@@ -776,7 +776,9 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   <input type="text" id="tacheSearch" placeholder="Rechercher une tâche" autocomplete="off">
   <div class="sec" id="tacheListSec" style="margin-top:14px">
     <div class="h">Travaux possibles <span id="tacheLigneNom"></span> <span id="tacheCount"></span></div>
+    <div class="hint" id="tacheMachHint" hidden style="margin-bottom:8px"></div>
     <div id="tacheList"></div>
+    <button class="btn sm wide" id="btnTacheTout" hidden style="margin-top:10px"></button>
   </div>
   <button class="btn" id="btnManage">Gérer la liste</button>
   <div class="sec" id="tacheJrnSec" hidden style="margin-top:14px">
@@ -1752,7 +1754,7 @@ function refusHorsPoste(pb, quoi){
   return false;
 }
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "56";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "57";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -4759,6 +4761,16 @@ function tachesInit(){
 }
 let TACHES_L = tachesInit();
 let TACHES_LIGNE = "";           /* "" tant qu'on ne sait pas sur quelle ligne il est */
+let TACHES_MACH = "";            /* machine choisie dans l'arrêt : "" = toute la liste */
+/* la machine qui cadre la fiche en cours : celle de l'arrêt, ou celle du travail CIP */
+function contexteTaches(){
+  if(!F) return "";
+  const mode = (F.mode || "arret");
+  const m = String((mode === "arret") ? (F.machine || "") : (F.travMachine || "")).trim();
+  if(!m) return "";
+  const trouve = machinesToutes().filter(x => x.toLowerCase() === m.toLowerCase())[0];
+  return trouve || m;
+}
 let TACHES = [];                 /* la liste de la ligne choisie */
 function tachesSauver(){ lsSet(K_TACHES, TACHES_L); lsSet(K_TACHES_OK, TACHES_OK); }
 function setLigneTaches(l){
@@ -4794,6 +4806,7 @@ function openTaches(){
   manage = false;
   const L = ligneActiveTaches();
   if(L) setLigneTaches(L);
+  TACHES_MACH = contexteTaches();
   renderTaches();
   go("taches");
   tachesLire();
@@ -4841,7 +4854,7 @@ function renderTacheJrn(){
   L.slice(0, 60).forEach(e => {
     const d = document.createElement("div");
     d.className = "rec";
-    const qui = esc(nomAff(e.by) || e.by || "—");
+    const qui = esc(nomAff(e.by) || e.by || (e.via === "nettoyage" ? "Nettoyage à distance" : "—"));
     const ou = esc(e.ligne || "");
     const quoi = (e.quoi === "supprime")
       ? ('a supprimé « ' + esc(e.avant || "") + ' »')
@@ -4882,14 +4895,29 @@ function renderTaches(){
     if(RESP && manage && on) renderTacheJrn();
   }
   if($("tacheLigneNom")) $("tacheLigneNom").textContent = on ? ("— " + TACHES_LIGNE) : "";
-  $("tacheCount").textContent = on ? (TACHES.length + " tâche(s)") : "";
+  const mach = TACHES_MACH;
+  const base = mach ? TACHES.filter(t => (machineDuLabel(t) || "") === mach) : TACHES;
   const q = tacheQuery.trim().toLowerCase();
-  const list = q ? TACHES.filter(t => t.toLowerCase().includes(q)) : TACHES;
+  const list = q ? base.filter(t => t.toLowerCase().includes(q)) : base;
+  $("tacheCount").textContent = on ? (list.length + " tâche(s)") : "";
+  if($("tacheMachHint")){
+    $("tacheMachHint").hidden = !(on && mach);
+    $("tacheMachHint").innerHTML = mach
+      ? ("Machine de la fiche : <b>" + esc(mach) + "</b>. Seuls les travaux de cette machine s'affichent.")
+      : "";
+  }
+  if($("btnTacheTout")){
+    const ctx = contexteTaches();
+    $("btnTacheTout").hidden = !(on && (mach || ctx) && TACHES.length);
+    $("btnTacheTout").textContent = mach
+      ? ("Voir tous les travaux (" + TACHES.length + ")")
+      : ("Revenir aux travaux de " + ctx);
+  }
   const host = $("tacheList");
   host.innerHTML = "";
   if(!on) return;
   if(!list.length){
-    host.innerHTML = '<div class="empty">Aucune tâche.</div>';
+    host.innerHTML = '<div class="empty">Aucune tâche' + (mach ? (" pour " + esc(mach)) : "") + '.</div>';
     return;
   }
   list.forEach(t => {
@@ -4978,6 +5006,11 @@ document.querySelectorAll("#tacheLigneSel button").forEach(b => {
 });
 $("tacheSearch").addEventListener("input", e => { tacheQuery = e.target.value; renderTaches(); });
 $("btnManage").onclick = () => { manage = !manage; renderTaches(); if(manage) tacheJrnCharger(); };
+if($("btnTacheTout")) $("btnTacheTout").onclick = () => {
+  TACHES_MACH = TACHES_MACH ? "" : contexteTaches();
+  renderTaches();
+  const h = $("tacheListSec"); if(h && h.scrollIntoView) h.scrollIntoView({ block:"start" });
+};
 if($("btnTacheJrnReload")) $("btnTacheJrnReload").onclick = () => {
   tacheJrnCharger().then(() => { renderTacheJrn(); toast("Journal relu."); });
 };
@@ -5130,6 +5163,8 @@ function saveTravail(){
   else if(mSel) t.machine = mSel;
   else if((F && (F.mode || "arret") !== "arret") && F.travMachine) t.machine = F.travMachine;
   else if(TEDIT >= 0 && F.travaux[TEDIT] && F.travaux[TEDIT].machine) t.machine = F.travaux[TEDIT].machine;
+  /* arrêt : la machine du travail libre est celle choisie pour la fiche */
+  if(!t.machine && F && (F.mode || "arret") === "arret" && F.machine) t.machine = F.machine;
   if(TEDIT >= 0){
     const o = F.travaux[TEDIT] || {};
     const d = [];
