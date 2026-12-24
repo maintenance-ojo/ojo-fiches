@@ -1136,6 +1136,11 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   <div id="previewLock" class="warnline" hidden></div>
   <div id="previewImp" class="warnline" hidden style="background:#f4f6f4; border-color:#cfdcd4; color:#20452f"></div>
   <div id="paper"></div>
+  <div class="sec" id="previewPhotos" hidden>
+    <div class="h">Photos de la fiche</div>
+    <div id="phGrid" style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px"></div>
+    <div class="hint" id="phFoot"></div>
+  </div>
   <div class="sec" style="margin-top:12px">
     <button class="btn primary" id="btnPdf">Envoyer le PDF</button>
     <div class="hint" id="pdfState"></div>
@@ -1636,7 +1641,7 @@ const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakar
   "Ayoub","Kamal","Jaouad","Anas"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "45";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "46";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -3837,6 +3842,71 @@ async function preparePdf(f){
     return PDF_READY;
   }catch(e){ PDF_READY = null; return null; }
 }
+/* ---------- photos d'une fiche, lues depuis le service (responsable) ---------- */
+function photoDataUrl(p){ return "data:" + (p.mime || "image/jpeg") + ";base64," + p.data; }
+function photoTelecharger(p, nom){
+  try{
+    const bin = atob(String(p.data || ""));
+    const bytes = new Uint8Array(bin.length);
+    for(let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    downloadBlob(bytes, nom, p.mime || "image/jpeg");
+    toast("Photo téléchargée.");
+  }catch(e){ toast("Téléchargement impossible."); }
+}
+function photoGrand(src, nom){
+  const d = document.createElement("div");
+  d.style.cssText = "position:fixed; inset:0; background:rgba(0,0,0,.92); z-index:9999; display:flex; align-items:center; justify-content:center; padding:12px";
+  const img = document.createElement("img");
+  img.src = src;
+  img.style.cssText = "max-width:100%; max-height:82%; border-radius:4px";
+  const bar = document.createElement("div");
+  bar.style.cssText = "position:absolute; bottom:16px; left:0; right:0; display:flex; gap:10px; justify-content:center";
+  const bDl = document.createElement("button");
+  bDl.type = "button"; bDl.className = "btn sm"; bDl.textContent = "Télécharger";
+  const bX = document.createElement("button");
+  bX.type = "button"; bX.className = "btn sm"; bX.textContent = "Fermer";
+  const fermer = () => { try{ document.body.removeChild(d); }catch(e){} };
+  bX.onclick = fermer;
+  bDl.onclick = () => photoTelecharger({ data:src.split(",")[1], mime:(src.match(/^data:([^;]+)/) || [])[1] || "image/jpeg" }, nom);
+  bar.appendChild(bDl); bar.appendChild(bX);
+  d.appendChild(img); d.appendChild(bar);
+  d.onclick = ev => { if(ev.target === d) fermer(); };
+  document.body.appendChild(d);
+}
+async function photosAfficher(f){
+  const box = $("previewPhotos"), grid = $("phGrid"), foot = $("phFoot");
+  if(!box || !grid) return;
+  grid.innerHTML = "";
+  if(!f || !apiActif() || !API.code || !RESP){ box.hidden = true; return; }
+  box.hidden = false;
+  foot.textContent = "Chargement des photos…";
+  const cle = (f.imp && f.impDev ? f.impDev : (f.dev || "")) + "|" + f.id;
+  let photos = [];
+  try{
+    const r = await apiFetch("/v1/photos/" + encodeURIComponent(cle));
+    photos = (r && r.photos) || [];
+  }catch(e){
+    foot.textContent = "Photos non chargées : " + ((e && e.message) || "service injoignable") + ".";
+    return;
+  }
+  if(!photos.length){ foot.textContent = "Aucune photo sur le service pour cette fiche."; return; }
+  foot.textContent = photos.length + " photo(s). Touchez une photo pour la voir en grand, ou téléchargez-la.";
+  photos.forEach((p, i) => {
+    const d = document.createElement("div");
+    d.style.cssText = "width:104px";
+    const im = document.createElement("img");
+    im.src = photoDataUrl(p);
+    im.style.cssText = "width:104px; height:104px; object-fit:cover; border:1px solid var(--bord); border-radius:4px; display:block";
+    const nom = "photo_" + f.id + "_" + (i + 1) + ".jpg";
+    im.onclick = () => photoGrand(photoDataUrl(p), nom);
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "btn sm"; b.textContent = "Télécharger";
+    b.style.cssText = "margin-top:6px; width:104px; font-size:13px; min-height:38px";
+    b.onclick = () => photoTelecharger(p, nom);
+    d.appendChild(im); d.appendChild(b);
+    grid.appendChild(d);
+  });
+}
 function renderPreview(f, from){
   previewFrom = from || "save";
   if($("previewImp")){
@@ -3845,7 +3915,7 @@ function renderPreview(f, from){
       $("previewImp").hidden = false;
       $("previewImp").innerHTML = "Fiche enregistrée sur le téléphone de <b>" +
         esc(nomAff(f.impTech) || f.impTech || "") + "</b> : lecture seule, elle se corrige sur son téléphone." +
-        (np ? " <b>" + np + " photo(s)</b> restent sur son téléphone." : "");
+        (np ? " <b>" + np + " photo(s)</b> : elles s'affichent plus bas dès qu'elles sont arrivées au service." : "");
     } else $("previewImp").hidden = true;
   }
   $("previewWarn").hidden = storeOK;
@@ -3865,6 +3935,7 @@ function renderPreview(f, from){
   majPreviewEtat(f);
   PDF_READY = null;
   go("preview");
+  photosAfficher(f);      /* les photos de la fiche, lues sur le service */
   preparePdf(f);          /* le PDF se prépare pendant qu'il lit la fiche */
 }
 function corrigeApresEnvoi(f){
@@ -7549,6 +7620,70 @@ function pubFusionner(distant){
   while(JSON.stringify(out).length > 700000 && out.fiches.length > 1) out.fiches.shift();
   return out;
 }
+/* ---------- photos : compression et envoi au service ---------- */
+const K_PH_ENV = "ojo.photos.env.v1";
+let PH_ENV = lsGet(K_PH_ENV, {}) || {};     /* photo deja arrivee au service */
+function photoEnvoiData(dataUrl){
+  /* 1280 px au plus, JPEG 0,75, et sous la limite du service (500 Ko) */
+  return new Promise((res, rej) => {
+    try{
+      const img = new Image();
+      img.onerror = () => rej(new Error("photo illisible"));
+      img.onload = () => {
+        try{
+          const W0 = img.naturalWidth || img.width, H0 = img.naturalHeight || img.height;
+          const dessine = (px, q) => {
+            const k = Math.min(1, px / Math.max(W0, H0));
+            const c = document.createElement("canvas");
+            c.width = Math.max(1, Math.round(W0 * k));
+            c.height = Math.max(1, Math.round(H0 * k));
+            c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+            return c.toDataURL("image/jpeg", q);
+          };
+          let px = 1280, q = 0.75, out = dessine(px, q);
+          for(let i = 0; i < 3 && out.length > 330 * 1024; i++){
+            px = Math.round(px * 0.85); q = Math.max(0.5, q - 0.08);
+            out = dessine(px, q);
+          }
+          res(String(out).replace(/^data:image\/[a-z]+;base64,/, ""));
+        }catch(e){ rej(e); }
+      };
+      img.src = dataUrl;
+    }catch(e){ rej(e); }
+  });
+}
+function photosDeFiche(f){
+  const ids = [];
+  const prend = x => { if(isPhotoId(x) && ids.indexOf(x) < 0) ids.push(x); };
+  ((f && f.entries) || []).forEach(e => (e.photos || []).forEach(prend));
+  ((f && f.travaux) || []).forEach(t => (t.photos || []).forEach(prend));
+  return ids;
+}
+async function photosEnvoyer(fiches){
+  if(!apiActif() || !API.code) return 0;
+  let n = 0;
+  for(const f of (fiches || [])){
+    if(!f || !f.id) continue;
+    const aEnvoyer = [];
+    for(const pid of photosDeFiche(f)){
+      if(PH_ENV[pid]) continue;
+      let d = PHOTOS[pid];
+      if(!d){ try{ d = await idbGet(pid); }catch(e){ d = null; } }
+      if(!d) continue;
+      try{ aEnvoyer.push({ id:pid, mime:"image/jpeg", data: await photoEnvoiData(d) }); }catch(e){}
+    }
+    if(!aEnvoyer.length) continue;
+    try{
+      const r = await apiFetch("/v1/photos", { method:"POST",
+        body:JSON.stringify({ v:1, fiche:{ id:f.id, dev:(f.dev || (typeof pubDev === "function" ? pubDev() : "")), date:(f.date || "") }, photos:aEnvoyer }) });
+      const refuses = (r && r.refuses) || [];
+      aEnvoyer.forEach(p => { if(refuses.indexOf(p.id) < 0){ PH_ENV[p.id] = 1; n++; } });
+      lsSet(K_PH_ENV, PH_ENV);
+    }catch(e){ /* la photo reste en attente : elle repartira au prochain envoi */ }
+  }
+  return n;
+}
+
 async function pubEnvoyerApi(silencieux){
   if(PUB_ENVOI) return false;
   if(!API.code){ pubAfficher(); if(!silencieux) toast("Entrez d'abord votre code personnel."); return false; }
@@ -7565,6 +7700,11 @@ async function pubEnvoyerApi(silencieux){
     ok = true;
     API_CACHE = { at:0, fichiers:null, err:"" };
     if(j && j.n != null) PUB.publiees = j.n;
+    /* les photos suivent la fiche : on repart des fiches locales, qui portent les identifiants de photo */
+    try{
+      const envoi = FICHES.filter(f => !f.imp && ((f.entries || []).length || (f.travaux || []).length) && pubDansFenetre(f));
+      await photosEnvoyer(envoi);
+    }catch(e){}
   }catch(e){
     PUB.dernierEnvoiErr = (e && e.message) ? e.message : "réseau";
     PUB.queue = true;
