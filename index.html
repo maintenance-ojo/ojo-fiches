@@ -66,6 +66,7 @@ button{font-family:inherit}
   background:#fff; color:var(--txt); font-size:16.5px; font-weight:600; text-align:left;
 }
 .btn:active{background:#eef2ef}
+a.btn{text-decoration:none}
 .btn:disabled{opacity:.45}
 .btn .arw{color:var(--txt2); font-size:20px; line-height:1; font-weight:400}
 .btn.primary{background:var(--vert); border-color:var(--vert); color:#fff; justify-content:center}
@@ -418,7 +419,9 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   <div class="sec">
     <div class="h">Aide</div>
     <button class="btn" id="btnAide">Aide et diagnostic<span class="arw">&#8250;</span></button>
-    <div class="hint">À ouvrir si les photos, le PDF ou l'envoi ne marchent pas.</div>
+    <a class="btn" id="btnGuide" href="./Guide_technicien_OJO.pdf" target="_blank" rel="noopener" style="margin-top:8px">Guide du technicien (PDF)<span class="arw">&#8250;</span></a>
+    <a class="btn" id="btnGuideDl" href="./Guide_technicien_OJO.pdf" download="Guide_technicien_OJO.pdf" style="margin-top:8px">Télécharger le guide (PDF)<span class="arw">&#8250;</span></a>
+    <div class="hint">Le guide s'ouvre dans le téléphone, même sans Internet après la première ouverture.</div>
   </div>
 
   <div class="sec">
@@ -874,7 +877,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div class="h">Tester les codes</div>
     <div class="hint" style="margin-bottom:10px">Tapez un code : l'app dit à qui il correspond.
     Rien n'est modifié sur ce téléphone, et aucune fiche n'est créée.</div>
-    <input type="text" id="testCodeIn" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" maxlength="24" placeholder="0108, 210521, Pdr2027…">
+    <input type="text" id="testCodeIn" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" maxlength="24" placeholder="votre code personnel">
     <button class="btn primary" id="btnTestCode" style="margin-top:10px">Tester le code</button>
     <div class="hint" id="testCodeOut" style="margin-top:10px"></div>
   </div>
@@ -954,6 +957,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     </div>
 
     <button class="btn" id="btnCodeLock" style="margin-top:10px" hidden>Refermer le mode responsable</button>
+    <a class="btn" id="btnGuideResp" href="./Guide_technicien_OJO.pdf" target="_blank" rel="noopener" style="margin-top:10px">Guide du technicien (PDF)<span class="arw">&#8250;</span></a>
     <div class="hint" id="codeFoot" style="margin-top:12px"></div>
 
     <div id="magSet" hidden style="margin-top:20px; border-top:1px solid var(--bord); padding-top:14px">
@@ -1568,7 +1572,7 @@ const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakar
   "Ayoub","Kamal","Jaouad","Anas"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "39";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "40";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -4733,18 +4737,9 @@ if($("btnTacheListe")) $("btnTacheListe").onclick = () => {
    Ils identifient, ils n'autorisent rien : le code du responsable
    reste séparé et seul lui ouvre les suppressions.
    ============================================================ */
-const CODES = {
-  "0102": "Hicham",
-  "0103": "Abdsamed",    /* écrit « Abdsamad » par le responsable */
-  "0104": "Mouhssine",   /* écrit « Mouhsine » */
-  "0105": "Zakaria",
-  "0106": "Yahya",
-  "0107": "Mohati",
-  "0108": "Ayoub",
-  "0109": "Jaouad",
-  "1111": "Soufiane",    /* écrit « Soufaine » */
-  "2222": "Anas"
-};
+/* Les codes ne sont plus dans la page : c'est le service qui les vérifie.
+   Rien en clair ici, donc rien à lire dans le dépôt public. */
+const CODES = {};
 let moiFrom = "home";
 
 function renderMoi(){
@@ -4820,6 +4815,8 @@ $("btnMoiOk").onclick = async () => {
       RESP = (id.role === "responsable");
       updateRespChip();
       applyMoi(id.nom, true);
+      TACHES_LU = false;              /* avec un code, on relit la liste partagée */
+      try{ tachesLire(); }catch(e){}
       if(id.role === "magasin" && typeof openMag === "function") openMag();
       else if(RESP) impAuto();
       else if(PUB.fmt !== PUB_FMT || pubARepublier()){ PUB.queue = true; lsSet(K_PUB, PUB); }
@@ -5203,6 +5200,28 @@ $("btnCodeOk").onclick = async () => {
     toast("Code effacé. Créez un nouveau code.");
     return;
   }
+  if(apiActif()){
+    /* mode service : c'est le service qui dit si ce code est celui du responsable */
+    try{
+      const id = await apiAuth(v);
+      if(id.role === "magasin"){ $("codeIn").value = ""; closeCode(); openMag(); return; }
+      if(id.role !== "responsable"){ toast("Ce code n'ouvre pas le mode responsable."); $("codeIn").value = ""; $("codeIn").focus(); return; }
+      API = { url:apiUrl(), code:v, tech:id.tech, nom:id.nom, role:id.role };
+      apiSave(); API_CACHE = { at:0, fichiers:null, err:"" };
+      RESP = true; updateRespChip();
+      toast("Mode responsable ouvert.");
+      codeFrom = "list";
+      $("codeIn").value = "";
+      closeCode();
+      renderList();
+      if($("impFoot")){ $("impFoot").hidden = false; $("impFoot").textContent = "Chargement des fiches des autres téléphones…"; }
+      impSync(false);
+      return;
+    }catch(e){
+      toast("Code incorrect : " + ((e && e.message) || "service injoignable") + ".");
+      $("codeIn").value = ""; $("codeIn").focus(); return;
+    }
+  }
   const ok = !!CODE && (await hashCode(v, CODE.s, CODE.a)) === CODE.h;
   if(!ok){
     /* ce n'est pas le code du responsable : peut-etre celui du magasin */
@@ -5261,6 +5280,60 @@ function pdrValSet(cle, champ, val){
   else { v.jaouad = val; v.jaouadAt = val ? new Date().toISOString() : ""; }
   VALID[cle] = v;
   lsSet(K_VALID, VALID);
+  /* mode service : la validation part au service, pour que l'autre telephone la voie */
+  if(typeof apiActif === "function" && apiActif() && API.code){
+    valEnFile(cle, champ, val, v[champ + "At"]);
+    apiValEnvoyer();
+  }
+}
+/* ---------------- validations partagees par le service ----------------
+   Ce qui est note ici reste aussi sur le telephone (VALID). La file ci-dessous
+   garde ce qui n'est pas encore parti : sans reseau, rien n'est perdu, et
+   l'envoi repart au chargement suivant. */
+const K_VAL_FILE = "ojo.valid.file.v1";
+let VAL_FILE = lsGet(K_VAL_FILE, {}) || {};
+let VAL_BUSY = false;
+function valEnFile(cle, champ, val, at){
+  VAL_FILE[cle + "|" + champ] = { cle:cle, champ:champ, val:String(val || ""), at:at || new Date().toISOString() };
+  lsSet(K_VAL_FILE, VAL_FILE);
+}
+async function apiValEnvoyer(){
+  if(!apiActif() || !API.code || VAL_BUSY) return;
+  const cles = Object.keys(VAL_FILE);
+  if(!cles.length) return;
+  VAL_BUSY = true;
+  try{
+    const lignes = cles.map(k => VAL_FILE[k]);
+    await apiFetch("/v1/validations", { method:"POST", body:JSON.stringify({ v:1, lignes:lignes }) });
+    lignes.forEach(l => { delete VAL_FILE[l.cle + "|" + l.champ]; });
+    lsSet(K_VAL_FILE, VAL_FILE);
+  }catch(e){ /* la file reste : elle repartira */ }
+  finally{ VAL_BUSY = false; }
+}
+async function apiValCharger(){
+  if(!apiActif() || !API.code) return;
+  if(API.role !== "responsable" && API.role !== "magasin") return;
+  try{
+    const j = await apiFetch("/v1/validations");
+    const v = j.validations || {};
+    let change = false;
+    Object.keys(v).forEach(cle => {
+      const sv = v[cle] || {};
+      const l = VALID[cle] || {};
+      ["jamal", "jaouad"].forEach(ch => {
+        if(sv[ch] === undefined || sv[ch] === "") return;
+        const at = sv[ch + "At"] || "";
+        const loc = l[ch + "At"] || "";
+        if(!loc || at >= loc){ l[ch] = sv[ch]; l[ch + "At"] = at; change = true; }
+      });
+      if(change) VALID[cle] = l;
+    });
+    if(change) lsSet(K_VALID, VALID);
+  }catch(e){ /* le registre local reste utilisable */ }
+}
+async function apiValSync(){
+  await apiValEnvoyer();
+  await apiValCharger();
 }
 /* toutes les pieces sorties, de toutes les fiches de ce telephone */
 function pdrSlug(v){ return String(v == null ? "" : v).trim().toLowerCase().replace(/\s+/g, " "); }
@@ -5344,7 +5417,8 @@ const MAG_FICHIER = "config.json";
 /* Code magasin par defaut choisi par Jamal le 23/12/2026 (empreinte salée seulement,
    le code n'est ecrit nulle part). Il peut etre remplace depuis le mode responsable :
    le code publie dans fiches/config.json passe alors avant celui-ci. */
-const MAG_SEED = { s:"7b2d94e1f0c65a38", a:"sha256", h:"70af2d9b84dfef0d8250a347e7da1efb259e08dafd76cea434b3b9b70006e873" };
+/* Le code du magasin est vérifié par le service : aucune empreinte de secours dans la page. */
+const MAG_SEED = null;
 
 function atTxt(iso){
   if(!iso) return "—";
@@ -5377,8 +5451,18 @@ async function configPublier(patch, message){
 /* la liste des travaux partagee : le responsable la publie, les telephones la lisent */
 async function tachesPublier(silencieux){
   if(apiActif()){
-    if(!silencieux) toast("Liste enregistrée sur ce téléphone. Le partage par le service viendra avec le serveur.");
-    return false;
+    /* mode service : la liste vit dans la base du service, pas dans un fichier public */
+    if(!API.code){ if(!silencieux) toast("Entrez votre code une fois pour partager la liste."); return false; }
+    try{
+      const taches = {};
+      LIGNES_T.forEach(n => { taches[n] = (TACHES_L[n] || []).slice(0, 300); });
+      await apiFetch("/v1/config", { method:"POST", body:JSON.stringify({ v:1, config:{ taches:taches } }) });
+      if(!silencieux) toast("Liste publiée : les techniciens la verront à leur prochaine ouverture.");
+      return true;
+    }catch(e){
+      if(!silencieux) toast("Liste gardée sur ce téléphone : " + ((e && e.message) || "réseau"));
+      return false;
+    }
   }
   if(!pubToken()){
     if(!silencieux) toast("Liste enregistrée sur ce téléphone. Sans jeton, elle ne part pas vers les autres.");
@@ -5397,12 +5481,20 @@ async function tachesPublier(silencieux){
 }
 let TACHES_LU = false;
 async function tachesLire(){
-  if(TACHES_LU || apiActif()) return;
+  if(TACHES_LU) return;
   TACHES_LU = true;
   try{
-    const t = await pubLireFichier(MAG_FICHIER);
-    if(!t) return;
-    const j = JSON.parse(t);
+    let j = null;
+    if(apiActif()){
+      if(!API.code) return;                     /* sans code, on garde la liste du téléphone */
+      const r = await apiFetch("/v1/config");
+      const c = (r && r.config) || {};
+      j = { taches: c.taches || null };
+    }else{
+      const t = await pubLireFichier(MAG_FICHIER);
+      if(!t) return;
+      j = JSON.parse(t);
+    }
     if(!j || !j.taches) return;
     let change = false;
     const net = a => a.map(x => String(x || "").trim()).filter(Boolean).slice(0, 300);
@@ -5477,6 +5569,10 @@ async function lancerTestCode(){
   return r;
 }
 async function magVerifier(v){
+  if(typeof apiActif === "function" && apiActif()){
+    /* le service dit qui est ce code : magasin, responsable ou technicien */
+    try{ const id = await apiAuth(String(v || "").trim()); return id.role === "magasin"; }catch(e){ return false; }
+  }
   const c = await magLireConfig(true);
   if(!c || !c.h) return false;
   try{ return (await hashCode(String(v || "").toLowerCase(), c.s, c.a)) === c.h; }catch(e){ return false; }
@@ -5526,6 +5622,7 @@ async function magCharger(){
   if(MAG_BUSY) return;
   MAG_BUSY = true;
   try{
+    await apiValSync();          /* les validations des deux telephones avant d'afficher */
     const liste = await pubListerFiches();
     const noms = liste.noms;
     if(!noms.length){
@@ -5588,7 +5685,7 @@ function renderMag(){
   const qte = L.reduce((a, l) => a + (+l.qte || 0), 0);
   const nValJ = L.filter(l => l.v.jamal === "Oui").length;
   const nValQ = L.filter(l => l.v.jaouad === "Oui").length;
-  if($("magVer")) $("magVer").textContent = "Application version " + APP_VER + " · registre des fiches de ce téléphone.";
+  if($("magVer")) $("magVer").textContent = "Application version " + APP_VER + (apiActif() ? " · fiches lues depuis le service" : " · registre des fiches de ce téléphone.");
   if($("magEtat")) $("magEtat").textContent = L.length
     ? (L.length + " ligne(s) · " + qte + " pièce(s) sortie(s) · Jamal : " + nValJ + " validée(s) · Jaouad : " + nValQ + " validée(s)")
     : "Aucune pièce PDR enregistrée sur ce téléphone pour cette période.";
@@ -6245,7 +6342,7 @@ $("btnDash").onclick = async () => {
   updateRespChip();
   try{ supprReprise(); }catch(e){}
   renderHome();
-  $("homeFoot").textContent = "Version " + APP_VER + " — 23/12/2026 · fonctionne sans Internet";
+  $("homeFoot").textContent = "Version " + APP_VER + " — 24/12/2026 · fonctionne sans Internet";
   if(typeof syncLire === "function") syncLire(true);
   envBanner();
   initHorsLigne();
@@ -6834,7 +6931,7 @@ function pubDev(){
    jeton collé une fois. Dès que l'adresse est renseignée, le téléphone
    passe par le service : un code personnel, et plus aucun jeton.
    ============================================================ */
-const API_URL_DEFAUT = "";   /* ex. « https://ojo-fiches.jamal.workers.dev » — rempli au déploiement */
+const API_URL_DEFAUT = "https://ojo-fiches.ojo-fiches-jamal.workers.dev";   /* ex. « https://ojo-fiches.jamal.workers.dev » — rempli au déploiement */
 const K_API = "ojo.api.v1";
 const API_VIDE = { url:"", code:"", tech:"", nom:"", role:"" };
 let API = Object.assign({}, API_VIDE, lsGet(K_API, null) || {});
@@ -7230,6 +7327,7 @@ async function pubIndexer(){
 async function pubCharger(silencieux, force){
   if(PUB_LECT && !force) return pubDist();
   PUB_LECT = true;
+  await apiValSync();            /* validations du magasin et du responsable */
   const liste = await pubListerFiches();
   const noms = liste.ok ? liste.noms : null;
   if(noms){
@@ -7308,7 +7406,16 @@ function pubInit(){
 }
 $("btnPubNow").onclick = () => pubEnvoyer(false);
 if($("btnHomePub")) $("btnHomePub").onclick = async () => {
-  if(!pubPret()){ toast(apiActif() ? "Entrez votre code personnel une fois." : "Ce téléphone n'est pas encore relié au responsable."); return; }
+  if(!pubPret()){
+    if(apiActif()){
+      /* le code personnel se saisit une seule fois : on ouvre l'ecran au lieu d'un message perdu */
+      toast("Entrez votre code personnel une fois : l'envoi repart ensuite tout seul.");
+      try{ openMoi("home"); }catch(e){}
+    }else{
+      toast("Ce téléphone n'est pas encore relié au responsable.");
+    }
+    return;
+  }
   const b = $("btnHomePub"), t = b.textContent;
   b.disabled = true; b.textContent = "Envoi...";
   await pubEnvoyer(false);
