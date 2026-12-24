@@ -744,6 +744,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div id="tacheList"></div>
   </div>
   <button class="btn" id="btnManage">Gérer la liste</button>
+  <button class="btn" id="btnTravLibre" style="margin-top:10px">Mon travail n'est pas dans la liste — l'écrire</button>
 
   <div class="sec" id="tacheAddBox" hidden style="margin-top:14px">
     <div class="h">Ajouter un travail</div>
@@ -768,6 +769,16 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
 <section class="screen" id="s-travail">
   <div class="card" id="recapTravail" style="margin-bottom:10px; font-size:14px"></div>
 
+  <div id="travLibreBox" hidden>
+    <div class="sec" style="margin:0 0 2px"><div class="h">Travail hors liste</div></div>
+    <div class="hint" style="margin-bottom:10px">Écrivez le travail que vous avez fait. Il reste sur cette fiche ;
+    le responsable peut ensuite l'ajouter à la liste de la ligne.</div>
+    <label class="lb" for="tLibreMach">Machine</label>
+    <select id="tLibreMach"></select>
+    <label class="lb" for="tLibreLabel" style="margin-top:10px">Travail effectué</label>
+    <input type="text" id="tLibreLabel" placeholder="Ex. : remplacement du flexible d'air" autocomplete="off">
+  </div>
+
   <div class="sec" style="margin:0 0 2px"><div class="h">Horaires</div></div>
 
   <label class="lb" for="tDeb">Heure de début du travail</label>
@@ -789,6 +800,8 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   <label class="lb">Technicien(s)</label>
   <div class="tgrid" id="tTechGrid"></div>
   <div class="hint" id="tTechHint"></div>
+
+  <button class="btn sm" id="btnTacheListe" style="margin-top:12px" hidden>Ajouter ce travail à la liste de la ligne</button>
 
   <label class="lb">Photos <span class="phcount" id="tPhotoCount"></span></label>
   <div class="phgrid" id="tPhotoGrid"></div>
@@ -1530,7 +1543,7 @@ const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakar
   "Ayoub","Kamal","Jaouad","Anas"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "29";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "30";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -2211,6 +2224,7 @@ function renderFiche(){
       b.className = "ent";
       b.innerHTML = '<div class="l1"><span class="tk">' + esc(t.tache) + '</span><span class="tm">' + esc(durTxt(+t.duree || 0)) + '</span></div>' +
         (t.debut && t.fin ? '<div class="l2">' + esc(t.debut) + ' → ' + esc(t.fin) + '</div>' : '') +
+        (t.libre ? '<div class="l2">hors liste' + (t.auteur ? ' · noté par ' + esc(t.auteur) : '') + '</div>' : '') +
         (t.machine ? '<div class="l2">' + esc(t.machine) + '</div>' : '') +
         (t.remarque ? '<div class="l2">' + esc(t.remarque) + '</div>' : '') +
         (t.technicien || (t.techs && t.techs.length) ? '<div class="l2">' + esc(techTxt(fTechs(t))) + '</div>' : '') +
@@ -4262,7 +4276,34 @@ $("btnAddTache").onclick = () => {
 };
 
 
+let TLIBRE = false;
+function remplirMachinesLibre(){
+  const sel = $("tLibreMach");
+  if(!sel || sel.childElementCount) return;
+  MACHINES_MAIN.concat(MACHINES_OTHER, MACH).forEach(m => {
+    const o = document.createElement("option");
+    o.value = m; o.textContent = m;
+    sel.appendChild(o);
+  });
+}
+function openTravailLibre(){
+  TEDIT = -1; tsel = ""; tPhotos = []; TLIBRE = true;
+  $("recapTravail").innerHTML = "Travail <b>hors liste</b> — écrivez ce que vous avez fait.";
+  $("travLibreBox").hidden = false;
+  remplirMachinesLibre();
+  $("tLibreLabel").value = "";
+  $("tDeb").value = ""; $("tFin").value = "";
+  $("tRemarque").value = "";
+  pickTrav.set(F ? fTechs(F) : []);
+  stripTrav.set([]);
+  $("btnDelTrav").hidden = true;
+  $("btnTacheListe").hidden = true;
+  updateTravDur();
+  go("travail");
+}
 function openTravail(){
+  TLIBRE = false;
+  if($("travLibreBox")) $("travLibreBox").hidden = true;
   $("recapTravail").innerHTML = "Tâche : <b>" + esc(tsel) + "</b>";
   const t = (TEDIT >= 0) ? F.travaux[TEDIT] : null;
   $("tDeb").value = t ? (t.debut || "") : "";
@@ -4273,6 +4314,10 @@ function openTravail(){
   tPhotos = t ? photosOf(t) : [];
   stripTrav.set(tPhotos);
   $("btnDelTrav").hidden = !(RESP && TEDIT >= 0);
+  if($("btnTacheListe")){
+    const tt = (TEDIT >= 0 && F && F.travaux[TEDIT]) ? F.travaux[TEDIT] : null;
+    $("btnTacheListe").hidden = !(RESP && tt && tt.libre);
+  }
   go("travail");
 }
 /* duree du travail : mêmes horaires que dans le mode Arrêt (début, fin, « Maintenant ») */
@@ -4310,6 +4355,14 @@ $("btnDelTrav").onclick = () => {
 };
 function saveTravail(){
   if(!F) return;
+  let LIBRE = false;
+  if(TLIBRE){
+    const m = $("tLibreMach") ? String($("tLibreMach").value || "").trim() : "";
+    const lib = $("tLibreLabel") ? String($("tLibreLabel").value || "").trim() : "";
+    if(lib.length < 3){ toast("Écrivez le travail (3 lettres minimum)."); if($("tLibreLabel")) $("tLibreLabel").focus(); return; }
+    tsel = (m ? (m + " : " + lib) : lib);
+    LIBRE = true;
+  }
   if(!tsel){ toast("Choisissez la tâche."); return; }
   const deb = $("tDeb").value, fin = $("tFin").value;
   let d = durMin(deb, fin);
@@ -4317,6 +4370,7 @@ function saveTravail(){
   if(!d || d <= 0 || d > 1440){ toast("Entrez l'heure de début et l'heure de fin."); ($("tDeb").value ? $("tFin") : $("tDeb")).focus(); return; }
   const t = { tache:tsel, duree:d, debut:(deb || ""), fin:(fin || ""), remarque:$("tRemarque").value.trim(), techs:pickTrav.get(),
               photos:(tPhotos || []).slice() };
+  if(LIBRE){ t.libre = true; t.auteur = SET.tech || (typeof MOI !== "undefined" && MOI && MOI.nom) || ""; }
   const mTrav = (F && (F.mode || "arret") !== "arret") ? (F.travMachine || "") : "";
   if(mTrav) t.machine = mTrav;
   else if(TEDIT >= 0 && F.travaux[TEDIT] && F.travaux[TEDIT].machine) t.machine = F.travaux[TEDIT].machine;
@@ -4332,11 +4386,31 @@ function saveTravail(){
     if(d.length) logModif("travail CIP n°" + (TEDIT+1) + " : " + d.join(", "));
   } else F.travaux.push(t);
   TEDIT = -1;
+  TLIBRE = false;
   saveDraft();
   renderFiche();
   setStack(["home","fiche"], "fiche");
 }
 $("btnAddTrav").onclick = () => addTravail();
+if($("btnTravLibre")) $("btnTravLibre").onclick = () => openTravailLibre();
+if($("btnTacheListe")) $("btnTacheListe").onclick = () => {
+  if(TEDIT < 0 || !F || !F.travaux[TEDIT]) return;
+  const t = F.travaux[TEDIT];
+  const L = ligneActiveTaches() || TACHES_LIGNE || "Ligne 1";
+  const arr = TACHES_L[L] || (TACHES_L[L] = []);
+  if(arr.some(x => String(x).toLowerCase() === String(t.tache).toLowerCase())){
+    toast("Ce travail est déjà dans la liste de la " + L + ".");
+    return;
+  }
+  arr.push(t.tache);
+  TACHES_OK = true;
+  tachesSauver();
+  setLigneTaches(L);
+  toast("Ajouté à la liste de la " + L + ".");
+  tachesPublier(true).then(ok => {
+    toast(ok ? ("Ajouté à la liste de la " + L + " et publié.") : ("Ajouté à la liste de la " + L + " sur ce téléphone."));
+  });
+};
 
 
 /* ============================================================
