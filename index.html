@@ -1796,7 +1796,7 @@ function refusHorsPoste(pb, quoi){
   return false;
 }
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "59";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "60";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -6950,15 +6950,39 @@ function dashCle(r){
   const e = r.e || {};
   return (r.f.date || "") + "|" + (e.machine || "") + "|" + (e.panne || "") + "|" + (e.debut || "") + "|" + (e.fin || "");
 }
+let DASH_VERSIONS = {};   /* id|date|poste -> nombre de telephones qui ont envoye cette fiche */
+let DASH_FICHES = [];     /* une entree par fiche (version la plus recente gardee) */
+function dashVersionCle(f){
+  const m = (f && f.modifs) || [];
+  const dernier = m.length ? String(m[m.length - 1].at || "") : "";
+  return String((f && (f.envoye || f.cree)) || "") + "|" + dernier;
+}
 function dashTout(){
-  /* toutes les entrees, sans filtre de periode, deja dedoublonnees */
+  /* une fiche = une seule ligne, meme si plusieurs telephones l'ont envoyee :
+     on garde la version la plus recente (celle qui porte la derniere correction) */
   const out = [];
-  const tout = FICHES.filter(f => !f.imp).slice();   /* les fiches recues viennent des fichiers publies */
-  if(F && (F.entries || []).length && !tout.some(x => x.id && x.id === F.id)) tout.push(F);
-  const ajouter = (f, src) => { (f.entries || []).forEach(e => out.push({ f:f, e:e, src:src || "" })); };
-  tout.forEach(f => ajouter(f, ""));
-  /* les fiches publiees par les autres telephones */
-  if(typeof pubFiches === "function") pubFiches().forEach(o => ajouter(o.f, o.src));
+  const cand = [];
+  FICHES.filter(f => !f.imp).forEach(f => cand.push({ f:f, src:"" }));   /* les fiches recues viennent des fichiers publies */
+  if(F && (F.entries || []).length && !cand.some(x => x.f.id && x.f.id === F.id)) cand.push({ f:F, src:"" });
+  if(typeof pubFiches === "function") pubFiches().forEach(o => cand.push({ f:o.f, src:o.src }));
+  const parFiche = {};
+  DASH_VERSIONS = {};
+  DASH_FICHES = [];
+  cand.forEach(o => {
+    const f = o.f || {};
+    if(!f.id) return;
+    const k = String(f.id) + "|" + String(f.date || "") + "|" + String(f.poste || "");
+    const cle = dashVersionCle(f);
+    if(!parFiche[k]){ parFiche[k] = { f:f, src:o.src, cle:cle, n:1 }; DASH_VERSIONS[k] = 1; return; }
+    parFiche[k].n++;
+    DASH_VERSIONS[k] = parFiche[k].n;
+    if(cle > parFiche[k].cle){ parFiche[k].f = f; parFiche[k].src = o.src; parFiche[k].cle = cle; }
+  });
+  Object.keys(parFiche).forEach(k => {
+    const o = parFiche[k];
+    DASH_FICHES.push({ f:o.f, src:o.src || "", cle:k });
+    (o.f.entries || []).forEach(e => out.push({ f:o.f, e:e, src:o.src || "", cleFiche:k }));
+  });
   /* le meme arret note sur deux telephones (meme jour, meme machine, meme panne,
      memes heures) n'est compte qu'une fois */
   const vus = {}, garde = [], perdus = [];
@@ -7291,17 +7315,14 @@ function dashRender(){
 /* ---------- rapports : fiches de la periode, par technicien ---------- */
 let RAP_TECH = "";
 function rapFiches(){
+  dashTout();                    /* remplit DASH_VERSIONS (nombre de telephones par fiche) */
   const w = dashFenetre();
   const dedans = (f, e) => {
     const x = dashInstant({ f:f, e:e });
     if(x === null) return false;
     return (w.from === null || x >= w.from) && (w.to === null || x < w.to);
   };
-  const cand = [];
-  const vus = {};
-  FICHES.filter(f => !f.imp).forEach(f => { const k = (f.dev || "") + "|" + (f.id || ""); if(!vus[k]){ vus[k] = 1; cand.push(f); } });
-  if(typeof pubFiches === "function") pubFiches().forEach(o => { const f = o.f || {}; const k = (f.dev || "") + "|" + (f.id || "");
-    if(!vus[k]){ vus[k] = 1; cand.push(f); } });
+  const cand = DASH_FICHES.map(o => o.f);
   const out = [];
   cand.forEach(f => {
     const ents = (f.entries || []);
@@ -7360,7 +7381,10 @@ function renderRap(){
     d.className = "dcard";
     d.innerHTML = '<div class="dl1"><span>' + esc(f.id || "") + '</span><span>' + esc(durTxt(min)) + '</span></div>' +
       '<div class="dl2"><span>' + esc(isoToFR(f.date || "")) + ' · poste ' + esc(f.poste || "—") + '</span><span>' + n + ' arrêt(s)</span></div>' +
-      '<div class="dl2"><span>' + esc(techTxt(fTechs(f)) || "—") + '</span><span>' + (f.imp ? "reçue" : "sur ce téléphone") + '</span></div>';
+      '<div class="dl2"><span>' + esc(techTxt(fTechs(f)) || "—") + '</span><span>' + (function(){
+          const n = DASH_VERSIONS[String(f.id) + "|" + String(f.date || "") + "|" + String(f.poste || "")] || 1;
+          return (f.imp ? "reçue" : "sur ce téléphone") + (n > 1 ? " · reçue de " + n + " téléphones" : "");
+        })() + '</span></div>';
     d.onclick = () => { RAP_RETOUR = true; renderPreview(f, "rap"); go("preview"); };
     host.appendChild(d);
   });
