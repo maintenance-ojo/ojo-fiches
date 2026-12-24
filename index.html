@@ -970,13 +970,14 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   <div class="sec">
     <div class="h">PDR sortis du magasin</div>
     <div class="hint" id="magEtat" style="margin-bottom:10px">—</div>
-    <button class="btn" id="btnMagRefresh">Rafraîchir</button>
-    <button class="btn" id="btnMagCsv" style="margin-top:8px">Exporter pour Excel (.csv)</button>
-    <button class="btn" id="btnMagDemo" style="margin-top:8px">Voir un exemple</button>
-  </div>
-  <div class="sec" id="magDemoBox" hidden>
-    <div class="exban">EXEMPLE — données de démonstration. Ce ne sont pas de vraies sorties de magasin :
-    rien n'est enregistré, rien n'est envoyé, et les totaux et l'export ne les comptent pas.</div>
+    <div class="seg c3" id="magPer" style="margin-bottom:10px">
+      <button type="button" data-v="7">7 jours</button>
+      <button type="button" data-v="30">30 jours</button>
+      <button type="button" data-v="0">Tout</button>
+    </div>
+    <button class="btn primary" id="btnMagXlsx">Exporter le classeur Excel (.xlsx)</button>
+    <button class="btn" id="btnMagRefresh" style="margin-top:8px">Relire les fiches des autres téléphones</button>
+    <button class="btn" id="btnMagCsv" style="margin-top:8px">Exporter la liste (.csv)</button>
   </div>
   <div class="sec" id="magTotauxBox" hidden>
     <div class="h">Totaux par pièce</div>
@@ -988,7 +989,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   </div>
   <div class="sec">
     <button class="btn" id="btnMagClose">Fermer le mode magasin</button>
-    <div class="hint">Lecture seule : rien ne se modifie ni ne se supprime ici.</div>
+    <div class="hint">Les pièces ne se modifient pas ici. Seul le responsable peut marquer les validations.</div>
   </div>
 </section>
 
@@ -1570,7 +1571,7 @@ const TECHS = ["Jamal","Soufiane","Hicham","Yahya","Abdsamed","Mouhssine","Zakar
   "Ayoub","Kamal","Jaouad","Anas"];
 const POSTES = ["Normal","07h00","15h00","23h00"];
 const CODE_MAN = "MAN-0018";   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "32";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "33";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -2174,15 +2175,20 @@ function renderPdrFiche(){
         '</div>' : '');
     const bj = d.querySelector("[data-jamal]");
     if(bj) bj.onclick = () => {
-      p.valJamal = p.valJamal === "" || p.valJamal === undefined ? "Oui" : (p.valJamal === "Oui" ? "Non" : "");
-      p.valJamalAt = p.valJamal ? new Date().toISOString() : "";
-      logModif("validation Jamal " + (p.valJamal || "effacée") + " : " + (p.des || "pièce"));
+      const cle = (F.id || "brouillon") + "|f" + i;
+      const suite = (p.valJamal === "" || p.valJamal === undefined) ? "Oui" : (p.valJamal === "Oui" ? "Non" : "");
+      pdrValSet(cle, "jamal", suite);
+      p.valJamal = suite; p.valJamalAt = suite ? (VALID[cle] || {}).jamalAt : "";
+      logModif("validation Jamal " + (suite || "effacée") + " : " + (p.des || "pièce"));
       saveDraft(); renderFiche();
     };
     const bvu = d.querySelector("[data-vu]");
     if(bvu) bvu.onclick = () => {
-      if(p.valide){ p.valide = ""; logModif("validation Jaouad annulée : " + (p.des || "pièce")); }
-      else { p.valide = new Date().toISOString(); logModif("pièce vue par Jaouad : " + (p.des || "pièce")); }
+      const cle = (F.id || "brouillon") + "|f" + i;
+      const suite = p.valide ? "" : "Oui";
+      pdrValSet(cle, "jaouad", suite);
+      p.valide = suite ? (VALID[cle] || {}).jaouadAt : "";
+      logModif((suite ? "pièce vue par Jaouad : " : "validation Jaouad annulée : ") + (p.des || "pièce"));
       saveDraft(); renderFiche();
     };
     d.querySelector(".del").onclick = () => {
@@ -4211,24 +4217,20 @@ function pdrLignesExport(EXP){
   const head = ["Date (ISO)","Date","N° fiche","Poste","Type de fiche","Ligne","Machine","Désignation","Référence",
                 "Quantité","Technicien(s)","Validation Jaouad","Visa"];
   const rows = [];
-  const val = p => (p && p.valide) ? isoToFR(String(p.valide).slice(0, 10)) : "";
+  const dFR = v => v ? isoToFR(String(v).slice(0, 10)) : "";
   EXP.forEach(f => {
-    f.entries.forEach(e => {
-      ((e && e.pdr) || []).forEach(x => {
-        rows.push([f.date || "", isoToFR(f.date), f.id, f.poste, "Arrêt", e.ligne || "", e.machine || "",
-                   x.des || "", x.ref || "", pdrQte(x), techTxt(fTechs(e)), val(x), ""]);
-      });
-    });
-    (f.travaux || []).forEach(t => {
-      ((t && t.pdr) || []).forEach(x => {
-        rows.push([f.date || "", isoToFR(f.date), f.id, f.poste, "Travail CIP/OFF", "", t.machine || "",
-                   x.des || "", x.ref || "", pdrQte(x), techTxt(fTechs(t)), val(x), ""]);
-      });
-    });
-    (f.pdr || []).forEach(x => {
-      rows.push([f.date || "", isoToFR(f.date), f.id, f.poste, modeTxt(f.mode || "arret"), "", f.travMachine || "",
-                 x.des || "", x.ref || "", (+x.qte || 1), techTxt(fTechs(f)), val(x), ""]);
-    });
+    const pousser = (p, cle, type, ligne, machine, techs) => {
+      const v = pdrValid(cle, p);
+      rows.push([f.date || "", isoToFR(f.date), f.id, f.poste, type, ligne || "", machine || "",
+                 p.des || "", p.ref || "", (p.qte === "" || p.qte == null) ? 0 : (+p.qte || 0),
+                 techs, v.jaouad === "Oui" ? dFR(v.jaouadAt) : "", ""]);
+    };
+    (f.entries || []).forEach((e, i) => ((e && e.pdr) || []).forEach((p2, k) =>
+      pousser(p2, f.id + "|a" + i + "|" + k, "Arrêt", e.ligne, e.machine, techTxt(fTechs(e)))));
+    (f.travaux || []).forEach((t, i) => ((t && t.pdr) || []).forEach((p2, k) =>
+      pousser(p2, f.id + "|t" + i + "|" + k, "Travail CIP/OFF", "", t.machine || f.travMachine, techTxt(fTechs(t)))));
+    (f.pdr || []).forEach((p2, k) =>
+      pousser(p2, f.id + "|f" + k, modeTxt(f.mode || "arret"), "", f.travMachine, techTxt(fTechs(f))));
   });
   /* du plus ancien au plus recent : un classeur qui sert d'archive sur des annees */
   rows.sort((a, b) => String(a[0]).localeCompare(String(b[0])) || String(a[2]).localeCompare(String(b[2])));
@@ -4238,16 +4240,19 @@ function validationsLignes(EXP){
   const head = ["Date (ISO)","Date","N° fiche","Poste","Type de fiche","Désignation","Référence","Quantité",
                 "Technicien(s)","Validation Jamal","Date Jamal","Validation Jaouad (sortie + connue)","Date Jaouad"];
   const rows = [];
-  const d = v => v ? isoToFR(String(v).slice(0, 10)) : "";
-  const pousser = (f, x, techs, type) => {
-    rows.push([f.date || "", isoToFR(f.date), f.id, f.poste, type, x.des || "", x.ref || "",
-               (x.qte === "" || x.qte == null) ? 0 : (+x.qte || 0), techs,
-               x.valJamal || "", d(x.valJamalAt), x.valide ? "Oui" : "", d(x.valide)]);
-  };
+  const dFR = v => v ? isoToFR(String(v).slice(0, 10)) : "";
   EXP.forEach(f => {
-    f.entries.forEach(e => ((e && e.pdr) || []).forEach(x => pousser(f, x, techTxt(fTechs(e)), "Arrêt")));
-    (f.travaux || []).forEach(t => ((t && t.pdr) || []).forEach(x => pousser(f, x, techTxt(fTechs(t)), "Travail CIP/OFF")));
-    (f.pdr || []).forEach(x => pousser(f, x, techTxt(fTechs(f)), modeTxt(f.mode || "arret")));
+    const pousser = (p, cle, type, techs) => {
+      const v = pdrValid(cle, p);
+      rows.push([f.date || "", isoToFR(f.date), f.id, f.poste, type, p.des || "", p.ref || "",
+                 (p.qte === "" || p.qte == null) ? 0 : (+p.qte || 0), techs,
+                 v.jamal || "", dFR(v.jamalAt), v.jaouad === "Oui" ? "Oui" : "", dFR(v.jaouadAt)]);
+    };
+    (f.entries || []).forEach((e, i) => ((e && e.pdr) || []).forEach((p2, k) =>
+      pousser(p2, f.id + "|a" + i + "|" + k, "Arrêt", techTxt(fTechs(e)))));
+    (f.travaux || []).forEach((t, i) => ((t && t.pdr) || []).forEach((p2, k) =>
+      pousser(p2, f.id + "|t" + i + "|" + k, "Travail CIP/OFF", techTxt(fTechs(t)))));
+    (f.pdr || []).forEach((p2, k) => pousser(p2, f.id + "|f" + k, modeTxt(f.mode || "arret"), techTxt(fTechs(f))));
   });
   rows.sort((a, b) => String(a[0]).localeCompare(String(b[0])) || String(a[2]).localeCompare(String(b[2])));
   return { head: head, lignes: rows };
@@ -5257,19 +5262,50 @@ $("magIn").addEventListener("keydown", e => { if(e.key === "Enter") $("btnMagOk"
    ============================================================ */
 let MAG = false;
 let MAG_CFG = null;        /* { s, a, h, maj } : le code magasin publie dans fiches/config.json */
+/* validations PDR : registre local, une entree par piece (cle = fiche|type|index) */
+const K_VALID = "ojo.valid.pdr.v1";
+let VALID = lsGet(K_VALID, {}) || {};
+function pdrValid(cle, p){
+  const v = VALID[cle] || {};
+  return {
+    jamal: (v.jamal !== undefined) ? v.jamal : ((p && p.valJamal) || ""),
+    jamalAt: (v.jamalAt !== undefined) ? v.jamalAt : ((p && p.valJamalAt) || ""),
+    jaouad: (v.jaouad !== undefined) ? v.jaouad : ((p && p.valide) ? "Oui" : ""),
+    jaouadAt: (v.jaouadAt !== undefined) ? v.jaouadAt : ((p && p.valide) || "")
+  };
+}
+function pdrValSet(cle, champ, val){
+  const v = VALID[cle] || {};
+  if(champ === "jamal"){ v.jamal = val; v.jamalAt = val ? new Date().toISOString() : ""; }
+  else { v.jaouad = val; v.jaouadAt = val ? new Date().toISOString() : ""; }
+  VALID[cle] = v;
+  lsSet(K_VALID, VALID);
+}
+/* toutes les pieces sorties, de toutes les fiches de ce telephone */
+function pdrRegistre(){
+  const out = [];
+  FICHES.forEach(f => {
+    const add = (p, cle, type, ligne, machine, techs, debut, fin) => {
+      if(!p) return;
+      out.push({ cle:cle, f:f, p:p, type:type, ligne:ligne || "", machine:machine || "",
+        des:p.des || "", ref:p.ref || "", qte:(p.qte === "" || p.qte == null) ? 0 : (+p.qte || 0),
+        bon:p.bon || "", date:f.date || "", poste:f.poste || "", techs:techs || [],
+        debut:debut || "", fin:fin || "", v:pdrValid(cle, p) });
+    };
+    (f.entries || []).forEach((e, i) => ((e && e.pdr) || []).forEach((p, k) =>
+      add(p, f.id + "|a" + i + "|" + k, "Arrêt", e.ligne, e.machine, fTechs(e), e.debut, e.fin)));
+    (f.travaux || []).forEach((t, i) => ((t && t.pdr) || []).forEach((p, k) =>
+      add(p, f.id + "|t" + i + "|" + k, "Travail CIP/OFF", "", t.machine || f.travMachine, fTechs(t), t.debut, t.fin)));
+    (f.pdr || []).forEach((p, k) => add(p, f.id + "|f" + k, modeTxt(f.mode || "arret"), "", f.travMachine, fTechs(f), "", ""));
+  });
+  out.sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.cle).localeCompare(String(a.cle)));
+  return out;
+}
+let MAG_PER = 30;
 let MAG_LIGNES = null;     /* derniere liste chargee */
 let MAG_AT = "";
 let MAG_BUSY = false;
-let MAG_DEMO = false;      /* exemple affiche : jamais enregistre, jamais compte */
-/* 3 lignes d'exemple, pour montrer a quoi ressemble l'ecran quand de vraies sorties arrivent */
-const MAG_DEMO_LIGNES = [
-  { d:"2026-12-23", poste:"07h00", machine:"Souffleuse", ligne:"Ligne 1", debut:"01:41", fin:"03:51",
-    des:"Joint torique", ref:"JT-20", qte:2, bon:"BS-2026-114", techs:["Abdsamed","Ayoub"] },
-  { d:"2026-12-23", poste:"07h00", machine:"Fardeleuse", ligne:"Ligne 1", debut:"09:10", fin:"10:05",
-    des:"Courroie", ref:"CR-88", qte:1, bon:"BS-2026-115", techs:["Mohati"] },
-  { d:"2026-12-22", poste:"23h00", machine:"Mixeur", ligne:"Ligne 2", debut:"22:15", fin:"23:00",
-    des:"Roulement 6205", ref:"RL6205", qte:4, bon:"BS-2026-112", techs:["Jamal"] }
-];
+/* plus aucune donnee d'exemple : l'ecran magasin ne montre que de vraies sorties */
 const MAG_FICHIER = "config.json";
 /* Code magasin par defaut choisi par Jamal le 23/12/2026 (empreinte salée seulement,
    le code n'est ecrit nulle part). Il peut etre remplace depuis le mode responsable :
@@ -5507,43 +5543,82 @@ async function magCharger(){
 }
 function renderMag(){
   if(!$("magListe")) return;
-  const REEL = MAG_LIGNES;
-  if(!REEL && !MAG_DEMO){ $("magEtat").textContent = "Chargement des fiches publiées…"; return; }
-  const L = MAG_DEMO ? MAG_DEMO_LIGNES : (REEL || []);
+  const TOUT = pdrRegistre();
+  /* filtre par periode */
+  let L = TOUT;
+  if(MAG_PER){
+    const lim = new Date(Date.now() - (MAG_PER - 1) * 86400000);
+    const limIso = lim.getFullYear() + "-" + pad2(lim.getMonth() + 1) + "-" + pad2(lim.getDate());
+    L = TOUT.filter(l => String(l.date || "") >= limIso);
+  }
   const qte = L.reduce((a, l) => a + (+l.qte || 0), 0);
-  if($("magDemoBox")) $("magDemoBox").hidden = !MAG_DEMO;
-  if($("btnMagDemo")) $("btnMagDemo").textContent = MAG_DEMO ? "Fermer l'exemple" : "Voir un exemple";
-  $("magEtat").textContent = MAG_DEMO
-    ? "EXEMPLE : " + L.length + " lignes de démonstration. Les totaux et l'export portent sur les vraies sorties"
-      + (REEL && REEL.length ? " (" + REEL.length + " ligne(s))." : " (aucune pour le moment).")
-    : (L.length
-      ? (L.length + " ligne(s) · " + qte + " pièce(s) sortie(s)" + (MAG_AT ? " · lu " + atTxt(MAG_AT) : ""))
-      : ("Aucune pièce PDR enregistrée pour le moment" + (MAG_AT ? " · lu " + atTxt(MAG_AT) : "") + "."));
-  /* les totaux ne comptent que les vraies sorties, jamais l'exemple */
+  const nValJ = L.filter(l => l.v.jamal === "Oui").length;
+  const nValQ = L.filter(l => l.v.jaouad === "Oui").length;
+  if($("magEtat")) $("magEtat").textContent = L.length
+    ? (L.length + " ligne(s) · " + qte + " pièce(s) sortie(s) · Jamal : " + nValJ + " validée(s) · Jaouad : " + nValQ + " validée(s)")
+    : "Aucune pièce PDR enregistrée sur ce téléphone pour cette période.";
+  /* totaux par piece */
   const tot = {};
-  (REEL || []).forEach(l => { const k = (l.des || "pièce") + "|" + (l.ref || ""); tot[k] = (tot[k] || 0) + (+l.qte || 0); });
+  L.forEach(l => { const k = (l.des || "pièce") + "|" + (l.ref || ""); tot[k] = (tot[k] || 0) + (+l.qte || 0); });
   const tk = Object.keys(tot);
-  $("magTotauxBox").hidden = !tk.length;
-  $("magTotaux").innerHTML = tk.map(k => {
-    const p = k.split("|");
-    return '<div class="mrow"><span>' + esc(p[0]) + (p[1] ? ' <span class="mut">[' + esc(p[1]) + ']</span>' : '') +
+  if($("magTotauxBox")) $("magTotauxBox").hidden = !tk.length;
+  if($("magTotaux")) $("magTotaux").innerHTML = tk.map(k => {
+    const p2 = k.split("|");
+    return '<div class="mrow"><span>' + esc(p2[0]) + (p2[1] ? ' <span class="mut">[' + esc(p2[1]) + ']</span>' : '') +
       '</span><b>× ' + tot[k] + '</b></div>';
   }).join("");
+  if(!L.length){
+    $("magListe").innerHTML = '<div class="empty" style="padding:18px 10px">Aucune pièce sortie pour le moment. ' +
+      'Les pièces notées sur une fiche (arrêt, ligne OFF, CF) apparaissent ici.</div>';
+    return;
+  }
   const html = [];
   let jour = "";
-  L.forEach(l => {
-    if(l.d !== jour){ jour = l.d; html.push('<div class="mday">' + esc(isoToFR(jour)) + '</div>'); }
-    html.push('<div class="mcard' + (MAG_DEMO ? ' demo' : '') + '">' +
-      '<div class="mt">' + (MAG_DEMO ? '<span class="exbadge">EXEMPLE</span>' : '') +
-      esc(l.machine || "—") + (l.ligne ? ' — ' + esc(l.ligne) : '') + '</div>' +
+  L.forEach((l, idx) => {
+    if(l.date !== jour){ jour = l.date; html.push('<div class="mday">' + esc(isoToFR(jour)) + '</div>'); }
+    const dJ = l.v.jamalAt ? isoToFR(String(l.v.jamalAt).slice(0, 10)) : "";
+    const dQ = l.v.jaouadAt ? isoToFR(String(l.v.jaouadAt).slice(0, 10)) : "";
+    html.push('<div class="mcard">' +
+      '<div class="mt">' + esc(l.machine || "—") + (l.ligne ? ' — ' + esc(l.ligne) : '') +
+        ' <span class="mut">· ' + esc(l.type) + '</span></div>' +
       '<div class="mp">' + esc(l.des || "pièce") + (l.ref ? ' <span class="mut">[' + esc(l.ref) + ']</span>' : '') +
-      ' <b>× ' + (+l.qte || 0) + '</b>' + (l.bon ? ' · <span class="nw">bon ' + esc(l.bon) + '</span>' : '') + '</div>' +
+        ' <b>× ' + (+l.qte || 0) + '</b>' + (l.bon ? ' · <span class="nw">bon ' + esc(l.bon) + '</span>' : '') + '</div>' +
       '<div class="ms">' + (l.debut && l.fin ? esc(l.debut) + '–' + esc(l.fin) + ' · ' : '') +
-      (l.poste ? esc(l.poste) + ' · ' : '') + esc(techTxt(l.techs)) + '</div>' +
+        (l.poste ? esc(l.poste) + ' · ' : '') + esc(techTxt(l.techs)) + ' · ' + esc(l.f.id || "") + '</div>' +
+      (RESP
+        ? '<div class="row" style="margin-top:10px">' +
+            '<button type="button" class="btn sm" data-jamal="' + idx + '">Jamal : ' + esc(l.v.jamal || "à dire") + '</button>' +
+            '<button type="button" class="btn sm" data-jaouad="' + idx + '">Jaouad : ' + (l.v.jaouad === "Oui" ? "Validé" : "Non validé") + '</button>' +
+          '</div>' +
+          '<div class="ms">' + (dJ ? 'Jamal ' + esc(dJ) : '') + (dJ && dQ ? ' · ' : '') + (dQ ? 'Jaouad ' + esc(dQ) : '') + '</div>'
+        : (l.v.jamal || l.v.jaouad
+            ? '<div class="ms">' + (l.v.jamal ? 'Jamal : ' + esc(l.v.jamal) + (dJ ? ' · ' + esc(dJ) : '') : '') +
+              (l.v.jaouad ? ' · Jaouad : validé' + (dQ ? ' · ' + esc(dQ) : '') : '') + '</div>'
+            : '')) +
       '</div>');
   });
   $("magListe").innerHTML = html.join("");
+  /* un appui : Jamal dit oui ou non, Jaouad valide ou non */
+  $("magListe").querySelectorAll("[data-jamal]").forEach(b => b.onclick = () => {
+    const l = L[+b.dataset.jamal];
+    if(!l) return;
+    const suite = l.v.jamal === "" ? "Oui" : (l.v.jamal === "Oui" ? "Non" : "");
+    pdrValSet(l.cle, "jamal", suite);
+    renderMag();
+  });
+  $("magListe").querySelectorAll("[data-jaouad]").forEach(b => b.onclick = () => {
+    const l = L[+b.dataset.jaouad];
+    if(!l) return;
+    pdrValSet(l.cle, "jaouad", l.v.jaouad === "Oui" ? "" : "Oui");
+    renderMag();
+  });
 }
+if($("magPer")) $("magPer").querySelectorAll("button[data-v]").forEach(b => b.onclick = () => {
+  MAG_PER = +b.dataset.v;
+  $("magPer").querySelectorAll("button[data-v]").forEach(x => x.classList.toggle("on", x === b));
+  renderMag();
+});
+if($("btnMagXlsx")) $("btnMagXlsx").onclick = () => exportXlsx();
 /* export Excel du magasin : une ligne par piece sortie */
 function magExportCsv(){
   const L = MAG_LIGNES;
@@ -5561,9 +5636,8 @@ function magExportCsv(){
   toast("Fichier .csv téléchargé.");
 }
 $("btnMagCsv").onclick = magExportCsv;
-$("btnMagDemo").onclick = () => { MAG_DEMO = !MAG_DEMO; renderMag(); };
-$("btnMagRefresh").onclick = () => { MAG_LIGNES = null; renderMag(); magCharger().then(renderMag); };
-$("btnMagClose").onclick = () => { MAG = false; MAG_DEMO = false; setStack(["home"], "home"); toast("Mode magasin refermé."); };
+$("btnMagRefresh").onclick = () => { MAG_LIGNES = null; magCharger().then(renderMag); };
+$("btnMagClose").onclick = () => { MAG = false; setStack(["home"], "home"); toast("Mode magasin refermé."); };
 $("btnMagSave").onclick = magEnregistrer;
 
 /* ============================================================
@@ -5715,10 +5789,17 @@ function renderPdr(){
     p.qte = (p.qte === "" ? 1 : (+p.qte || 0) + 1); renderPdr(); });
   host.querySelectorAll("[data-z]").forEach(b => b.onclick = () => { const p = PDR[+b.dataset.z]; if(!p) return; p.qte = 0; renderPdr(); });
   host.querySelectorAll("[data-vu]").forEach(b => b.onclick = () => { const p = PDR[+b.dataset.vu]; if(!p) return;
-    p.valide = p.valide ? "" : new Date().toISOString(); renderPdr(); });
+    const cle = ((F && F.id) || "brouillon") + "|a" + (EDIT >= 0 ? EDIT : "n") + "|" + b.dataset.vu;
+    const suite = p.valide ? "" : "Oui";
+    pdrValSet(cle, "jaouad", suite);
+    p.valide = suite ? (VALID[cle] || {}).jaouadAt : "";
+    renderPdr(); });
   host.querySelectorAll("[data-jamal]").forEach(b => b.onclick = () => { const p = PDR[+b.dataset.jamal]; if(!p) return;
-    p.valJamal = p.valJamal === "" || p.valJamal === undefined ? "Oui" : (p.valJamal === "Oui" ? "Non" : "");
-    p.valJamalAt = p.valJamal ? new Date().toISOString() : ""; renderPdr(); });
+    const cle = ((F && F.id) || "brouillon") + "|a" + (EDIT >= 0 ? EDIT : "n") + "|" + b.dataset.jamal;
+    const suite = (p.valJamal === "" || p.valJamal === undefined) ? "Oui" : (p.valJamal === "Oui" ? "Non" : "");
+    pdrValSet(cle, "jamal", suite);
+    p.valJamal = suite; p.valJamalAt = suite ? (VALID[cle] || {}).jamalAt : "";
+    renderPdr(); });
   host.querySelectorAll("[data-ref]").forEach(inp => inp.oninput = () => { const p = PDR[+inp.dataset.ref]; if(p) p.ref = inp.value; });
   host.querySelectorAll("[data-bon]").forEach(inp => inp.oninput = () => { const p = PDR[+inp.dataset.bon]; if(p) p.bon = inp.value; });
   host.querySelectorAll("[data-des]").forEach(b => b.onclick = () => {
