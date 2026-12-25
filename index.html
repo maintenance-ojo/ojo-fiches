@@ -8091,7 +8091,10 @@ function openTravailNew(){
   pickTn.set([]);
   go("travailnew");
 }
+/* on assigne du travail aux techniciens, plus Jamal : pas au responsable methode
+   ni au directeur industriel (meme liste que les collegues d'un arret) */
 const pickTn = techPicker({ grid:"tnTechGrid", hint:"tnTechHint",
+  exclude: () => COLLEGUE_PAS,
   onChange: a => { TN_TECHS = a.slice(); } });
 async function saveTravailNew(){
   if(!peutCreerTravail()) return;
