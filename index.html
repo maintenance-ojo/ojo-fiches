@@ -264,6 +264,14 @@ body.apercu main{padding-top:34px}
 .dcard.down{border-left:3px solid var(--vert)}
 .dcard.neuf{border-left:3px solid var(--ocre)}
 .dcard .dp{font-weight:700; font-size:14px; margin-top:4px; line-height:1.3}
+/* --- v74 : graphiques en colonnes (par machine, par cause) --- */
+.colchart{background:#fff; border:1px solid var(--bord); border-radius:3px; padding:10px 8px 8px}
+.colin{display:flex; align-items:flex-end; gap:6px; overflow-x:auto; -webkit-overflow-scrolling:touch; padding-bottom:2px}
+.colin > .col{flex:1 0 62px; min-width:62px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end}
+.colin .colv{font-size:10px; font-weight:700; color:var(--txt2); font-variant-numeric:tabular-nums; line-height:1.1; margin-bottom:3px; white-space:nowrap}
+.colin .colb{width:100%; max-width:52px; min-height:3px; background:var(--vert); border-radius:2px 2px 0 0}
+.colin > .col:first-child .colb{background:#0b3d2a}
+.colin .coll{height:34px; margin-top:6px; font-size:9.5px; line-height:1.15; text-align:center; color:var(--txt); overflow:hidden; word-break:break-word; hyphens:auto}
 .badge-new{font-size:10px; font-weight:700; letter-spacing:.5px; color:var(--ocre); border:1px solid #e0c9ad;
   background:#fbf3e9; border-radius:2px; padding:1px 5px; margin-left:6px; vertical-align:1px; white-space:nowrap}
 .drow{display:flex; justify-content:space-between; gap:12px; padding:9px 0; border-bottom:1px solid var(--bord2); font-size:14px; line-height:1.3}
@@ -1263,10 +1271,12 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   </div>
   <div class="sec" style="margin-top:14px">
     <div class="h">Par machine <span id="dashMachCnt"></span></div>
+    <div id="dashMachChart"></div>
     <div id="dashMach"></div>
   </div>
   <div class="sec">
     <div class="h">Par cause <span id="dashCauseCnt"></span></div>
+    <div id="dashCauseChart"></div>
     <div id="dashCause"></div>
   </div>
   <div class="sec">
@@ -1993,7 +2003,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "73";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "74";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -7689,6 +7699,29 @@ function dashSources(){
   $("dashSrcFoot").textContent = at ? ("Dernière lecture des fiches des autres téléphones : " + at)
                                     : "Les fiches des autres téléphones n'ont pas encore été lues.";
 }
+/* v74 : graphiques en colonnes — une colonne par machine / par cause.
+   Hauteur = temps d'arret sur la periode, valeur au-dessus, nom en dessous. */
+function colTxt(min){
+  min = Math.max(0, Math.round(min || 0));
+  if(min < 60) return min + "min";
+  const h = Math.floor(min / 60), m = min % 60;
+  return h + "h" + (m ? pad2(m) : "");
+}
+function dashColonnes(id, items, quoi){
+  const host = $(id);
+  if(!host) return;
+  if(!items.length){ host.innerHTML = '<div class="empty">Aucun arrêt sur la période.</div>'; return; }
+  const max = items.reduce((a, o) => Math.max(a, o.arr || 0), 0) || 1;
+  const H = 118;
+  host.innerHTML = '<div class="colchart"><div class="colin">' + items.map(o => {
+    const h = Math.max(3, Math.round((o.arr || 0) * H / max));
+    return '<div class="col"><div class="colv">' + esc(colTxt(o.arr)) + '</div>' +
+      '<div class="colb" style="height:' + h + 'px"></div>' +
+      '<div class="coll">' + esc(o.k) + '</div></div>';
+  }).join("") + '</div></div>' +
+  '<div class="hint">' + (items.length > 5 ? "Glissez le graphique vers la droite pour voir " + quoi + ". " : "") +
+  "La hauteur des colonnes est le temps d'arrêt sur la période." + '</div>';
+}
 function dashRender(){
   const rows = dashEntrees();
   const n = rows.length;
@@ -7727,6 +7760,7 @@ function dashRender(){
   Object.keys(parMR).forEach(k => { parM[k].arr = unionRows(parMR[k]); });
   const mk = Object.keys(parM).sort((a, b) => parM[b].arr - parM[a].arr);
   $("dashMachCnt").textContent = mk.length ? mk.length + " machine(s)" : "";
+  dashColonnes("dashMachChart", mk.map(k => ({ k:k, arr:parM[k].arr })), "toutes les machines");
   $("dashMach").innerHTML = mk.length
     ? mk.map(k => {
         const o = parM[k];
@@ -7762,6 +7796,8 @@ function dashRender(){
   });
   const ck = Object.keys(parC).sort((a, b) => parC[b].n - parC[a].n || parC[b].arr - parC[a].arr);
   if($("dashCauseCnt")) $("dashCauseCnt").textContent = ck.length ? ck.length + " cause(s)" : "";
+  const ckT = ck.slice().sort((a, b) => (parC[b].arr - parC[a].arr) || (parC[b].n - parC[a].n));
+  dashColonnes("dashCauseChart", ckT.map(k => ({ k:k, arr:parC[k].arr })), "toutes les causes");
   if($("dashCause")) $("dashCause").innerHTML = ck.length
     ? ck.map(k => {
         const o = parC[k];
