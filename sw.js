@@ -42,6 +42,7 @@ self.addEventListener("fetch", e => {
   if(url.origin !== self.location.origin) return;
 
   if(url.pathname && url.pathname.indexOf("arrets.json") >= 0) return;   /* toujours frais */
+  if(url.pathname && url.pathname.indexOf("version.json") >= 0) return;  /* la version, toujours fraiche */
   if(url.pathname && url.pathname.indexOf("/fiches/") >= 0) return;     /* fiches des telephones : toujours fraiches */
 
   if(req.mode === "navigate"){
