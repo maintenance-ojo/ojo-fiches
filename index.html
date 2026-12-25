@@ -161,6 +161,12 @@ input:focus, textarea:focus, select:focus{outline:2px solid #9dc0a9; outline-off
 .seg.c3{grid-template-columns:repeat(3,1fr)}
 .seg.c4{grid-template-columns:repeat(4,1fr)}
 .seg.c5{grid-template-columns:repeat(5,1fr)}
+/* plage de dates : deux champs cote a cote sur le telephone */
+.plage{border:1px solid var(--bord); border-radius:3px; background:#fff; padding:8px; margin-bottom:8px}
+.plage.on{border-color:var(--vert); box-shadow:inset 0 0 0 1px var(--vert)}
+.plage-t{font-size:11.5px; font-weight:700; color:var(--vert); text-transform:uppercase; letter-spacing:.03em; margin-bottom:6px}
+.plage-sep{color:var(--gris2); font-weight:700}
+.plage input{flex:1 1 0; min-width:0}
 .seg button{min-height:50px; padding:8px 4px; border:1px solid var(--bord); border-radius:2px; background:#fff;
   color:var(--txt); font-size:14px; font-weight:600; font-family:inherit; line-height:1.15}
 .seg button.on{background:var(--vert); border-color:var(--vert); color:#fff; font-weight:700}
@@ -1182,8 +1188,17 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   </div>
   <div class="row" id="dashDateRow" style="margin-bottom:8px">
     <button class="btn fix sm" id="dashPrev" style="min-width:56px; justify-content:center">&#8249;</button>
-    <input type="date" id="dashDate">
+    <input type="date" id="dashDate" lang="fr-FR">
     <button class="btn fix sm" id="dashNext" style="min-width:56px; justify-content:center">&#8250;</button>
+  </div>
+  <div class="plage" id="dashPlageRow">
+    <div class="plage-t">Du … au …</div>
+    <div class="row">
+      <input type="date" id="dashDu" lang="fr-FR" aria-label="Du">
+      <span class="plage-sep">→</span>
+      <input type="date" id="dashAu" lang="fr-FR" aria-label="Au">
+    </div>
+    <button class="btn primary sm wide" id="dashPlageGo" style="margin-top:6px">Afficher cette période</button>
   </div>
   <div class="seg c3" id="dashPoste" style="margin-bottom:8px" hidden>
     <button type="button" data-v="07h00">07h – 15h</button>
@@ -6900,7 +6915,8 @@ document.querySelectorAll(".seg").forEach(g => {
     if(g.id === "dashMode"){
       DASH_MODE = b.dataset.v; segSet("dashMode", DASH_MODE);
       if($("dashPoste")) $("dashPoste").hidden = (DASH_MODE !== "poste");
-      if($("dashDateRow")) $("dashDateRow").hidden = (DASH_MODE === "tout");
+      if($("dashDateRow")) $("dashDateRow").hidden = (DASH_MODE === "tout" || DASH_MODE === "plage");
+      if($("dashPlageRow")) $("dashPlageRow").classList.toggle("on", DASH_MODE === "plage");
       dashRender(); return;
     }
     if(g.id === "dashPoste"){ DASH_POSTE = b.dataset.v; segSet("dashPoste", DASH_POSTE); dashRender(); return; }
@@ -7041,6 +7057,14 @@ let DASH_MODE = "mois";
 let DASH_ANCRE = isoJour(new Date());
 let DASH_POSTE = "07h00";
 function dashFenetre(){
+  if(DASH_MODE === "plage"){
+    /* une plage choisie a la main : du jour « du » au jour « au », bornes comprises */
+    const du = /^\d{4}-\d{2}-\d{2}$/.test(DASH_DU || "") ? DASH_DU : isoJour(new Date());
+    const au = /^\d{4}-\d{2}-\d{2}$/.test(DASH_AU || "") ? DASH_AU : du;
+    const a = new Date(du + "T00:00:00"), b = new Date((au < du ? du : au) + "T00:00:00");
+    const from = a.getTime(), to = b.getTime() + 86400000;
+    return { from:from, to:to, jours:Math.max(1, Math.round((to - from) / 86400000)) };
+  }
   const d = new Date((DASH_ANCRE || isoJour(new Date())) + "T12:00:00");
   const y = d.getFullYear(), m = d.getMonth(), j = d.getDate();
   const T = (yy, mm, jj, h) => new Date(yy, mm, jj, h || 0, 0, 0, 0).getTime();
@@ -7065,6 +7089,7 @@ function dashPeriodeTxt(w){
   const d1 = new Date(w.from), d2 = new Date(w.to - 1);
   if(DASH_MODE === "jour") return d1.toLocaleDateString("fr-FR", opt);
   if(DASH_MODE === "poste") return d1.toLocaleDateString("fr-FR", opt) + " · poste " + DASH_POSTE.replace("h00", "h") + " – " + (DASH_POSTE === "23h00" ? "07h" : (DASH_POSTE === "15h00" ? "23h" : "15h"));
+  if(DASH_MODE === "plage") return "du " + d1.toLocaleDateString("fr-FR", opt) + " au " + d2.toLocaleDateString("fr-FR", opt);
   if(DASH_MODE === "semaine") return "semaine du " + d1.toLocaleDateString("fr-FR", opt) + " au " + d2.toLocaleDateString("fr-FR", opt);
   if(DASH_MODE === "mois") return d1.toLocaleDateString("fr-FR", { month:"long", year:"numeric" });
   return "depuis le début";
@@ -7082,6 +7107,8 @@ function dashJours(){
   if(typeof pubFiches === "function") pubFiches().forEach(o => noter(o.f));
   return Math.max(1, Object.keys(set).length);
 }
+let DASH_DU = "";          /* plage choisie : premier jour */
+let DASH_AU = "";          /* plage choisie : dernier jour */
 let DASH_DOUBLONS = 0;
 let DASH_PARTAGES = 0;    /* arrets partages comptes une seule fois */
 function isoJour(d){ return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
@@ -7698,6 +7725,26 @@ if($("dashDate")) $("dashDate").addEventListener("change", () => {
   const v = $("dashDate").value;
   if(/^\d{4}-\d{2}-\d{2}$/.test(v)){ DASH_ANCRE = v; dashRender(); }
 });
+/* plage choisie a la main : « du … au … » */
+function dashPlage(du, au){
+  if(/^\d{4}-\d{2}-\d{2}$/.test(du || "")) DASH_DU = du;
+  if(/^\d{4}-\d{2}-\d{2}$/.test(au || "")) DASH_AU = au;
+  if(DASH_DU && DASH_AU && DASH_AU < DASH_DU){ const t = DASH_DU; DASH_DU = DASH_AU; DASH_AU = t; }
+  if(!DASH_DU || !DASH_AU) return;
+  DASH_MODE = "plage";
+  document.querySelectorAll("#dashMode button[data-v]").forEach(b => b.classList.toggle("on", false));
+  if($("dashPoste")) $("dashPoste").hidden = true;
+  if($("dashDateRow")) $("dashDateRow").hidden = true;
+  if($("dashPlageRow")) $("dashPlageRow").classList.add("on");
+  if($("dashDu")) $("dashDu").value = DASH_DU;
+  if($("dashAu")) $("dashAu").value = DASH_AU;
+  DASH_ANCRE = DASH_DU;
+  dashRender();
+}
+["dashDu","dashAu"].forEach(id => {
+  if($(id)) $(id).addEventListener("change", () => dashPlage($("dashDu").value, $("dashAu").value));
+});
+if($("dashPlageGo")) $("dashPlageGo").onclick = () => dashPlage($("dashDu").value, $("dashAu").value);
 function dashDecale(sens){
   const d = new Date(DASH_ANCRE + "T12:00:00");
   if(DASH_MODE === "jour" || DASH_MODE === "poste") d.setDate(d.getDate() + sens);
@@ -7798,8 +7845,16 @@ $("btnDash").onclick = async () => {
   lsSet(K_VU_FICHES, new Date().toISOString());   /* vu : le compteur repartira de maintenant */
   segSet("dashMode", DASH_MODE); segSet("dashPoste", DASH_POSTE);
   if($("dashDate")) $("dashDate").value = DASH_ANCRE;
+  if(DASH_MODE === "plage"){
+    document.querySelectorAll("#dashMode button[data-v]").forEach(b => b.classList.remove("on"));
+    if(!DASH_DU) DASH_DU = DASH_ANCRE;
+    if(!DASH_AU) DASH_AU = DASH_ANCRE;
+    if($("dashDu")) $("dashDu").value = DASH_DU;
+    if($("dashAu")) $("dashAu").value = DASH_AU;
+  }
+  if($("dashPlageRow")) $("dashPlageRow").classList.toggle("on", DASH_MODE === "plage");
   if($("dashPoste")) $("dashPoste").hidden = (DASH_MODE !== "poste");
-  if($("dashDateRow")) $("dashDateRow").hidden = (DASH_MODE === "tout");
+  if($("dashDateRow")) $("dashDateRow").hidden = (DASH_MODE === "tout" || DASH_MODE === "plage");
   dashRender();                 /* tout de suite, avec ce que ce telephone connait */
   go("dash");
   if(typeof pubCharger === "function"){
