@@ -416,6 +416,8 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div class="h">Technicien de ce téléphone</div>
     <div id="moiLine" style="font-size:15px; line-height:1.35; margin-bottom:10px"></div>
     <button class="btn sm" id="btnMoiChange" style="justify-content:center">Entrer mon code</button>
+    <button class="btn sm" id="btnMoiSwitch" style="justify-content:center; margin-top:8px" hidden>Changer de compte sur ce téléphone</button>
+    <div class="hint" id="moiSwitchHint" hidden>Détache ce téléphone de son technicien et ferme la session : le prochain code saisi prendra sa place.</div>
   </div>
 
   <div class="sec" id="secNew">
@@ -1962,7 +1964,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "71";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "72";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -2351,6 +2353,12 @@ function totalTrav(f){ return (f.travaux || []).reduce((a, t) => a + (+t.duree |
    ============================================================ */
 function renderMoiLine(){
   const l = $("moiLine"), b = $("btnMoiChange");
+  const sw = $("btnMoiSwitch"), swh = $("moiSwitchHint");
+  if(sw){
+    const peut = !!(RESP || aRole(API, "directeur"));
+    sw.hidden = !peut;
+    if(swh) swh.hidden = !peut;
+  }
   if(!l) return;
   if(MOI && MOI.nom){
     l.innerHTML = "Bonjour <b>" + esc(nomCourt(MOI.nom)) + "</b>.<br>" +
@@ -5535,6 +5543,7 @@ const CODES = {};
 let moiFrom = "home";
 
 function renderMoi(){
+  if(typeof renderMoiLine === "function") renderMoiLine();   /* le bouton « Changer de compte » suit les droits */
   const intro = $("moiIntro"), foot = $("moiFoot");
   intro.textContent = MOI && MOI.nom
     ? "Ce téléphone est au nom de " + MOI.nom + ". Entrez le code du technicien qui va l'utiliser pour changer de nom."
@@ -5588,6 +5597,28 @@ function applyMoi(nom, sansDemande){
   return true;
 }
 $("btnMoiChange").onclick = () => openMoi("home");
+/* changer de compte : on detache le telephone et on ferme la session.
+   Le responsable le fait sans code (il doit pouvoir montrer l'ecran d'un autre) ;
+   un technicien ne peut pas detacher le telephone d'un collegue. */
+function changerDeCompte(){
+  const qui = (MOI && MOI.nom) ? MOI.nom : "ce téléphone";
+  if(!confirm("Changer de compte sur ce téléphone ?\n\n" + qui +
+    " est oublié, la session est fermée, et le prochain code saisi prendra sa place.\n" +
+    "Les fiches déjà enregistrées restent, avec le nom de leur auteur.")) return;
+  detacherTelephone();
+  API = Object.assign({}, API_VIDE);
+  apiSave();
+  RESP = false;
+  MOI = null;
+  lsSet(K_MOI, null);
+  API_CACHE = { at:0, fichiers:null, err:"" };
+  updateRespChip();
+  setStack(["home","moi"], "moi");
+  renderMoi();
+  $("moiErr").textContent = "";
+  toast("Téléphone détaché. Entrez le code du compte à utiliser.");
+}
+if($("btnMoiSwitch")) $("btnMoiSwitch").onclick = () => changerDeCompte();
 /* le bouton "Plus tard" n'existe plus : sans nom, pas de fiche */
 $("btnMoiOk").onclick = async () => {
   const v = $("moiCode").value.trim();
@@ -9045,6 +9076,9 @@ function pairNom(){ return (PAIR && (PAIR.nom || PAIR.tech)) ? (PAIR.nom || PAIR
 function verifierAppairage(id){
   if(!id || !id.tech) return "Code refusé.";
   if(aRole(id, "responsable")) return null;                  /* le responsable passe partout */
+  /* le PDG et le directeur industriel ne remplissent pas de fiche : leur code
+     doit ouvrir n'importe quel telephone, sans le reappairer */
+  if(aRole(id, "directeur")) return null;
   if(!PAIR || !PAIR.tech){
     PAIR = { tech:id.tech, nom:id.nom || id.tech, at:Date.now() };
     lsSet(K_PAIR, PAIR);
