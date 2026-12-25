@@ -1337,6 +1337,10 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
 <section class="screen" id="s-preview">
   <div id="previewWarn" class="warnbar" hidden style="margin-bottom:10px">Cette fiche n'est pas enregistrée dans le téléphone. Envoyez-la maintenant.</div>
   <div id="previewLock" class="warnline" hidden></div>
+  <div id="previewPasRelie" class="warnbar" hidden style="margin-bottom:10px">
+    <b>Cette fiche reste dans ce téléphone.</b> Il n'est pas relié au responsable : la fiche n'arrivera pas au tableau de bord.
+    <button class="btn sm" id="btnPasRelieCode" style="margin-top:8px">Entrer mon code personnel</button>
+  </div>
   <div id="previewImp" class="warnline" hidden style="background:#f4f6f4; border-color:#cfdcd4; color:#20452f"></div>
   <div id="paper"></div>
   <div class="sec" id="previewPhotos" hidden>
@@ -2003,7 +2007,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "74";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "75";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -4485,6 +4489,8 @@ function majPreviewEtat(f){
     lk.hidden = !txt;
     if(txt) lk.innerHTML = txt;
   }
+  const pr = $("previewPasRelie");
+  if(pr) pr.hidden = !(f && !f.imp && !pubPret());   /* fiche du telephone, telephone pas relie */
 }
 const CORR_MS = 24 * 3600 * 1000;   /* correction du technicien : 24 h a partir de la fiche */
 function baseCorrection(f){
@@ -4564,6 +4570,7 @@ $("btnPdf").onclick = async () => {
         await navigator.share({ files:[file], title:"Fiche " + f.id, text:"Fiche de poste " + f.id + " — " + techTxt(fTechs(f)) });
         markEnvoye(f);
         diagSave({ at:Date.now(), txt:"partage du PDF accepté par le téléphone" });
+        if(!pubPret()) pdfPasDansApp();
         toast("PDF envoyé.");
         return;
       }catch(err){
@@ -4586,7 +4593,9 @@ $("btnPdf").onclick = async () => {
       "<li>Toucher <b>Partager</b> (ou menu &#8942; → Partager), puis <b>WhatsApp</b>.</li>" +
       "<li>Choisir <b>le responsable</b> ou le groupe, puis envoyer.</li>" +
       "</ol>" +
-      '<div class="hint" style="margin-top:8px">Si le téléphone ne trouve pas le fichier, utiliser « Envoyer le texte » juste en dessous.</div>';
+      '<div class="hint" style="margin-top:8px">Si le téléphone ne trouve pas le fichier, utiliser « Envoyer le texte » juste en dessous.</div>' +
+      (pubPret() ? "" : pdfPasDansAppHtml());
+    if(!pubPret()){ const b = $("btnPdfCode"); if(b) b.onclick = () => { try{ openMoi("home"); }catch(e){} }; }
     toast("PDF enregistré dans Téléchargements.");
   }catch(e){
     diagSave({ at:Date.now(), txt:"échec de création du PDF (" + (e && e.message ? e.message : "erreur") + ")" });
@@ -4596,6 +4605,25 @@ $("btnPdf").onclick = async () => {
   }
 };
 
+if($("btnPasRelieCode")) $("btnPasRelieCode").onclick = () => { try{ openMoi("home"); }catch(e){} };
+
+/* le PDF part par WhatsApp : il ne remplace pas l'envoi au service */
+function pdfPasDansAppHtml(){
+  return '<div class="adv bad" style="margin-top:10px">' +
+    "<b>Le PDF est parti, mais la fiche n'est pas encore dans l'application.</b> " +
+    "Ce téléphone n'est pas relié au responsable : le PDF ne remplace pas l'envoi. " +
+    "Touchez « Entrer mon code personnel », puis « Envoyer mes fiches maintenant » sur l'accueil." +
+    "</div>" +
+    '<button class="btn sm" id="btnPdfCode" style="margin-top:8px">Entrer mon code personnel</button>';
+}
+function pdfPasDansApp(){
+  const d = $("pdfDone");
+  if(!d) return;
+  d.hidden = false;
+  d.innerHTML = pdfPasDansAppHtml();
+  const b = $("btnPdfCode");
+  if(b) b.onclick = () => { try{ openMoi("home"); }catch(e){} };
+}
 $("btnShare").onclick = async () => {
   if(!lastSaved) return;
   const txt = ficheText(lastSaved);
