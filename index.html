@@ -418,6 +418,10 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div class="hint">À utiliser seulement si le technicien ne peut pas ouvrir le fichier avec Chrome : il devra envoyer le PDF avant de fermer la page.</div>
   </div>
 
+  <div class="warnbar" id="homeLinkWarn" hidden style="margin-bottom:10px">
+    <b>Ce téléphone n'est pas encore relié au service.</b> Touchez « Entrer mon code » plus bas : sans code, il n'envoie pas les fiches et ne reçoit pas les travaux.
+  </div>
+
   <div class="sec" id="moiCard">
     <div class="h">Technicien de ce téléphone</div>
     <div id="moiLine" style="font-size:15px; line-height:1.35; margin-bottom:10px"></div>
@@ -456,11 +460,13 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div class="hint">Le guide s'ouvre dans le téléphone, même sans Internet après la première ouverture.</div>
   </div>
 
-  <div class="sec">
+  <div class="sec" id="secResponsable">
     <div class="h">Responsable</div>
     <button class="btn" id="btnResp">Mode responsable<span class="arw">&#8250;</span></button>
     <button class="btn" id="btnDash" style="margin-top:8px" hidden>Tableau de bord<span class="arw">&#8250;</span></button>
     <button class="btn" id="btnTravaux" style="margin-top:8px" hidden>Travaux<span class="arw">&#8250;</span></button>
+    <button class="btn" id="btnHomeApercu" style="margin-top:8px" hidden>Aperçu<span class="arw">&#8250;</span></button>
+    <button class="btn" id="btnHomeParam" style="margin-top:8px" hidden>Paramètres<span class="arw">&#8250;</span></button>
     <div class="hint" id="newFiches" hidden style="margin-top:6px; font-weight:700; color:#0f4d33"></div>
     <div class="hint">Supprimer une fiche, une photo ou une tâche de la liste demande le code du responsable.
     Chaque téléphone publie ses fiches ; le tableau de bord additionne celles de toute l'équipe.</div>
@@ -1987,7 +1993,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "72";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "73";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -5868,7 +5874,7 @@ async function renderDiag(){
     ["Arrêts partagés", (typeof syncEtatTxt === "function" ? syncEtatTxt() : "—"), ""],
     ["Fiches publiées", (typeof pubEtatTxt === "function" ? pubEtatTxt() : "—"), ""],
     ["Fiches des autres téléphones", (typeof pubRecuTxt === "function" ? pubRecuTxt() : "—"), ""],
-    ["Version de l'application", APP_VER + " — 24/12/2026", ""]
+    ["Version de l'application", APP_VER + " — 25/12/2026", ""]
   ];
   $("diagRows").innerHTML = rows.map(r =>
     '<div class="drow"><span class="dk">' + esc(r[0]) + '</span><span class="dv ' + r[2] + '">' + esc(r[1]) + '</span></div>'
@@ -6063,8 +6069,19 @@ function updateRespChip(){
   const mc = $("modeChip"); if(mc) mc.hidden = !(aDeuxMetiers(API) && !RESP);
   renderNouvelles();
   const d = $("btnDash"); if(d) d.hidden = !(RESP || aRole(API, "directeur"));   /* tableau de bord : responsable et directeur */
+  if($("homeLinkWarn")) $("homeLinkWarn").hidden = !(apiActif() && !API.code && !APERCU);
   if($("btnNew")) $("btnNew").hidden = !!APERCU;          /* aperçu : aucune création */
   if($("btnPreHome")) $("btnPreHome").hidden = !!APERCU;
+  /* le bloc Responsable remonte juste sous le bloc technicien quand on est responsable ou directeur */
+  const sr = $("secResponsable"), anc = $("moiCard"), hm = $("s-home");
+  if(sr && anc && hm){
+    const haut = !!(RESP || aRole(API, "directeur"));
+    if(haut){ if(sr.nextElementSibling !== anc) hm.insertBefore(sr, anc); }
+    else { if(hm.lastElementChild !== sr) hm.appendChild(sr); }
+  }
+  const ap = $("btnHomeApercu"), pm = $("btnHomeParam");
+  if(ap) ap.hidden = !(RESP || aRole(API, "directeur"));
+  if(pm) pm.hidden = !(RESP || aRole(API, "directeur"));
   const tv = $("btnTravaux");
   if(tv){
     const tech = !!(MOI && MOI.nom);
@@ -8393,6 +8410,15 @@ function copierTxt(txt){
 }
 
 /* ---------- branchements ---------- */
+if($("btnHomeParam")) $("btnHomeParam").onclick = () => { if(typeof parCharger === "function") parCharger(); go("param"); };
+if($("btnHomeApercu")) $("btnHomeApercu").onclick = () => {
+  if(typeof parCharger === "function") parCharger();
+  go("param");
+  setTimeout(() => {
+    const b = $("parApercuSec");
+    if(b && !b.hidden) b.scrollIntoView({ block:"start" });
+  }, 60);
+};
 if($("btnTravaux")) $("btnTravaux").onclick = async () => {
   travLoad(); renderTravaux(); setStack(["home","travaux"], "travaux");
   await travCharger(); renderTravaux();
