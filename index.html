@@ -754,6 +754,17 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <button type="button" data-v="Faible">Faible</button>
   </div>
 
+  <div id="diffBox" hidden>
+    <label class="lb">Difficulté de la panne</label>
+    <div class="seg c4" id="segDiff">
+      <button type="button" data-v="">—</button>
+      <button type="button" data-v="Facile">Facile</button>
+      <button type="button" data-v="Moyen">Moyen</button>
+      <button type="button" data-v="Difficile">Difficile</button>
+    </div>
+    <div class="hint" id="diffHint">Sert à calculer la note de l'intervention. Laissez « — » si vous ne savez pas : il n'y aura pas de note.</div>
+  </div>
+
   <label class="lb">Cause de la panne</label>
   <button class="btn sm pick" id="btnCause"><span id="causeVal">Choisir la cause</span><span class="arw">&#8250;</span></button>
 
@@ -952,6 +963,14 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
 </div>
 
 <section class="screen" id="s-param">
+  <div class="sec" id="parBaremeSec" hidden>
+    <div class="h">Barème des points</div>
+    <div class="hint" style="margin-bottom:10px">Chaque intervention reçoit une note sur 20 selon sa difficulté et son temps. C'est vous qui fixez le temps de référence de chaque niveau.</div>
+    <div id="parBareme"></div>
+    <button class="btn primary" id="btnParBaremeSave" style="margin-top:10px">Enregistrer le barème</button>
+    <div class="hint">Changer le barème ne modifie pas les fiches déjà enregistrées : leurs notes restent celles du moment où elles ont été remplies.</div>
+  </div>
+
   <div class="sec" id="parVersionSec">
     <div class="h">Version de l'application</div>
     <div id="parVersion" style="font-size:15px; line-height:1.4; margin-bottom:10px"></div>
@@ -1286,6 +1305,11 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   <div class="sec">
     <div class="h">Pannes répétitives <span id="dashRepCnt"></span></div>
     <div id="dashRep"></div>
+  </div>
+  <div class="sec" id="dashNoteSec" hidden>
+    <div class="h">Note des interventions <span id="dashNoteCnt"></span></div>
+    <div id="dashNote"></div>
+    <div class="hint" id="dashNoteFoot">Moyenne des notes sur 20, semaine en cours (lundi → dimanche). Une intervention partagée compte pour chaque technicien. Une intervention sans difficulté n'a pas de note.</div>
   </div>
   <div class="sec">
     <div class="h">Fiches reçues <span id="dashSrcCnt"></span></div>
@@ -2007,7 +2031,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "76";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "77";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -3246,6 +3270,28 @@ async function buildFichePDF(f){
   doc.line(PM, y - ht, PM + PCW, y - ht, CLR.lig, 0.6);
   y -= ht + 12;
 
+  /* ---------- points du poste, par technicien ---------- */
+  const PTS = noteActive() ? pointsParTech(f.entries) : [];
+  if(PTS.length){
+    const rh = 16, hh2 = 20;
+    need(hh2 + rh * PTS.length + 8);
+    doc.rect(PM, y - hh2, PCW, hh2, CLR.vert);
+    doc.text("POINTS DU POSTE — NOTE SUR 20", PM + 12, y - 13.5, 8.6, true, CLR.blanc);
+    doc.text("une intervention sans difficulté n'a pas de note", PM + PCW - 12, y - 13.5, 7.2, false, CLR.blanc, "right", 0);
+    y -= hh2;
+    PTS.forEach((o, i) => {
+      if(y - rh < BAS) contHeader();
+      if(i % 2 === 0) doc.rect(PM, y - rh, PCW, rh, FOND2);
+      doc.text(o.tech, PM + 6, y - 11, 8, true, CLR.ink);
+      doc.text(o.n + " intervention" + (o.n > 1 ? "s" : "") + " notée" + (o.n > 1 ? "s" : ""), PM + 150, y - 11, 7.6, false, CLR.gris);
+      doc.text("total " + o.total + " pts", PM + 268, y - 11, 7.6, false, CLR.gris);
+      doc.text("moyenne " + o.moy + "/20", PM + PCW - 6, y - 11, 8.4, true, CLR.vert, "right", 0);
+      doc.line(PM, y - rh, PM + PCW, y - rh, CLR.lig, 0.4);
+      y -= rh;
+    });
+    y -= 10;
+  }
+
   /* ---------- une carte par arrêt ---------- */
   function photoRows(list, cellW, maxH){
     const rows = [];
@@ -3340,6 +3386,8 @@ async function buildFichePDF(f){
         { lab: "TRAVAIL EFFECTUÉ", v: e.travail || "à compléter" },
         { lab: "ANALYSE", v: "Type : " + (e.type || "—") + "   ·   Priorité : " + (e.prio || "—") +
             "   ·   Panne répétitive : " + (e.rep || "—") },
+        { lab: "DIFFICULTÉ / NOTE", v: (noteActive() && (e.diff || (e.note !== null && e.note !== undefined)))
+            ? ((e.diff || "—") + ((e.note === null || e.note === undefined) ? "" : "   ·   Note : " + noteTxt(e.note))) : "" },
         { lab: "CAUSE / ACTION CORRECTIVE",
           v: (e.cause || e.action) ? ("Cause : " + (e.cause || "—") + "   ·   Action corrective : " + (e.action || "—")) : "" },
         { lab: "PIÈCES DE RECHANGE", v: (function(){
@@ -3720,6 +3768,8 @@ function openEntry(){
   $("eWork").value = cur.travail || "";
   $("eObs").value = cur.obs || "";
   segSet("segType", cur.type || "Corrective");
+  majDiffBox();
+  segSet("segDiff", noteActive() ? (cur.diff || "") : "");
   segSet("segPrio", cur.prio || "Moyenne");
   segSet("segRep", cur.rep || "Non");
   segSet("segRemise", cur.remise || "Oui");
@@ -3752,6 +3802,7 @@ function syncCur(){
   cur.obs = $("eObs").value;
   cur.type = segGet("segType");
   cur.prio = segGet("segPrio");
+  cur.diff = noteActive() ? segGet("segDiff") : "";
   cur.rep = segGet("segRep");
   cur.remise = segGet("segRemise");
   cur.essai = segGet("segEssai");
@@ -3793,6 +3844,135 @@ $("btnDelEntry").onclick = () => {
   setStack(["home","fiche"], "fiche");
 };
 
+/* ============================================================
+   BARÈME DES POINTS — une note sur 20 par intervention
+   note = note max si temps réel <= temps de référence,
+          0 si temps réel >= 2 x temps de référence,
+          descente en ligne droite entre les deux.
+   Une intervention sans difficulté n'a pas de note.
+   ============================================================ */
+const K_BAREME = "ojo.bareme.v1";
+const BAREME_DEFAUT = { Facile:{ ref:10, max:20 }, Moyen:{ ref:30, max:20 }, Difficile:{ ref:90, max:20 } };
+const DIFFS = ["Facile", "Moyen", "Difficile"];
+const NOTE_MODES = ["off", "resp", "tous"];
+function baremePropre(b){
+  /* trois modes : off = personne, resp = le responsable seulement, tous = tous les techniciens */
+  let mode = (b && NOTE_MODES.indexOf(b.mode) >= 0) ? b.mode : null;
+  if(!mode) mode = (b && b.actif) ? "tous" : "resp";   /* reprise de l'ancien interrupteur ; défaut : responsable seulement */
+  const out = { mode:mode };
+  DIFFS.forEach(d => {
+    const s = (b && b[d]) || {};
+    const ref = Math.max(1, Math.min(600, Math.round(+s.ref || BAREME_DEFAUT[d].ref)));
+    const max = Math.max(1, Math.min(20, Math.round(+s.max || BAREME_DEFAUT[d].max)));
+    out[d] = { ref:ref, max:max };
+  });
+  return out;
+}
+/* qui voit la difficulté et les notes ? */
+function noteMode(){ return (BAREME && BAREME.mode) || "resp"; }
+function noteActive(){
+  const m = noteMode();
+  if(m === "tous") return true;
+  if(m === "resp") return !!RESP;     /* le responsable (mode responsable actif sur ce téléphone) */
+  return false;
+}
+function majDiffBox(){ const b = $("diffBox"); if(b) b.hidden = !noteActive(); }
+let BAREME = baremePropre(lsGet(K_BAREME, null));
+function baremeSave(){ lsSet(K_BAREME, BAREME); }
+function noteArret(min, diff){
+  const b = BAREME[diff];
+  if(!b || min === null || min === undefined || min === "" || isNaN(+min)) return null;
+  const ref = +b.ref || 0, max = +b.max || 0;
+  if(!ref || !max) return null;
+  const m = Math.max(0, +min);
+  if(m <= ref) return Math.round(max);
+  if(m >= 2 * ref) return 0;
+  return Math.round(max * (2 - m / ref));
+}
+function noteTxt(n){ return (n === null || n === undefined || n === "") ? "" : (n + "/20"); }
+/* points par technicien sur un ensemble d'arrêts : total et moyenne /20 */
+function pointsParTech(entries){
+  const acc = {};
+  (entries || []).forEach(e => {
+    const nt = (e.note === null || e.note === undefined || e.note === "") ? null : +e.note;
+    if(nt === null || isNaN(nt)) return;
+    const ts = (typeof fTechs === "function" ? fTechs(e) : []);
+    (ts.length ? ts : ["—"]).forEach(t => {
+      acc[t] = acc[t] || { n:0, total:0 };
+      acc[t].n++; acc[t].total += nt;
+    });
+  });
+  return Object.keys(acc).map(k => ({
+      tech:(typeof techTxt === "function" ? (techTxt([k]) || k) : k),
+      n:acc[k].n, total:acc[k].total, moy:Math.round(acc[k].total / acc[k].n)
+    })).sort((a, b) => (b.moy - a.moy) || (b.total - a.total));
+}
+/* moyenne des notes d'une fiche (null si aucune intervention notée) */
+function noteFiche(f){
+  const l = ((f && f.entries) || []).map(e => e.note).filter(n => n !== null && n !== undefined);
+  if(!l.length) return null;
+  return Math.round(l.reduce((a, n) => a + n, 0) / l.length);
+}
+async function baremeCharger(){
+  if(!apiActif() || !API.code) return;
+  try{
+    const r = await apiFetch("/v1/config");
+    const b = r && r.config && r.config.bareme;
+    if(b){ BAREME = baremePropre(b); baremeSave(); parBaremeRender(); }
+  }catch(e){}
+}
+async function baremeEnregistrer(){
+  const val = id => ($(id) ? $(id).value : "");
+  BAREME = baremePropre({
+    mode:(segGet("segNoteMode") || "resp"),
+    Facile:{ ref:val("parRefFacile"), max:val("parMaxFacile") },
+    Moyen:{ ref:val("parRefMoyen"), max:val("parMaxMoyen") },
+    Difficile:{ ref:val("parRefDifficile"), max:val("parMaxDifficile") }
+  });
+  majDiffBox();
+  baremeSave();
+  parBaremeRender();
+  if(!apiActif()){ toast("Barème enregistré sur ce téléphone."); return; }
+  try{
+    const r = await apiFetch("/v1/config", { method:"POST", body:JSON.stringify({ v:1, config:{ bareme:BAREME } }) });
+    if(!r || !r.n) throw new Error("le service n'a pas accepté le barème");
+    toast("Barème enregistré pour tous les téléphones.");
+  }catch(e){
+    toast("Barème gardé sur ce téléphone : " + ((e && e.message) || "service injoignable"));
+  }
+}
+function parBaremeRender(){
+  const host = $("parBareme");
+  if(!host) return;
+  host.innerHTML =
+    '<label class="lb" style="margin-top:0">Qui voit la notation ?</label>' +
+    '<div class="seg c3" id="segNoteMode">' +
+      '<button type="button" data-v="off">Désactivé</button>' +
+      '<button type="button" data-v="resp">Responsable seulement</button>' +
+      '<button type="button" data-v="tous">Tous les techniciens</button>' +
+    '</div>' +
+    '<div class="hint" style="margin:8px 0 12px" id="parNoteModeHint"></div>' +
+    DIFFS.map(d => {
+    const b = BAREME[d];
+    return '<div style="background:#fff; border:1px solid var(--bord); border-radius:3px; padding:10px 12px; margin-bottom:8px">' +
+      '<div style="font-weight:700; margin-bottom:8px">' + d + '</div>' +
+      '<div class="row" style="gap:10px; align-items:flex-start">' +
+        '<div style="flex:1"><label class="lb" for="parRef' + d + '" style="margin-top:0">Temps de référence (min)</label>' +
+        '<input type="number" inputmode="numeric" min="1" max="600" id="parRef' + d + '" value="' + b.ref + '"></div>' +
+        '<div style="flex:1"><label class="lb" for="parMax' + d + '" style="margin-top:0">Note maximale</label>' +
+        '<input type="number" inputmode="numeric" min="1" max="20" id="parMax' + d + '" value="' + b.max + '"></div>' +
+      '</div></div>';
+  }).join("") +
+  '<div class="hint">Règle : note maximale si le temps réel ne dépasse pas le temps de référence ; 0 si le temps réel atteint le double ; entre les deux, la note descend en ligne droite. ' +
+  'Exemple avec 10 min et 20 : 8 min = 20/20, 15 min = 10/20, 20 min = 0. Une intervention sans difficulté n\'a pas de note.</div>';
+  segSet("segNoteMode", noteMode());
+  const hh = $("parNoteModeHint");
+  if(hh) hh.textContent = ({
+    off:"Personne ne voit la difficulté ni les notes : l'application reste exactement comme aujourd'hui.",
+    resp:"Vous seul voyez et remplissez la difficulté ; les techniciens ne voient ni le champ, ni les notes, ni les points du poste.",
+    tous:"Tous les techniciens voient le champ Difficulté dans l'arrêt et les notes sur les fiches."
+  })[noteMode()] || "";
+}
 function saveEntry(){
   if(blocApercu()) return;
   syncCur();
@@ -3818,11 +3998,12 @@ function saveEntry(){
   if(!refusHorsPoste(controleHoraires(F && F.poste, cur.debut, cur.fin), "cet arrêt")) return;
   const e = {
     debut:cur.debut, fin:cur.fin, duree:durMin(cur.debut, cur.fin),
+    note:(noteActive() ? noteArret(durMin(cur.debut, cur.fin), cur.diff || "") : null),
     ligne:cur.ligne || "", machine:cur.machine, panne:cur.panne,
     panneNouvelle:!!cur.panneNouvelle, travail:(cur.travail || "").trim(),
     pdr:PDR.map(p => ({ des:p.des || "", ref:(p.ref || "").trim(), qte:(+p.qte || 0), bon:(p.bon || "").trim(),
                         valide:p.valide || "", valJamal:p.valJamal || "", valJamalAt:p.valJamalAt || "" })),
-    type:cur.type || "", prio:cur.prio || "", cause:cur.cause || "", action:cur.action || "",
+    type:cur.type || "", prio:cur.prio || "", diff:cur.diff || "", cause:cur.cause || "", action:cur.action || "",
     rep:cur.rep || "", remise:cur.remise || "", essai:cur.essai || "", obs:(cur.obs || "").trim(),
     photos:(cur.photos || []).slice(), techs:pickEntry.get(),
     equipe:((cur.equipe === "avec") ? "avec" : "seul"),
@@ -4181,6 +4362,8 @@ function ficheHTML(f){
     if(e.type || e.prio) p.push('<br><b>Analyse :</b> type ' + esc(e.type || "—") + ' · priorité ' + esc(e.prio || "—") +
       ' · panne répétitive ' + esc(e.rep || "—"));
     if(e.cause || e.action) p.push('<br><b>Cause :</b> ' + esc(e.cause || "—") + ' → <b>Action corrective :</b> ' + esc(e.action || "—"));
+    if(noteActive() && (e.diff || (e.note !== null && e.note !== undefined)))
+      p.push('<br><b>Difficulté :</b> ' + esc(e.diff || "—") + ((e.note === null || e.note === undefined) ? '' : ' · <b>Note : ' + esc(noteTxt(e.note)) + '</b>'));
     if((e.pdr && e.pdr.length) || (e.pieces && e.pieces !== "0"))
       p.push('<br><b>Pièces :</b> ' + esc((e.pdr && e.pdr.length)
         ? pdrTxt(e, bonAutorise(e) || bonAutorise(f)) : e.pieces));
@@ -4194,8 +4377,18 @@ function ficheHTML(f){
   });
   p.push('<tr class="sum"><td colspan="3">TOTAL DU POSTE</td>');
   p.push('<td class="num">' + esc(durTxt(tot)) + '</td>');
-  p.push('<td colspan="3">' + f.entries.length + ' arrêt(s)</td></tr>');
+  p.push('<td colspan="3">' + f.entries.length + ' arrêt(s)' +
+    (!noteActive() || noteFiche(f) === null ? '' : ' · note du poste ' + esc(noteTxt(noteFiche(f)))) + '</td></tr>');
   p.push('</tbody></table>');
+  const PTS = noteActive() ? pointsParTech(f.entries) : [];
+  if(PTS.length){
+    p.push('<div class="d-sub">Points du poste — note sur 20</div>');
+    p.push('<table class="d-tab"><thead><tr><th>Technicien</th><th>Interventions notées</th><th>Total</th><th>Moyenne</th></tr></thead><tbody>');
+    PTS.forEach(o => {
+      p.push('<tr><td>' + esc(o.tech) + '</td><td class="num">' + o.n + '</td><td class="num">' + o.total + ' pts</td><td class="num"><b>' + o.moy + '/20</b></td></tr>');
+    });
+    p.push('</tbody></table>');
+  }
   if(f.travaux && f.travaux.length){
     p.push('<div class="d-sub">' + ((f.mode === "cf") ? "Travaux pendant CF"
       : (f.mode === "ligneoff") ? "Travaux pendant Ligne OFF" : "Travaux pendant CIP / Ligne OFF") + '</div>');
@@ -4970,7 +5163,8 @@ function exportLignes(EXP){
   const head = ["N° fiche","Date","Poste","Type","N°","Heure début","Heure fin","Temps d'arrêt (min)",
                 "Ligne","Machine","Panne","Nouvelle panne",
                 "Travail effectué / tâche","Pièces / remarque","Cause","Action corrective","Priorité","Panne répétitive",
-                "Remise en production","Essai","Observations","Technicien(s)","Photos","Visa"].concat(pdrEnTete());
+                "Remise en production","Essai","Observations","Technicien(s)","Photos","Visa"]
+                .concat(noteActive() ? ["Difficulté","Note /20"] : []).concat(pdrEnTete());
   const rows = [];
   const vusArret = {};
   EXP.forEach(f => {
@@ -4983,7 +5177,7 @@ function exportLignes(EXP){
         e.ligne, e.machine, e.panne, e.panneNouvelle ? "Oui" : "Non", e.travail, pdrTxt(e, bonOK),
         e.cause, e.action, e.prio, e.rep, e.remise, e.essai, e.obs,
         techTxt(fTechs(e)), photosOf(e).length || "", f.visa ? "Oui" : "Non"
-      ].concat(pdrLigne(e, bonOK)).concat([(function(){
+      ].concat(noteActive() ? [e.diff || "", (e.note === null || e.note === undefined || e.note === "") ? "" : e.note] : []).concat(pdrLigne(e, bonOK)).concat([(function(){
         const k = (f.date || "") + "|" + (e.machine || "") + "|" + (e.panne || "") + "|" + (e.debut || "") + "|" + (e.fin || "");
         if(vusArret[k]) return "Oui";
         vusArret[k] = 1;
@@ -4995,14 +5189,14 @@ function exportLignes(EXP){
         f.id, isoToFR(f.date), f.poste, "PDR fiche", i+1, "", "", "",
         "", "", "", "", (x.des || ""), "Réf. " + (x.ref || "—") + " × " + (+x.qte || 1), "", "", "", "", "", "", "",
         techTxt(fTechs(f)), "", f.visa ? "Oui" : "Non"
-      ].concat(pdrLigne({ pdr:[{ des:x.des, ref:x.ref, qte:x.qte }] }, false)));
+      ].concat(noteActive() ? ["", ""] : []).concat(pdrLigne({ pdr:[{ des:x.des, ref:x.ref, qte:x.qte }] }, false)));
     });
     (f.travaux || []).forEach((t, i) => {
       rows.push([
         f.id, isoToFR(f.date), f.poste, "Travail CIP/OFF", i+1, "", "", (+t.duree || ""),
         "", "", "", "", t.tache, t.remarque, "", "", "", "", "", "", "",
         techTxt(fTechs(t)), photosOf(t).length || "", f.visa ? "Oui" : "Non"
-      ].concat(pdrLigne(null, bonOK)).concat([""]));
+      ].concat(noteActive() ? ["", ""] : []).concat(pdrLigne(null, bonOK)).concat([""]));
     });
   });
   return { head: head, rows: rows };
@@ -6142,6 +6336,8 @@ function updateRespChip(){
     if(haut){ if(sr.nextElementSibling !== anc) hm.insertBefore(sr, anc); }
     else { if(hm.lastElementChild !== sr) hm.appendChild(sr); }
   }
+  if($("parBaremeSec")) $("parBaremeSec").hidden = !RESP;   /* barème : responsable seulement */
+  majDiffBox();                                              /* la notation peut être réservée au responsable */
   const ap = $("btnHomeApercu"), pm = $("btnHomeParam");
   if(ap) ap.hidden = !(RESP || aRole(API, "directeur"));
   if(pm) pm.hidden = !(RESP || aRole(API, "directeur"));
@@ -6309,6 +6505,7 @@ async function parCharger(){
   parRender();
   parTolRender();
   parPairRender();
+  parBaremeRender();
   /* machines ajoutees par les autres telephones */
   try{
     const r = await apiFetch("/v1/config");
@@ -6364,6 +6561,7 @@ async function forcerMaj(){
   location.replace(u);
 }
 if($("btnParMaj")) $("btnParMaj").onclick = () => forcerMaj();
+if($("btnParBaremeSave")) $("btnParBaremeSave").onclick = () => { baremeEnregistrer(); };
 renderParVersion();
 
 function parTolRender(){
@@ -7775,7 +7973,56 @@ function dashColonnes(id, items, quoi){
   '<div class="hint">' + (items.length > 5 ? "Glissez le graphique vers la droite pour voir " + quoi + ". " : "") +
   "La hauteur des colonnes est le temps d'arrêt sur la période." + '</div>';
 }
+/* ---------- notes de la semaine, par technicien ---------- */
+function semaineBornes(){
+  const d = new Date(); d.setHours(0, 0, 0, 0);
+  const j = (d.getDay() + 6) % 7;                 /* lundi = 0 */
+  const lun = new Date(d); lun.setDate(d.getDate() - j);
+  const dim = new Date(lun); dim.setDate(lun.getDate() + 6);
+  const iso = x => x.getFullYear() + "-" + pad2(x.getMonth() + 1) + "-" + pad2(x.getDate());
+  return { debut:iso(lun), fin:iso(dim) };
+}
+function dashNotes(){
+  const b = semaineBornes();
+  const acc = {};
+  (FICHES || []).forEach(f => {
+    if(!f || !f.date || f.date < b.debut || f.date > b.fin) return;
+    (f.entries || []).forEach(e => {
+      const nt = (e.note === null || e.note === undefined || e.note === "") ? null : +e.note;
+      if(nt === null || isNaN(nt)) return;
+      const ts = (typeof fTechs === "function" ? fTechs(e) : []);
+      (ts.length ? ts : ["—"]).forEach(t => {
+        const k = (typeof nomCourt === "function" ? nomCourt(t) : t) || "—";
+        acc[k] = acc[k] || { n:0, s:0 };
+        acc[k].n++; acc[k].s += nt;
+      });
+    });
+  });
+  const liste = Object.keys(acc).map(k => ({ tech:k, n:acc[k].n, moy:acc[k].s / acc[k].n }))
+    .sort((a, c) => (c.moy - a.moy) || (c.n - a.n));
+  return { bornes:b, liste:liste };
+}
+function dashRenderNotes(){
+  const host = $("dashNote");
+  if(!host) return;
+  if($("dashNoteSec")) $("dashNoteSec").hidden = !noteActive();
+  if(!noteActive()){ host.innerHTML = ""; return; }
+  const D = dashNotes();
+  if($("dashNoteCnt")) $("dashNoteCnt").textContent = "";
+  if($("dashNoteFoot")) $("dashNoteFoot").textContent =
+    "Semaine du " + isoToFR(D.bornes.debut) + " au " + isoToFR(D.bornes.fin) +
+    " · moyenne des notes sur 20. Une intervention partagée compte pour chaque technicien ; une intervention sans difficulté n'a pas de note.";
+  host.innerHTML = D.liste.length
+    ? D.liste.map((o, i) => {
+        const m = (Math.round(o.moy * 10) / 10).toFixed(1).replace(".", ",");
+        return '<div class="dcard"><div class="dl1"><span>' + (i + 1) + '. ' + esc(o.tech) + '</span>' +
+          '<span>' + esc(m) + '/20</span></div>' +
+          '<div class="dl2"><span>' + o.n + ' intervention' + (o.n > 1 ? 's' : '') + ' notée' + (o.n > 1 ? 's' : '') + '</span><span></span></div></div>';
+      }).join("")
+    : '<div class="empty">Aucune intervention notée cette semaine.</div>';
+}
 function dashRender(){
+  dashRenderNotes();
   const rows = dashEntrees();
   const n = rows.length;
   /* temps d'arrêt = union des intervalles (la ligne était arrêtée) : c'est lui qui donne MTTR/MTBF.
@@ -8140,6 +8387,7 @@ function renderApercuListe(){
   const host = $("parApercuListe");
   if(!host) return;
   if($("parApercuSec")) $("parApercuSec").hidden = !RESP;
+  if($("parBaremeSec")) $("parBaremeSec").hidden = !RESP;   /* barème : responsable seulement, jamais en lecture */
   if(!RESP){ host.innerHTML = ""; return; }
   const comptes = [];
   comptes.push({ tech:"anas", nom:"Anas", court:"Anas (directeur industriel)", role:"technicien", roles:["technicien"] });
@@ -8684,6 +8932,8 @@ $("btnDash").onclick = async () => {
     }).catch(() => {});
   }
   try{ supprReprise(); }catch(e){}
+  if(apiActif() && API.code) baremeCharger();   /* le bareme vient du service, comme les listes */
+  majDiffBox();
   renderHome();
   $("homeFoot").textContent = "Version " + APP_VER + " — 24/12/2026 · fonctionne sans Internet";
   if(typeof syncLire === "function") syncLire(true);
