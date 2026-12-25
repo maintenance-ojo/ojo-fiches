@@ -171,6 +171,8 @@ input:focus, textarea:focus, select:focus{outline:2px solid #9dc0a9; outline-off
 .tv-taches li{margin-bottom:6px; line-height:1.35}
 .tv-fait{font-weight:700; color:var(--vert)}
 .tv-photo{width:100%; border:1px solid var(--bord); border-radius:3px; margin-top:8px}
+.tv-hist{font-size:12.5px; color:#3d4a42; padding:6px 0; border-top:1px solid var(--bord2)}
+.tv-hist:first-child{border-top:0}
 /* plage de dates : deux champs cote a cote sur le telephone */
 .plage{border:1px solid var(--bord); border-radius:3px; background:#fff; padding:8px; margin-bottom:8px}
 .plage.on{border-color:var(--vert); box-shadow:inset 0 0 0 1px var(--vert)}
@@ -1381,6 +1383,10 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div class="h">Où en est ce travail</div>
     <div id="tvEtat"></div>
   </div>
+  <div class="sec" id="tvHistSec" hidden>
+    <div class="h">Historique</div>
+    <div id="tvHist"></div>
+  </div>
   <div class="sec" id="tvFaireSec" hidden>
     <div class="h">Marquer fait</div>
     <label class="lb" for="tvRemarque">Remarque (facultatif)</label>
@@ -1394,6 +1400,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   <div class="sec">
     <button class="btn primary" id="btnTvWhatsapp">Envoyer sur WhatsApp</button>
     <button class="btn" id="btnTvCopier" style="margin-top:8px">Copier le texte</button>
+    <button class="btn" id="btnTvModifier" style="margin-top:8px" hidden>Modifier</button>
     <button class="btn" id="btnTvRouvrir" style="margin-top:8px" hidden>Remettre « à faire »</button>
     <div class="hint" id="tvFoot"></div>
   </div>
@@ -1955,7 +1962,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "70";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "71";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -7890,6 +7897,7 @@ let TV = null;            /* le travail ouvert */
 let TV_PHOTO = "";        /* photo du travail ouvert */
 let TV_FAIT_PHOTO = "";   /* photo ajoutee en marquant fait */
 let TN_TECHS = [];        /* techniciens choisis pour un nouveau travail */
+let TN_EDIT = null;       /* null = nouveau travail, sinon l'id du travail modifie */
 
 function peutVoirTravaux(){ return !!(RESP || aRole(API, "directeur") || (MOI && MOI.nom)); }
 function peutCreerTravail(){ return !!RESP; }
@@ -8038,6 +8046,12 @@ function renderTravailVue(){
   $("tvFaireSec").hidden = fait || !peut;
   $("btnTvFait").hidden = fait || !peut;
   if($("btnTvRouvrir")) $("btnTvRouvrir").hidden = !(RESP && fait);
+  if($("btnTvModifier")) $("btnTvModifier").hidden = !RESP;
+  const h = (t.modifs || []).slice().reverse();
+  if($("tvHistSec")) $("tvHistSec").hidden = !h.length;
+  if($("tvHist")) $("tvHist").innerHTML = h.length
+    ? h.map(m => '<div class="tv-hist">Modifié le ' + esc(atTxt(m.at)) + ' par <b>' + esc(nomAff(m.by || "")) + '</b> — ' + esc(m.txt) + '</div>').join("")
+    : "";
   $("tvRemarque").value = "";
   TV_FAIT_PHOTO = "";
   renderTvPhoto();
@@ -8075,6 +8089,7 @@ async function rouvrirTravail(){
 /* ---------- nouveau travail ---------- */
 function openTravailNew(){
   if(!peutCreerTravail()){ toast("Créer un travail : responsable seulement."); return; }
+  TN_EDIT = null;
   TN_TECHS = [];
   segSet("tnType", "preventive");
   segSet("tnPoste", (SET && SET.poste) ? SET.poste : "Normal");
@@ -8089,6 +8104,39 @@ function openTravailNew(){
     const x = document.createElement("option"); x.value = m; x.textContent = m; sel.appendChild(x);
   });
   pickTn.set([]);
+  if($("tnHead")) $("tnHead").textContent = "Nouveau travail";
+  if($("btnTnSave")) $("btnTnSave").textContent = "Enregistrer le travail";
+  TITLES.travailnew = "Nouveau travail";
+  go("travailnew");
+}
+/* modifier un travail deja donne : le responsable seulement. Le texte change,
+   les techniciens voient la nouvelle version, et un « fait » repasse « a faire ». */
+function openTravailEdit(id){
+  if(!RESP){ toast("Modifier un travail : responsable seulement."); return; }
+  const t = travParId(id);
+  if(!t){ toast("Travail introuvable."); return; }
+  TN_EDIT = t.id;
+  TN_TECHS = (t.techs || []).slice();
+  const sel = $("tnMachine");
+  sel.innerHTML = "";
+  [["Ligne 1 (toute la ligne)", "Ligne 1"], ["Ligne 2 (toute la ligne)", "Ligne 2"]].forEach(o => {
+    const x = document.createElement("option"); x.value = o[1]; x.textContent = o[0]; sel.appendChild(x);
+  });
+  MACHINES_MAIN.concat(MACHINES_OTHER).forEach(m => {
+    const x = document.createElement("option"); x.value = m; x.textContent = m; sel.appendChild(x);
+  });
+  if(![...sel.options].some(o => o.value === t.machine)){
+    const x = document.createElement("option"); x.value = t.machine; x.textContent = t.machine; sel.appendChild(x);
+  }
+  sel.value = t.machine || "";
+  segSet("tnType", TYPES_TRAV[t.type] ? t.type : "autre");
+  segSet("tnPoste", t.poste || "Normal");
+  $("tnTaches").value = (t.taches || []).join("\n");
+  $("tnDate").value = t.date || isoJour(new Date());
+  pickTn.set((t.techs || []).slice());
+  if($("tnHead")) $("tnHead").textContent = "Modifier le travail";
+  if($("btnTnSave")) $("btnTnSave").textContent = "Enregistrer les modifications";
+  TITLES.travailnew = "Modifier le travail";
   go("travailnew");
 }
 /* on assigne du travail aux techniciens, plus Jamal : pas au responsable methode
@@ -8106,12 +8154,37 @@ async function saveTravailNew(){
   if(!machine){ toast("Choisissez la machine ou la ligne."); return; }
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){ toast("Choisissez la date."); return; }
   if(!TN_TECHS.length){ toast("Choisissez au moins un technicien."); return; }
-  const t = { id:"T" + Date.now().toString(36).toUpperCase(), type:type, machine:machine,
-              taches:taches, date:date, poste:(segGet("tnPoste") || "Normal"),
-              techs:TN_TECHS.slice(), etat:"afaire", fait:null,
-              cree:{ at:new Date().toISOString(), by:(MOI && MOI.nom) || "" } };
+  const ancien = TN_EDIT ? travParId(TN_EDIT) : null;
+  let t;
+  if(ancien){
+    const avant = JSON.stringify({ type:ancien.type, machine:ancien.machine, taches:ancien.taches,
+      date:ancien.date, poste:ancien.poste, techs:ancien.techs });
+    const apres = JSON.stringify({ type:type, machine:machine, taches:taches, date:date,
+      poste:(segGet("tnPoste") || "Normal"), techs:TN_TECHS.slice() });
+    t = Object.assign({}, ancien);
+    t.type = type; t.machine = machine; t.taches = taches; t.date = date;
+    t.poste = segGet("tnPoste") || "Normal";
+    t.techs = TN_TECHS.slice();
+    if(avant !== apres){
+      t.modifs = (ancien.modifs || []).slice();
+      let quoi = "texte du travail modifié";
+      if(travFait(ancien)){
+        quoi += " — il était marqué fait, il repasse « à faire »";
+        t.etat = "afaire";
+        t.fait = null;
+      }
+      t.modifs.push({ at:new Date().toISOString(), by:(MOI && MOI.nom) || "", txt:quoi });
+    }
+  } else {
+    t = { id:"T" + Date.now().toString(36).toUpperCase(), type:type, machine:machine,
+          taches:taches, date:date, poste:(segGet("tnPoste") || "Normal"),
+          techs:TN_TECHS.slice(), etat:"afaire", fait:null,
+          cree:{ at:new Date().toISOString(), by:(MOI && MOI.nom) || "" } };
+  }
   const ok = await travPousser(t);
-  toast(ok ? "Travail enregistré et envoyé." : "Travail enregistré sur ce téléphone. Il partira au service dès qu'il répondra.");
+  toast(ok ? (ancien ? "Modifications enregistrées et envoyées." : "Travail enregistré et envoyé.")
+           : (ancien ? "Modifications enregistrées sur ce téléphone." : "Travail enregistré sur ce téléphone. Il partira au service dès qu'il répondra."));
+  TN_EDIT = null;
   setStack(["home","travaux"], "travaux");
   renderTravaux();
   if(typeof updateRespChip === "function") updateRespChip();
@@ -8153,6 +8226,7 @@ if($("btnNewTravail")) $("btnNewTravail").onclick = () => openTravailNew();
 if($("btnTnSave")) $("btnTnSave").onclick = () => saveTravailNew();
 if($("btnTvFait")) $("btnTvFait").onclick = () => marquerFait();
 if($("btnTvRouvrir")) $("btnTvRouvrir").onclick = () => rouvrirTravail();
+if($("btnTvModifier")) $("btnTvModifier").onclick = () => { if(TV) openTravailEdit(TV.id); };
 /* ouvre WhatsApp avec le texte deja ecrit : Jamal choisit le groupe et appuie sur envoyer */
 function travLienWhatsapp(t){
   return "https://wa.me/?text=" + encodeURIComponent(travWhatsappTexte(t));
