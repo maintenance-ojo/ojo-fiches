@@ -211,9 +211,9 @@ input:focus, textarea:focus, select:focus{outline:2px solid #9dc0a9; outline-off
 .dcard .dl1{display:flex; justify-content:space-between; gap:8px; font-size:14.5px; font-weight:700}
 .dcard .dl2{display:flex; justify-content:space-between; gap:8px; font-size:13px; color:var(--txt2); margin-top:3px}
 .dbig{display:flex; flex-wrap:wrap; border:1px solid var(--bord); border-radius:3px; background:#fff; margin-top:8px}
-.dbig > div{flex:1 1 44%; min-width:0; padding:10px 8px; text-align:center}
-.dbig > div:nth-child(2n){border-left:1px solid var(--bord)}
-.dbig > div:nth-child(3), .dbig > div:nth-child(4){border-top:1px solid var(--bord)}
+.dbig > div{flex:1 1 28%; min-width:0; padding:10px 6px; text-align:center}
+.dbig > div:nth-child(3n+2), .dbig > div:nth-child(3n){border-left:1px solid var(--bord)}
+.dbig > div:nth-child(n+4){border-top:1px solid var(--bord)}
 .dbig .n{font-size:22px; font-weight:700; color:var(--vert); font-variant-numeric:tabular-nums; line-height:1.1; white-space:nowrap}
 .ttab{width:100%; table-layout:fixed; border-collapse:collapse; background:#fff; border:1px solid var(--bord); font-size:10px}
 .ttab th{background:var(--vert); color:#fff; font-size:7.5px; letter-spacing:0; text-transform:uppercase;
@@ -750,6 +750,17 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   <label class="lb">Technicien(s) de cet arrêt</label>
   <div class="tgrid" id="eTechGrid"></div>
   <div class="hint" id="eTechHint"></div>
+
+  <label class="lb">Travail sur cet arrêt</label>
+  <div class="seg c2" id="segEquipe">
+    <button type="button" data-v="seul">Seul</button>
+    <button type="button" data-v="avec">Avec un collègue</button>
+  </div>
+  <div id="colBox" hidden>
+    <label class="lb">Collègue(s) concerné(s)</label>
+    <div class="tgrid" id="eColGrid"></div>
+    <div class="hint" id="eColHint"></div>
+  </div>
 
   <label class="lb">Photos <span class="phcount" id="ePhotoCount"></span></label>
   <div class="phgrid" id="ePhotoGrid"></div>
@@ -1824,7 +1835,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "66";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "69";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -1870,6 +1881,14 @@ const PDR_DES = [
   "Bouchon / bague", "Graisse", "Huile", "Autre pièce"
 ];
 function fTechs(o){ return (o && Array.isArray(o.techs) && o.techs.length) ? o.techs : (o && o.technicien ? [o.technicien] : []); }
+/* arrêt partagé : le technicien de l'arrêt, plus les collègues qu'il a déclarés */
+function techsArret(e, f){
+  const base = (e && Array.isArray(e.techs) && e.techs.length) ? e.techs.slice() : (f ? fTechs(f).slice() : []);
+  ((e && e.collegues) || []).forEach(n => { if(n && base.indexOf(n) < 0) base.push(n); });
+  return base;
+}
+function arretPartage(e){ return !!((e && e.collegues && e.collegues.length) || (e && e.equipe === "avec")); }
+function techArretTxt(e, f){ return techTxt(techsArret(e, f)) + (arretPartage(e) ? " · partagé" : ""); }
 
 /* ============================================================
    STOCKAGE
@@ -2536,7 +2555,8 @@ function renderFiche(){
     ? '<div><div class="n">' + (F.travaux || []).length + '</div><div class="l">Travaux</div></div>' +
       '<div><div class="n">' + esc(durTxt(totalTrav(F))) + '</div><div class="l">Temps travaillé</div></div>'
     : '<div><div class="n">' + F.entries.length + '</div><div class="l">Arrêts</div></div>' +
-      '<div><div class="n">' + esc(durTxt(tot)) + '</div><div class="l">Temps d\'arrêt</div></div>';
+      '<div><div class="n">' + esc(durTxt(ficheUnionMin(F))) + '</div><div class="l">Temps d\'arrêt</div></div>' +
+      '<div><div class="n">' + esc(durTxt(ficheSommeMin(F))) + '</div><div class="l">Temps d\'intervention</div></div>';
   /* en Ligne OFF / CF : pas d'arret du tout, la machine et les travaux prennent la place */
   if($("entSec")) $("entSec").hidden = off;
   if($("travHead")) $("travHead").innerHTML = (off ? ("Travaux pendant " + modeTxt(mode)) : "Travaux CIP / Ligne OFF") +
@@ -2573,7 +2593,10 @@ function renderFiche(){
           '</tr>';
       });
       h += '</tbody></table>' +
-        '<div class="ttot"><span>TOTAL — ' + F.entries.length + ' arrêt(s)</span><b>' + esc(durTxt(totalMin(F))) + '</b></div>';
+        '<div class="ttot"><span>TOTAL — ' + F.entries.length + ' arrêt(s)<br>' +
+          '<span style="font-weight:400; color:#4a5a50">temps d\'arrêt ' + esc(durTxt(ficheUnionMin(F))) +
+          ' · temps d\'intervention ' + esc(durTxt(ficheSommeMin(F))) + '</span></span>' +
+          '<b>' + esc(durTxt(ficheUnionMin(F))) + '</b></div>';
       tt.innerHTML = h;
     }
   }
@@ -2596,8 +2619,9 @@ function renderFiche(){
           ? '<div class="l2">' + esc(e.type || "—") + (e.prio ? ' · ' + esc(e.prio) : '') +
             (e.rep === "Oui" ? ' · répétitive' : '') + '</div>'
           : '') +
-        (techTxt(fTechs(e)) && techTxt(fTechs(e)) !== techTxt(fTechs(F))
-          ? '<div class="l2">Technicien(s) : ' + esc(techTxt(fTechs(e))) + '</div>' : '') +
+        (techTxt(techsArret(e, F)) && (arretPartage(e) || techTxt(techsArret(e, F)) !== techTxt(fTechs(F)))
+          ? '<div class="l2">Technicien(s) : ' + esc(techTxt(techsArret(e, F))) + '</div>' : '') +
+        (arretPartage(e) ? '<div class="bad">ARRÊT PARTAGÉ</div>' : '') +
         (e.panneNouvelle ? '<div class="bad">NOUVELLE PANNE</div>' : '') +
         (!e.travail ? '<div class="bad">À COMPLÉTER : travail effectué</div>' : '') +
         (!arretMin(e) ? '<div class="bad">À COMPLÉTER : heure de l\'arrêt</div>' : '') +
@@ -2952,7 +2976,7 @@ async function buildFichePDF(f){
 
   /* ---------- résumé ---------- */
   const sumTxt = f.entries.length + (f.entries.length > 1 ? " arrêts" : " arrêt") + "   ·   " +
-    durTxt(totalMin(f)) + " d'arrêt" +
+    "temps d'arrêt " + durTxt(ficheUnionMin(f)) + "   ·   temps d'intervention " + durTxt(ficheSommeMin(f)) +
     ((f.travaux || []).length ? "   ·   CIP / Ligne OFF : " + durTxt(totalTrav(f)) : "");
   doc.rect(PM, y - 20, PCW, 20, VERT_PALE);
   doc.text(sumTxt, PM + 12, y - 13.5, 8.4, true, CLR.vert);
@@ -2968,13 +2992,14 @@ async function buildFichePDF(f){
   /* ---------- tableau des arrêts ---------- */
   const TC = [
     { w: 16,  l: "N°",          a: "num" },
-    { w: 86,  l: "Machine" },
-    { w: 40,  l: "Ligne" },
+    { w: 76,  l: "Machine" },
+    { w: 38,  l: "Ligne" },
     { w: 30,  l: "Début",       a: "num" },
     { w: 30,  l: "Fin",         a: "num" },
     { w: 34,  l: "Durée",       a: "num" },
-    { w: 48,  l: "Type" },
-    { w: 199, l: "Cause" },
+    { w: 44,  l: "Type" },
+    { w: 143, l: "Cause" },
+    { w: 72,  l: "Technicien(s)" },
     { w: 40,  l: "Remise en production", a: "center" }
   ];
   const TFS = 7.4, TLH = 8.8;
@@ -2999,13 +3024,15 @@ async function buildFichePDF(f){
   need(46);
   doc.rect(PM, y - 20, PCW, 20, CLR.vert);
   doc.text("TABLEAU DES ARRÊTS", PM + 12, y - 13.5, 8.6, true, CLR.blanc);
-  doc.text(f.entries.length + (f.entries.length > 1 ? " arrêts" : " arrêt") + "   ·   " + durTxt(totalMin(f)),
+  doc.text(f.entries.length + (f.entries.length > 1 ? " arrêts" : " arrêt") + "   ·   " +
+    "arrêt " + durTxt(ficheUnionMin(f)) + "   ·   intervention " + durTxt(ficheSommeMin(f)),
     PM + PCW - 12, y - 13.5, 8.6, true, CLR.blanc, "right", 0);
   y -= 20;
   tHead();
   f.entries.forEach((e, i) => {
     const cells = [String(i + 1), e.machine || "", e.ligne || "—", e.debut || "—", e.fin || "—",
-      durTxt(arretMin(e)), e.type || "—", e.cause || "—", e.remise || "—"];
+      durTxt(arretMin(e)), e.type || "—", e.cause || "—",
+      techTxt(techsArret(e, f)) + (arretPartage(e) ? "  ·  partagé" : ""), e.remise || "—"];
     const wr = cells.map((v, k) => wrapText(String(v), TC[k].w - 6, TFS, false));
     let n = 1;
     wr.forEach(l => { if(l.length > n) n = l.length; });
@@ -3014,7 +3041,7 @@ async function buildFichePDF(f){
     let x = PM;
     TC.forEach((c, k) => {
       doc.line(x, y, x, y - h, CLR.lig, 0.4);
-      const ok = (k === 8 && cells[k] === "Oui");
+      const ok = (k === 9 && cells[k] === "Oui");
       wr[k].forEach((ln, li) => {
         const ty = y - 3.6 - TFS * 0.82 - li * TLH;
         if(c.a === "num") doc.text(ln, x + c.w - 3, ty, TFS, false, CLR.ink, "right", 0);
@@ -3031,8 +3058,8 @@ async function buildFichePDF(f){
   if(y - ht < BAS){ contHeader(); tHead(); }
   doc.rect(PM, y - ht, PCW, ht, CLR.fond);
   doc.text("TOTAL", PM + 3, y - 11, 8, true, CLR.ink);
-  const xd = PM + 16 + 86 + 40 + 30 + 30 + 34;
-  doc.text(durTxt(totalMin(f)), xd - 3, y - 11, 8, true, CLR.ink, "right", 0);
+  const xd = PM + 16 + 76 + 38 + 30 + 30 + 34;
+  doc.text(durTxt(ficheUnionMin(f)), xd - 3, y - 11, 8, true, CLR.ink, "right", 0);
   doc.text(f.entries.length + " arrêt(s)", xd + 48 - 3, y - 11, 7.6, false, CLR.gris);
   doc.line(PM, y - ht, PM + PCW, y - ht, CLR.lig, 0.6);
   y -= ht + 12;
@@ -3127,6 +3154,7 @@ async function buildFichePDF(f){
       e.debut && e.fin ? (e.debut + " – " + e.fin) : "",
       [
         { lab: "HORAIRE", v: "Intervention de " + (e.debut || "—") + " à " + (e.fin || "—") },
+        { lab: "TECHNICIEN(S)", v: techArretTxt(e, f) },
         { lab: "TRAVAIL EFFECTUÉ", v: e.travail || "à compléter" },
         { lab: "ANALYSE", v: "Type : " + (e.type || "—") + "   ·   Priorité : " + (e.prio || "—") +
             "   ·   Panne répétitive : " + (e.rep || "—") },
@@ -3177,9 +3205,11 @@ async function buildFichePDF(f){
   need(46);
   y -= 4;
   doc.rect(PM, y - 34, PCW, 34, CLR.vert);
-  doc.text("TEMPS D'ARRÊT DU POSTE", PM + 14, y - 14, 8.2, true, CLR.vertClair);
-  doc.text(durTxt(totalMin(f)), PM + 14, y - 27, 14, true, CLR.blanc);
-  doc.text(f.entries.length + (f.entries.length > 1 ? " arrêts" : " arrêt"), PM + 120, y - 27, 9, false, CLR.blanc);
+  doc.text("TEMPS D'ARRÊT (ligne arrêtée)", PM + 14, y - 14, 8.2, true, CLR.vertClair);
+  doc.text(durTxt(ficheUnionMin(f)), PM + 14, y - 27, 14, true, CLR.blanc);
+  doc.text("TEMPS D'INTERVENTION (travail de l'équipe)", PM + 150, y - 14, 8.2, true, CLR.vertClair);
+  doc.text(durTxt(ficheSommeMin(f)), PM + 150, y - 27, 14, true, CLR.blanc);
+  doc.text(f.entries.length + (f.entries.length > 1 ? " arrêts" : " arrêt"), PM + 270, y - 27, 9, false, CLR.blanc);
   if((f.travaux || []).length){
     doc.text("CIP / LIGNE OFF", PM + PCW - 14, y - 14, 8.2, true, CLR.vertClair, "right", 0);
     doc.text(durTxt(totalTrav(f)), PM + PCW - 14, y - 27, 12, true, CLR.blanc, "right", 0);
@@ -3385,6 +3415,7 @@ function addEntry(){
   cur = { debut:"", fin:"", duree:null, ligne:SET.ligne || MACH_LIGNE || "", machine:null, panne:null,
           panneNouvelle:false, travail:"", pieces:"", pdr:[], type:"Corrective", prio:"Moyenne",
           cause:"", action:"", rep:"Non", remise:"Oui", essai:"Conforme", obs:"", photos:[],
+          equipe:"seul", collegues:[],
           techs:(F ? fTechs(F).slice() : []) };
   renderMachineSel();
   go("machine");
@@ -3516,6 +3547,9 @@ function openEntry(){
   pdrReset(cur.pdr || []);
   stripEntry.set(cur.photos || []);
   pickEntry.set(cur.techs || (F ? fTechs(F) : []));
+  segSet("segEquipe", cur.equipe === "avec" ? "avec" : "seul");
+  pickCol.set(cur.collegues || []);
+  syncEquipe();
   $("btnDelEntry").hidden = !(RESP && EDIT >= 0);
   updateDur();
   go("entry");
@@ -3539,7 +3573,21 @@ function syncCur(){
   cur.rep = segGet("segRep");
   cur.remise = segGet("segRemise");
   cur.essai = segGet("segEssai");
+  syncEquipe();
   updateDur();
+}
+/* « seul » par défaut : le champ ne bloque jamais un technicien pressé */
+function syncEquipe(){
+  if(cur) cur.equipe = (segGet("segEquipe") === "avec") ? "avec" : "seul";
+  const avec = !!(cur && cur.equipe === "avec");
+  if($("colBox")) $("colBox").hidden = !avec;
+  if(avec && typeof pickCol !== "undefined") pickCol.render();
+  if($("eColHint")){
+    if(!avec) $("eColHint").textContent = "";
+    else $("eColHint").textContent = pickCol.get().length
+      ? ("Arrêt partagé avec " + pickCol.get().map(nomCourt).join(", ") + " : il compte une seule fois dans les totaux.")
+      : "Touchez le ou les collègues qui ont travaillé sur cet arrêt. Un arrêt partagé ne compte qu'une fois.";
+  }
 }
 ["eStart","eEnd","eWork","eObs"].forEach(id => {
   $(id).addEventListener("input", syncCur);
@@ -3593,7 +3641,10 @@ function saveEntry(){
                         valide:p.valide || "", valJamal:p.valJamal || "", valJamalAt:p.valJamalAt || "" })),
     type:cur.type || "", prio:cur.prio || "", cause:cur.cause || "", action:cur.action || "",
     rep:cur.rep || "", remise:cur.remise || "", essai:cur.essai || "", obs:(cur.obs || "").trim(),
-    photos:(cur.photos || []).slice(), techs:pickEntry.get()
+    photos:(cur.photos || []).slice(), techs:pickEntry.get(),
+    equipe:((cur.equipe === "avec") ? "avec" : "seul"),
+    collegues:((cur.equipe === "avec")
+      ? (cur.collegues || []).filter(n => pickEntry.get().indexOf(n) < 0) : [])
   };
   e.pieces = pdrTxt(e);
   if(EDIT >= 0){
@@ -3723,7 +3774,9 @@ function techPicker(cfg){
   function render(){
     const g = $(cfg.grid);
     g.innerHTML = "";
-    const names = TECHS.slice().sort((a, b) => rangNom(a) - rangNom(b));
+    const ex = (cfg.exclude ? (cfg.exclude() || []) : []);
+    const names = TECHS.slice().sort((a, b) => rangNom(a) - rangNom(b))
+      .filter(n => ex.indexOf(n) < 0 || sel.indexOf(n) >= 0);
     sel.forEach(n => { if(names.indexOf(n) < 0) names.push(n); });
     names.forEach(n => {
       const i = sel.indexOf(n);
@@ -3755,7 +3808,10 @@ function techPicker(cfg){
 }
 const pickFiche = techPicker({ grid:"fTechGrid", hint:"fTechHint" });
 const pickEntry = techPicker({ grid:"eTechGrid", hint:"eTechHint",
-  onChange: a => { if(cur) cur.techs = a.slice(); } });
+  onChange: a => { if(cur) cur.techs = a.slice(); if(typeof pickCol !== "undefined") pickCol.render(); } });
+const pickCol = techPicker({ grid:"eColGrid", hint:"eColHint",
+  exclude: () => pickEntry.get(),
+  onChange: a => { if(cur) cur.collegues = a.slice(); syncEquipe(); } });
 const pickTrav = techPicker({ grid:"tTechGrid", hint:"tTechHint" });
 
 /* ============================================================
@@ -3770,7 +3826,8 @@ function openClose(){
     '<div class="r"><span class="k">Technicien(s)</span><span class="v">' + esc(techTxt(fTechs(F))) + '</span></div></div>';
   $("closeTot").innerHTML =
     '<div><div class="n">' + F.entries.length + '</div><div class="l">Arrêts</div></div>' +
-    '<div><div class="n">' + esc(durTxt(tot)) + '</div><div class="l">Temps total</div></div>';
+    '<div><div class="n">' + esc(durTxt(ficheUnionMin(F))) + '</div><div class="l">Temps d\'arrêt</div></div>' +
+    '<div><div class="n">' + esc(durTxt(ficheSommeMin(F))) + '</div><div class="l">Temps d\'intervention</div></div>';
   resetSig(F.visa || null);
   go("close");
 }
@@ -3809,6 +3866,8 @@ function entryDiff(o, n, i){
     L.push("photos : " + (o.photos||[]).length + " -> " + (n.photos||[]).length);
   if(techRaw(fTechs(o)) !== techRaw(fTechs(n)))
     L.push("technicien(s) " + (techTxt(fTechs(o))||"-") + " -> " + techTxt(fTechs(n)));
+  if((o.equipe || "seul") !== (n.equipe || "seul") || techRaw(o.collegues || []) !== techRaw(n.collegues || []))
+    L.push("travail " + ((n.equipe === "avec") ? ("partagé avec " + (techTxt(n.collegues || []) || "-")) : "seul"));
   return L.length ? ("arrêt n°" + (i+1) + " : " + L.join(", ")) : "";
 }
 function validateFiche(){
@@ -3927,7 +3986,7 @@ function ficheHTML(f){
     p.push('<td class="num">' + esc(durTxt(arretMin(e))) + '</td>');
     p.push('<td>' + esc(e.machine) + (e.ligne ? '<br><span style="color:#555;font-size:10px">' + esc(e.ligne) + '</span>' : '') + '</td>');
     p.push('<td>' + esc(e.panne) + (e.panneNouvelle ? ' <i>(nouvelle)</i>' : '') + '</td>');
-    p.push('<td>' + esc(techTxt(fTechs(e))) + '</td>');
+    p.push('<td>' + esc(techArretTxt(e, f)) + '</td>');
     p.push('</tr>');
     p.push('<tr><td colspan="7" class="work">');
     p.push('<b>Travail effectué :</b> ' + (e.travail ? esc(e.travail) : '<span style="color:#9b2318">à compléter</span>'));
@@ -4008,7 +4067,7 @@ function ficheText(f){
   f.entries.forEach((e, i) => {
     L.push("*" + (i+1) + ") " + e.debut + " → " + e.fin + " (" + durTxt(arretMin(e)) + ")*");
     L.push(e.machine + (e.ligne ? " — " + e.ligne : "") + " / " + e.panne + (e.panneNouvelle ? " (nouvelle panne)" : ""));
-    L.push("Technicien(s) : " + techTxt(fTechs(e)));
+    L.push("Technicien(s) : " + techArretTxt(e, f));
     L.push("Temps d'arrêt : " + durTxt(arretMin(e)));
     L.push("Type : " + (e.type || "—") + " · Priorité : " + (e.prio || "—") + " · Répétitive : " + (e.rep || "—"));
     if(e.cause || e.action) L.push("Cause : " + (e.cause || "—") + " → Action : " + (e.action || "—"));
@@ -4033,7 +4092,8 @@ function ficheText(f){
     f.modifs.slice(-4).forEach(m => L.push(atTxt(m.at) + " — " + nomAff(m.by) + " — " + m.txt));
     L.push("");
   }
-  L.push("*Total du poste : " + f.entries.length + " arrêt(s) — " + durTxt(totalMin(f)) + "*");
+  L.push("*Total du poste : " + f.entries.length + " arrêt(s) — temps d'arrêt " + durTxt(ficheUnionMin(f)) +
+    " — temps d'intervention " + durTxt(ficheSommeMin(f)) + "*");
   L.push(f.visa ? "Visa : signé sur le PDF" : (f.visaRecu ? "Visa : signé sur le téléphone d'origine" : "Visa : non signé"));
   return L.join("\n");
 }
@@ -7023,6 +7083,7 @@ function dashJours(){
   return Math.max(1, Object.keys(set).length);
 }
 let DASH_DOUBLONS = 0;
+let DASH_PARTAGES = 0;    /* arrets partages comptes une seule fois */
 function isoJour(d){ return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
 function dashDates(){
   /* bornes de la periode choisie, et de la periode precedente de meme longueur */
@@ -7035,6 +7096,51 @@ function dashCle(r){
   const e = r.e || {};
   return (r.f.date || "") + "|" + (e.machine || "") + "|" + (e.panne || "") + "|" + (e.debut || "") + "|" + (e.fin || "");
 }
+function dashArretPlage(r){
+  const x = dashInstant(r);
+  if(x === null) return null;
+  return { a:x, b:x + (arretMin(r.e) || 0) * 60000 };
+}
+/* deux lignes sont le meme arret quand : meme machine, intervalles qui se recouvrent ou se touchent,
+   et l'un des deux a declare l'autre comme collegue. Alors on garde une duree, pas deux. */
+function memeArretPartage(x, r){
+  if(!x || !r || x === r) return false;
+  const m = (x.e || {}).machine || "";
+  if(!m || !memeTexte(m, (r.e || {}).machine)) return false;
+  const p1 = dashArretPlage(x), p2 = dashArretPlage(r);
+  if(!p1 || !p2) return false;
+  if(p1.a > p2.b || p2.a > p1.b) return false;
+  const t1 = techsArret(x.e, x.f), t2 = techsArret(r.e, r.f);
+  const c1 = (x.e && x.e.collegues) || [], c2 = (r.e && r.e.collegues) || [];
+  return c1.some(n => t2.indexOf(n) >= 0) || c2.some(n => t1.indexOf(n) >= 0);
+}
+/* temps d'arrêt = UNION des intervalles (la ligne était arrêtée, une fois) ;
+   temps d'intervention = SOMME des durées (la charge de travail, tous techniciens) */
+function unionPlagesMin(iv){
+  if(!iv.length) return 0;
+  iv = iv.slice().sort((a, b) => a.a - b.a);
+  let tot = 0, ca = iv[0].a, cb = iv[0].b;
+  for(let i = 1; i < iv.length; i++){
+    if(iv[i].a <= cb){ if(iv[i].b > cb) cb = iv[i].b; }
+    else { tot += cb - ca; ca = iv[i].a; cb = iv[i].b; }
+  }
+  return Math.round((tot + cb - ca) / 60000);
+}
+function unionRows(rows){
+  const iv = [];
+  (rows || []).forEach(r => { const p = dashArretPlage(r); if(p) iv.push(p); });
+  return unionPlagesMin(iv);
+}
+function sommeRows(rows){ return (rows || []).reduce((a, r) => a + (arretMin(r.e) || 0), 0); }
+function ficheUnionMin(f){
+  const iv = [];
+  ((f && f.entries) || []).forEach(e => {
+    const p = dashArretPlage({ f:f, e:e });
+    if(p) iv.push(p);
+  });
+  return unionPlagesMin(iv);
+}
+function ficheSommeMin(f){ return ((f && f.entries) || []).reduce((a, e) => a + (arretMin(e) || 0), 0); }
 let DASH_VERSIONS = {};   /* id|date|poste -> nombre de telephones qui ont envoye cette fiche */
 let DASH_FICHES = [];     /* une entree par fiche (version la plus recente gardee) */
 function dashVersionCle(f){
@@ -7072,7 +7178,25 @@ function dashTout(){
      memes heures) n'est compte qu'une fois */
   const vus = {}, garde = [], perdus = [];
   out.forEach(r => { const k = dashCle(r); if(vus[k]){ perdus.push(r); return; } vus[k] = 1; garde.push(r); });
-  return { rows:garde, perdus:perdus };
+  /* arrêt partagé déclaré par deux techniciens : une seule ligne, la plus longue durée,
+     et les deux noms dessus */
+  const partages = [], garde2 = [];
+  garde.forEach(r => {
+    const g = garde2.find(x => memeArretPartage(x, r));
+    if(!g){ garde2.push(r); return; }
+    const d1 = arretMin(g.e) || 0, d2 = arretMin(r.e) || 0;
+    const e = Object.assign({}, g.e);
+    e.collegues = (e.collegues || []).slice();
+    ((r.e && r.e.collegues) || []).forEach(n => { if(n && e.collegues.indexOf(n) < 0) e.collegues.push(n); });
+    ((r.e && r.e.techs) || []).forEach(n => {
+      if(n && e.collegues.indexOf(n) < 0 && ((e.techs || []).indexOf(n) < 0)) e.collegues.push(n);
+    });
+    e.equipe = "avec";
+    if(d2 > d1){ e.debut = r.e.debut; e.fin = r.e.fin; e.duree = r.e.duree; }
+    g.e = e; g.partage = true;
+    partages.push(r);
+  });
+  return { rows:garde2, perdus:perdus.concat(partages), partages:partages };
 }
 function dashDansFenetre(w, rows){
   const src = rows || dashTout().rows;
@@ -7082,7 +7206,8 @@ function dashDansFenetre(w, rows){
 function dashEntrees(){
   const t = dashTout();
   const w = dashFenetre();
-  DASH_DOUBLONS = dashDansFenetre(w, t.perdus).length;
+  DASH_PARTAGES = dashDansFenetre(w, t.partages || []).length;
+  DASH_DOUBLONS = dashDansFenetre(w, t.perdus).length - DASH_PARTAGES;
   return dashDansFenetre(w, t.rows);
 }
 function dashInstant(r){
@@ -7111,7 +7236,7 @@ function dashEntre(deb, fin){
 function dashLigne(nom){
   const rows = dashEntrees().filter(r => (r.e.ligne || "") === nom);
   const n = rows.length;
-  const arr = rows.reduce((a, r) => a + (arretMin(r.e) || 0), 0);
+  const arr = unionRows(rows);
   return { n:n, arr:arr, mttr:n ? Math.round(arr / n) : null };
 }
 function dashEvo(){
@@ -7189,13 +7314,14 @@ function dashJoursListe(){
   const host = $("dashJours");
   if(!host) return;
   const dt = dashDates();
-  const par = {};
+  const par = {}, parR = {};
   dashEntrees().forEach(r => {
     const k = r.f.date || "";
     par[k] = par[k] || { n:0, min:0 };
     par[k].n++;
-    par[k].min += (arretMin(r.e) || 0);
+    (parR[k] = parR[k] || []).push(r);
   });
+  Object.keys(parR).forEach(k => { par[k].min = unionRows(parR[k]); });
   let jours = [];
   if(dt.j){
     const d = new Date(dt.debut + "T12:00:00");
@@ -7226,7 +7352,7 @@ function renderJour(){
   const k = DASH_JOUR;
   const rows = dashEntrees().filter(r => (r.f.date || "") === k)
     .sort((a, b) => String(a.e.debut || "").localeCompare(String(b.e.debut || "")));
-  const tot = rows.reduce((s2, r) => s2 + (arretMin(r.e) || 0), 0);
+  const tot = unionRows(rows);
   if($("jourHead")) $("jourHead").innerHTML = '<b>' + esc(jourLabel(k)) + '</b> · ' +
     rows.length + ' arrêt' + (rows.length > 1 ? 's' : '') + ' · ' + esc(durTxt(tot));
   if($("jourList")) $("jourList").innerHTML = rows.length
@@ -7236,7 +7362,7 @@ function renderJour(){
         return '<div class="dcard">' +
           '<div class="dl1"><span>' + esc((e.debut || "—") + "–" + (e.fin || "—")) + '</span><span>' + esc(durTxt(arretMin(e) || 0)) + '</span></div>' +
           '<div class="dp">' + esc(e.panne || "—") + '</div>' +
-          '<div class="dl2"><span>' + esc(e.machine || "") + (e.ligne ? " · " + esc(e.ligne) : "") + '</span><span>' + esc(fTechs(e).map(nomCourt).join(" + ")) + '</span></div>' +
+          '<div class="dl2"><span>' + esc(e.machine || "") + (e.ligne ? " · " + esc(e.ligne) : "") + '</span><span>' + esc(techsArret(e, r.f).map(nomCourt).join(" + ")) + (arretPartage(e) ? " · partagé" : "") + '</span></div>' +
           (bas ? '<div class="dl2"><span>' + bas + '</span><span></span></div>' : '') +
           '</div>';
       }).join("")
@@ -7286,7 +7412,10 @@ function dashSources(){
 function dashRender(){
   const rows = dashEntrees();
   const n = rows.length;
-  const arr = rows.reduce((a, r) => a + (arretMin(r.e) || 0), 0);
+  /* temps d'arrêt = union des intervalles (la ligne était arrêtée) : c'est lui qui donne MTTR/MTBF.
+     temps d'intervention = somme des durées (le travail de l'équipe) : il peut dépasser le poste. */
+  const arr = unionRows(rows);
+  const interv = sommeRows(rows);
   const jours = dashJours();
   const ouv = jours * 24 * 60;
   const mttr = n ? Math.round(arr / n) : null;
@@ -7303,16 +7432,19 @@ function dashRender(){
   $("dashTot").innerHTML =
     '<div><div class="n">' + n + '</div><div class="l">Arrêts</div></div>' +
     '<div><div class="n">' + esc(durTxt(arr)) + '</div><div class="l">Temps d\'arrêt</div></div>' +
+    '<div><div class="n">' + esc(durTxt(interv)) + '</div><div class="l">Temps d\'intervention</div></div>' +
     '<div><div class="n">' + (mttr === null ? "—" : esc(durTxt(mttr))) + '</div><div class="l">MTTR</div></div>' +
     '<div><div class="n">' + (mtbf === null ? "—" : esc(durTxt(mtbf))) + '</div><div class="l">MTBF</div></div>';
 
   /* par machine */
-  const parM = {};
+  const parM = {}, parMR = {};
   rows.forEach(r => {
     const k = r.e.machine || "—";
     parM[k] = parM[k] || { n:0, arr:0 };
-    parM[k].n++; parM[k].arr += (arretMin(r.e) || 0);
+    parM[k].n++;
+    (parMR[k] = parMR[k] || []).push(r);
   });
+  Object.keys(parMR).forEach(k => { parM[k].arr = unionRows(parMR[k]); });
   const mk = Object.keys(parM).sort((a, b) => parM[b].arr - parM[a].arr);
   $("dashMachCnt").textContent = mk.length ? mk.length + " machine(s)" : "";
   $("dashMach").innerHTML = mk.length
@@ -7332,7 +7464,7 @@ function dashRender(){
     const o = (lignes.indexOf(l) >= 0) ? dashLigne(l) : (function(){
       const rr = rows.filter(r => (r.e.ligne || "") === (l === "non précisé" ? "" : l));
       const nn = rr.length;
-      const aa = rr.reduce((a, r) => a + (arretMin(r.e) || 0), 0);
+      const aa = unionRows(rr);
       return { n:nn, arr:aa, mttr:nn ? Math.round(aa / nn) : null };
     })();
     const mtbfL = o.n ? Math.round(Math.max(0, ouv - o.arr) / o.n) : null;
@@ -7405,6 +7537,7 @@ function dashRender(){
   }
   $("dashFoot").textContent = "Chiffres calculés sur les fiches de tous les téléphones qui publient" +
     (DASH_DOUBLONS ? " · " + DASH_DOUBLONS + " arrêt(s) noté(s) sur deux téléphones, compté(s) une fois" : "") +
+    (DASH_PARTAGES ? " · " + DASH_PARTAGES + " arrêt(s) partagé(s) entre deux techniciens, compté(s) une fois" : "") +
     (drapeau ? " · " + drapeau + " arrêt(s) marqué(s) « panne répétitive » par le technicien" : "") +
     " · MTBF sur la base de 24 h d'ouverture par jour (" + jours + " jour(s)).";
 }
@@ -7510,7 +7643,8 @@ function dashPdfDoc(){
   const rows = dashEntrees();
   const w = dashFenetre();
   const n = rows.length;
-  const arr = rows.reduce((a, r) => a + (arretMin(r.e) || 0), 0);
+  const arr = unionRows(rows);
+  const interv = sommeRows(rows);
   const fichesVues = {};
   rows.forEach(r => { const f = r.f || {}; fichesVues[(f.dev || "") + "|" + (f.id || "")] = 1; });
   const nFichesPdf = (typeof rapFiches === "function") ? rapFiches().length : Object.keys(fichesVues).length;
@@ -7547,7 +7681,8 @@ function dashPdfDoc(){
       ' · édité le ' + esc(new Date().toLocaleDateString("fr-FR")) + '</div>' +
     '<table class="d-tab" style="width:100%; border-collapse:collapse"><tbody>' +
       '<tr><td style="padding:3px 5px"><b>Arrêts</b></td><td style="padding:3px 5px; text-align:right"><b>' + n + '</b></td></tr>' +
-      '<tr><td style="padding:3px 5px"><b>Temps d\'arrêt total</b></td><td style="padding:3px 5px; text-align:right"><b>' + esc(durTxt(arr)) + '</b></td></tr>' +
+      '<tr><td style="padding:3px 5px"><b>Temps d\'arrêt</b> (ligne arrêtée, intervalles cumulés)</td><td style="padding:3px 5px; text-align:right"><b>' + esc(durTxt(arr)) + '</b></td></tr>' +
+      '<tr><td style="padding:3px 5px"><b>Temps d\'intervention</b> (somme des durées, tous techniciens)</td><td style="padding:3px 5px; text-align:right"><b>' + esc(durTxt(interv)) + '</b></td></tr>' +
       '<tr><td style="padding:3px 5px">MTTR</td><td style="padding:3px 5px; text-align:right">' + (n ? esc(durTxt(Math.round(arr / n))) : "—") + '</td></tr>' +
     '</tbody></table>' +
     tab("Par machine", agg("machine").map(o => [o.k, o.n, durTxt(o.min)]), ["Machine", "Arrêts", "Temps d'arrêt"]) +
