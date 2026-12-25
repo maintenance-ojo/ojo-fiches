@@ -2007,7 +2007,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "75";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "76";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -4546,6 +4546,30 @@ function pdfCapable(){
   }catch(e){ return false; }
 }
 const PDF_SHARE = pdfCapable();
+/* iPhone : une application installee sur l'ecran d'accueil n'a pas de bouton retour.
+   Un telechargement de PDF y ouvre l'apercu par-dessus l'application et on ne peut plus revenir :
+   on repasse donc toujours par le partage (feuille iOS), avec un bouton a toucher si le premier essai rate. */
+const STANDALONE = (typeof navigator !== "undefined" && navigator.standalone === true) ||
+  !!(window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+function pdfPartagerSecours(file, name, f){
+  const d = $("pdfDone");
+  if(!d) return;
+  d.hidden = false;
+  d.innerHTML = '<div class="adv bad" style="margin-top:10px"><b>Le partage ne s\'est pas ouvert.</b> ' +
+    "Touchez le bouton ci-dessous, puis choisissez WhatsApp (ou le responsable).</div>" +
+    '<button class="btn primary" id="btnPdfPartage" style="margin-top:8px">Partager le PDF</button>';
+  const b = $("btnPdfPartage");
+  if(b) b.onclick = async () => {
+    try{
+      await navigator.share({ files:[file], title:"Fiche " + ((f && f.id) || ""), text:"Fiche de poste" });
+      markEnvoye(f);
+      d.hidden = true;
+      toast("PDF envoyé.");
+    }catch(err){
+      if(!(err && err.name === "AbortError")) toast("Partage impossible : utilisez « Envoyer le texte ».");
+    }
+  };
+}
 function renderPdfState(){
   const el = $("pdfState");
   if(!el) return;
@@ -4578,7 +4602,8 @@ $("btnPdf").onclick = async () => {
           diagSave({ at:Date.now(), txt:"partage annulé par le technicien" });
           return;
         }
-        diagSave({ at:Date.now(), txt:"partage refusé (" + (err && err.name ? err.name : "erreur") + "), PDF enregistré" });
+        diagSave({ at:Date.now(), txt:"partage refusé (" + (err && err.name ? err.name : "erreur") + ")" + (STANDALONE ? ", partage proposé" : ", PDF enregistré") });
+        if(STANDALONE){ pdfPartagerSecours(file, name, f); return; }
       }
     }
     downloadBlob(bytes, name);
