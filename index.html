@@ -3824,8 +3824,11 @@ function techPicker(cfg){
 const pickFiche = techPicker({ grid:"fTechGrid", hint:"fTechHint" });
 const pickEntry = techPicker({ grid:"eTechGrid", hint:"eTechHint",
   onChange: a => { if(cur) cur.techs = a.slice(); if(typeof pickCol !== "undefined") pickCol.render(); } });
+/* collègue d'un arrêt : les techniciens, plus Jamal (il intervient vraiment).
+   Le directeur industriel et le responsable méthode n'ont rien à faire dans cette liste. */
+const COLLEGUE_PAS = ["Anas", "Soufiane"];
 const pickCol = techPicker({ grid:"eColGrid", hint:"eColHint",
-  exclude: () => pickEntry.get(),
+  exclude: () => pickEntry.get().concat(COLLEGUE_PAS),
   onChange: a => { if(cur) cur.collegues = a.slice(); syncEquipe(); } });
 const pickTrav = techPicker({ grid:"tTechGrid", hint:"tTechHint" });
 
