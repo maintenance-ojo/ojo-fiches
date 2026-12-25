@@ -938,6 +938,13 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
 </div>
 
 <section class="screen" id="s-param">
+  <div class="sec" id="parVersionSec">
+    <div class="h">Version de l'application</div>
+    <div id="parVersion" style="font-size:15px; line-height:1.4; margin-bottom:10px"></div>
+    <button class="btn" id="btnParMaj">Forcer la mise à jour</button>
+    <div class="hint" id="parVersionHint">Si l'application ne montre pas la dernière version, touchez ce bouton : il vide le cache du téléphone, recharge et affiche la version obtenue.</div>
+  </div>
+
   <div class="sec" id="parApercuSec" hidden>
     <div class="h">Aperçu</div>
     <div class="hint">Voir l'application exactement comme un autre compte la voit : mêmes menus, mêmes boutons, mêmes chiffres. Lecture seule : aucune action n'est enregistrée, ni en votre nom ni au nom de l'autre. Votre session ne bouge pas.</div>
@@ -5748,6 +5755,26 @@ function diagInfo(){
    ============================================================ */
 let SRC = "réseau";          /* dernière réponse : réseau ou cache */
 let SW_OK = false;
+/* une appli ouverte depuis l'ecran d'accueil peut rester en memoire des jours :
+   on redemande la version au service a chaque retour dans l'application */
+async function verifierVersion(){
+  try{
+    const r = await fetch("./version.json?x=" + Date.now(), { cache:"no-store" });
+    if(!r.ok) return;
+    const j = await r.json();
+    const v = String(j && j.v || "");
+    if(v && v !== String(APP_VER)){
+      const bar = $("updBar");
+      if(bar){
+        bar.hidden = false;
+        bar.firstChild.textContent = "La version " + v + " est disponible (vous avez la " + APP_VER + "). Touchez pour mettre à jour. ";
+      }
+      if($("btnUpd")) $("btnUpd").onclick = () => forcerMaj();
+    }
+  }catch(e){}
+}
+document.addEventListener("visibilitychange", () => { if(!document.hidden) verifierVersion(); });
+setTimeout(() => verifierVersion(), 3000);
 function initHorsLigne(){
   if(!("serviceWorker" in navigator)) return;
   if(location.protocol !== "https:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") return;
@@ -6230,6 +6257,35 @@ if($("btnParPair")) $("btnParPair").onclick = () => {
   parPairRender();
   toast("Téléphone détaché. Le prochain code saisi devient son technicien.");
 };
+/* la version affichee, et le bouton qui force la mise a jour */
+function renderParVersion(){
+  const l = $("parVersion");
+  if(!l) return;
+  const sw = ("serviceWorker" in navigator && navigator.serviceWorker.controller) ? "installée sur le téléphone" : "pas encore installée hors ligne";
+  const src = (typeof sourceTxt === "function") ? sourceTxt() : "";
+  l.innerHTML = "Version <b>" + esc(APP_VER) + "</b> — 25/12/2026<br>" +
+    '<span class="hint" style="display:inline">Application ' + esc(sw) + (src ? " · ouverture depuis : " + esc(src) : "") + "</span>";
+}
+async function forcerMaj(){
+  const b = $("btnParMaj");
+  if(b){ b.disabled = true; b.textContent = "Mise à jour…"; }
+  try{
+    if("caches" in window){
+      const ks = await caches.keys();
+      await Promise.all(ks.map(k => caches.delete(k)));
+    }
+    if("serviceWorker" in navigator){
+      const rs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(rs.map(r => r.unregister()));
+    }
+  }catch(e){}
+  /* on recharge avec une adresse neuve : aucun cache ne peut la remplacer */
+  const u = location.pathname + "?v=" + Date.now();
+  location.replace(u);
+}
+if($("btnParMaj")) $("btnParMaj").onclick = () => forcerMaj();
+renderParVersion();
+
 function parTolRender(){
   if(!$("parTolH")) return;
   $("parTolH").value = tolPosteH();
