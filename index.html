@@ -478,6 +478,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <button class="btn" id="btnTravaux" style="margin-top:8px" hidden>Travaux<span class="arw">&#8250;</span></button>
     <button class="btn" id="btnHomeApercu" style="margin-top:8px" hidden>Aperçu<span class="arw">&#8250;</span></button>
     <button class="btn" id="btnHomeParam" style="margin-top:8px" hidden>Paramètres<span class="arw">&#8250;</span></button>
+    <button class="btn" id="btnHomeSuivi" style="margin-top:8px" hidden>Suivi machine<span class="arw">&#8250;</span></button>
     <div class="hint" id="newFiches" hidden style="margin-top:6px; font-weight:700; color:#0f4d33"></div>
     <div class="hint">Supprimer une fiche, une photo ou une tâche de la liste demande le code du responsable.
     Chaque téléphone publie ses fiches ; le tableau de bord additionne celles de toute l'équipe.</div>
@@ -972,6 +973,13 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div id="parBareme"></div>
     <button class="btn primary" id="btnParBaremeSave" style="margin-top:10px">Enregistrer le barème</button>
     <div class="hint">Changer le barème ne modifie pas les fiches déjà enregistrées : leurs notes restent celles du moment où elles ont été remplies.</div>
+  </div>
+
+  <div class="sec" id="parSuiviSec" hidden>
+    <div class="h">Suivi machine</div>
+    <div class="hint" style="margin-bottom:10px">Le suivi machine est une fiche par machine : état, problèmes constatés, actions à faire, photos. Les actions partent dans Travaux en attente : c'est vous qui décidez qui les fait.</div>
+    <div id="parSuivi"></div>
+    <button class="btn primary" id="btnParSuiviSave" style="margin-top:10px">Enregistrer</button>
   </div>
 
   <div class="sec" id="parVersionSec">
@@ -1522,6 +1530,74 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   </div>
 </section>
 
+<!-- ============ SUIVI MACHINE ============ -->
+<section class="screen" id="s-suivi">
+  <div class="sec">
+    <div class="h" id="suiviHead">Suivi machine</div>
+    <div class="hint" id="suiviIntro"></div>
+    <button class="btn primary" id="btnSuiviNew" style="margin-top:10px" hidden>+ Nouveau suivi</button>
+  </div>
+  <div class="sec" id="suiviMachinesSec" hidden>
+    <div class="h">Machines suivies <span id="suiviMachinesCnt"></span></div>
+    <div id="suiviMachines"></div>
+    <button class="btn sm" id="btnSuiviTout" style="margin-top:8px" hidden>Toutes les machines</button>
+  </div>
+  <div class="sec">
+    <div class="h">Fiches de suivi <span id="suiviCount"></span></div>
+    <div id="suiviListe"></div>
+  </div>
+</section>
+
+<section class="screen" id="s-suivinew">
+  <div class="sec">
+    <div class="h">Nouveau suivi</div>
+    <div class="hint" id="snNewHint"></div>
+    <label class="lb" for="snMachine">Machine</label>
+    <select id="snMachine"></select>
+    <label class="lb" for="snTech" id="snTechLb">Technicien</label>
+    <select id="snTech"></select>
+    <label class="lb" for="snDate">Date</label>
+    <input type="date" id="snDate" lang="fr-FR">
+    <label class="lb">Poste</label>
+    <div class="seg c4" id="snPoste">
+      <button type="button" data-v="Normal">Normal</button>
+      <button type="button" data-v="07h00">07h00</button>
+      <button type="button" data-v="15h00">15h00</button>
+      <button type="button" data-v="23h00">23h00</button>
+    </div>
+    <button class="btn primary" id="btnSnSave" style="margin-top:14px">Envoyer au technicien</button>
+  </div>
+</section>
+
+<section class="screen" id="s-suivivue">
+  <div class="sec" id="svHeadSec"></div>
+  <div class="sec">
+    <div class="h">État de la machine</div>
+    <div class="seg c4" id="svEtat">
+      <button type="button" data-v="Bon">Bon</button>
+      <button type="button" data-v="À surveiller">À surveiller</button>
+      <button type="button" data-v="Dégradé">Dégradé</button>
+      <button type="button" data-v="Arrêt">Arrêt</button>
+    </div>
+    <label class="lb" for="svProb">Problèmes constatés</label>
+    <textarea id="svProb" placeholder="Ce que vous avez vu, entendu, mesuré"></textarea>
+    <label class="lb">Actions à faire</label>
+    <div id="svActions"></div>
+    <button class="btn sm" id="btnSvAddAction" style="margin-top:8px">+ Ajouter une action</button>
+    <div class="hint">Les actions partent dans Travaux « en attente » : le responsable décide qui les fait.</div>
+    <label class="lb">Photos</label>
+    <input type="file" id="svPhoto" accept="image/*" capture="environment" hidden>
+    <input type="file" id="svGalerie" accept="image/*" multiple hidden>
+    <div class="row">
+      <button class="btn sm" id="btnSvPhoto">Prendre une photo</button>
+      <button class="btn sm" id="btnSvGalerie">Galerie</button>
+    </div>
+    <div id="svPhotos" style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px"></div>
+    <div class="hint" id="svPhotosHint"></div>
+    <button class="btn primary" id="btnSvSave" style="margin-top:16px">Enregistrer le suivi</button>
+  </div>
+</section>
+
 </main>
 
 <div class="bar" id="bar" hidden>
@@ -2039,7 +2115,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "78";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "79";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -2288,6 +2364,7 @@ const TITLES = {
   machine:"Arrêt : machine", fault:"Arrêt : panne", entry:"Arrêt",
   pre:"Arrêts préparés",
   taches:"Travaux CIP / Ligne OFF", travail:"Travail CIP / Ligne OFF",
+  suivi:"Suivi machine", suivinew:"Nouveau suivi", suivivue:"Fiche de suivi",
   close:"Clôture", preview:"Fiche de poste", list:"Registre", code:"Mode responsable", aide:"Aide et diagnostic",
   journal:"Journal des suppressions",
   rap:"Rapports des techniciens",
@@ -2311,6 +2388,9 @@ function go(s, push){
   if(s === "travaux" && !peutVoirTravaux()) return;     /* travaux : tout le monde sauf le magasin */
   if(s === "travailvue" && !peutVoirTravaux()) return;
   if(s === "travailnew" && !RESP) return;                /* creer un travail : responsable seulement */
+  if(s === "suivi" && !suiviVisible()) return;           /* suivi machine : selon le réglage */
+  if(s === "suivivue" && !suiviVisible()) return;
+  if(s === "suivinew" && !suiviVisible()) return;
   if(s === "param" && !RESP) return;   /* parametres : responsable seulement */
   if(s === "param" && screen !== "param" && typeof parCharger === "function") parCharger();
   if(push !== false && stack[stack.length-1] !== s) stack.push(s);
@@ -2325,6 +2405,7 @@ function go(s, push){
   if(s === "travail") $("btnNext").textContent = "Enregistrer le travail";
   if($("testCodeBox")) $("testCodeBox").hidden = !(RESP && s === "aide");
   if(s === "home") renderHome();
+  if(s === "suivi") renderSuivi();
   window.scrollTo(0, 0);
 }
 function setStack(arr, s){ stack = arr.slice(); go(s, false); }
@@ -3159,6 +3240,43 @@ async function buildFichePDF(f){
     y -= bh;
   }
 
+  /* ---------- cadres SUIVI MACHINE (en tete, avant les arrets) ---------- */
+  try{
+    suivisPourFiche(f).forEach(SU => {
+      const M = 10, WI = PCW - 2 * M;
+      const rows = [];
+      rows.push({ t:"État de la machine : " + (SU.etat || "—"), b:true, s:8.2 });
+      if(SU.problemes) rows.push({ t:"Problèmes constatés : " + SU.problemes, b:false, s:7.6 });
+      const acts = (SU.actions || []).filter(a => a && a.t);
+      if(acts.length){
+        rows.push({ t:"Actions à faire :", b:true, s:7.6 });
+        acts.forEach(a => rows.push({ t:"• " + a.t + "   (" + (a.prio || "Moyenne") + ")", b:false, s:7.6 }));
+      }
+      if((SU.photos || []).length) rows.push({ t:SU.photos.length + " photo(s) dans la fiche de suivi.", b:false, s:7.6 });
+      const laid = rows.map(r => ({ b:r.b, s:r.s, ls:wrapText(r.t, WI, r.s, r.b) }));
+      let hh = 19;                                 /* bandeau titre */
+      laid.forEach(r => { hh += r.ls.length * 9.4 + 2; });
+      hh += 7;
+      need(hh + 10);
+      const top = y;
+      doc.rect(PM, top - hh, PCW, hh, "0.980 0.973 0.949");       /* fond sable clair */
+      doc.rect(PM, top - hh, PCW, hh, "0.980 0.973 0.949", CLR.ocre);   /* cadre */
+      doc.rect(PM, top - 19, PCW, 19, CLR.ocre);                  /* bandeau */
+      doc.text("SUIVI MACHINE", PM + 10, top - 13, 9.6, true, CLR.blanc);
+      doc.text(SU.machine + "  ·  relevé du " + isoToFR(SU.date || "") +
+        ((SU.techs || []).length ? "  ·  " + techTxt(SU.techs) : ""), PM + PCW - 10, top - 13, 7.6, true, CLR.blanc, "right", 0);
+      let yy = top - 19 - 10;
+      laid.forEach(r => {
+        r.ls.forEach((ln, k) => {
+          doc.text(ln, PM + M, yy, r.s, r.b, r.b ? CLR.ocre : CLR.ink);
+          yy -= 9.4;
+        });
+        yy -= 2;
+      });
+      y = top - hh - 10;
+    });
+  }catch(e){ try{ window.__svPdfErr = String((e && e.message) || e); }catch(_){ } }
+
   /* coupe une ligne "FONCTION : NOM" sur les deux points, pas au milieu */
   function cellLines(txt, width, size){
     const m = /^(.*?) : (.*)$/.exec(txt || "");
@@ -3214,7 +3332,7 @@ async function buildFichePDF(f){
     { w: 44,  l: "Type" },
     { w: 143, l: "Cause" },
     { w: 72,  l: "Technicien(s)" },
-    { w: 40,  l: "Remise en production", a: "center" }
+    { w: 40,  l: "Remise", a: "center" }
   ];
   const TFS = 7.4, TLH = 8.8;
   function tHead(){
@@ -3227,7 +3345,7 @@ async function buildFichePDF(f){
       ls.forEach((ln, k) => {
         const ty = y - 5 - 6.2 * 0.82 - k * 7.2;
         if(c.a === "num") doc.text(ln, x + c.w - 3, ty, 6.2, true, CLR.vert, "right", 0);
-        else if(c.a === "center") doc.text(ln, x + c.w / 2, ty, 6.2, true, CLR.vert, "center", c.w);
+        else if(c.a === "center") doc.text(ln, x, ty, 6.2, true, CLR.vert, "center", c.w);
         else doc.text(ln, x + 3, ty, 6.2, true, CLR.vert);
       });
       x += c.w;
@@ -3241,7 +3359,7 @@ async function buildFichePDF(f){
   doc.text(f.entries.length + (f.entries.length > 1 ? " arrêts" : " arrêt") + "   ·   " +
     "arrêt " + durTxt(ficheUnionMin(f)) + "   ·   intervention " + durTxt(ficheSommeMin(f)),
     PM + PCW - 12, y - 13.5, 8.6, true, CLR.blanc, "right", 0);
-  y -= 20;
+  y -= 20 + 8;          /* un peu d'air entre la bande et les intitulés */
   tHead();
   f.entries.forEach((e, i) => {
     const cells = [String(i + 1), e.machine || "", e.ligne || "—", e.debut || "—", e.fin || "—",
@@ -3259,7 +3377,7 @@ async function buildFichePDF(f){
       wr[k].forEach((ln, li) => {
         const ty = y - 3.6 - TFS * 0.82 - li * TLH;
         if(c.a === "num") doc.text(ln, x + c.w - 3, ty, TFS, false, CLR.ink, "right", 0);
-        else if(c.a === "center") doc.text(ln, x + c.w / 2, ty, TFS, ok, ok ? CLR.vert : CLR.ink, "center", c.w);
+        else if(c.a === "center") doc.text(ln, x, ty, TFS, ok, ok ? CLR.vert : CLR.ink, "center", c.w);
         else doc.text(ln, x + 3, ty, TFS, false, CLR.ink);
       });
       x += c.w;
@@ -3927,6 +4045,8 @@ async function baremeCharger(){
     const r = await apiFetch("/v1/config");
     const b = r && r.config && r.config.bareme;
     if(b){ BAREME = baremePropre(b); baremeSave(); parBaremeRender(); }
+    const svc = r && r.config && r.config.suivi;
+    if(svc && NOTE_MODES.indexOf(svc.mode) >= 0){ SUIVI_MODE = svc.mode; lsSet(K_SUIVI_MODE, SUIVI_MODE); suiviModeRender(); updateRespChip(); }
   }catch(e){}
 }
 async function baremeEnregistrer(){
@@ -6139,7 +6259,7 @@ async function renderDiag(){
     ["Arrêts partagés", (typeof syncEtatTxt === "function" ? syncEtatTxt() : "—"), ""],
     ["Fiches publiées", (typeof pubEtatTxt === "function" ? pubEtatTxt() : "—"), ""],
     ["Fiches des autres téléphones", (typeof pubRecuTxt === "function" ? pubRecuTxt() : "—"), ""],
-    ["Version de l'application", APP_VER + " — 25/12/2026", ""]
+    ["Version de l'application", APP_VER + " — 26/12/2026", ""]
   ];
   $("diagRows").innerHTML = rows.map(r =>
     '<div class="drow"><span class="dk">' + esc(r[0]) + '</span><span class="dv ' + r[2] + '">' + esc(r[1]) + '</span></div>'
@@ -6345,6 +6465,8 @@ function updateRespChip(){
     else { if(hm.lastElementChild !== sr) hm.appendChild(sr); }
   }
   if($("parBaremeSec")) $("parBaremeSec").hidden = !RESP;   /* barème : responsable seulement */
+  if($("parSuiviSec")) $("parSuiviSec").hidden = !RESP;     /* suivi machine : réglage responsable */
+  if($("btnHomeSuivi")) $("btnHomeSuivi").hidden = !suiviVisible();
   majDiffBox();                                              /* la notation peut être réservée au responsable */
   const ap = $("btnHomeApercu"), pm = $("btnHomeParam");
   if(ap) ap.hidden = !(RESP || aRole(API, "directeur"));
@@ -6514,6 +6636,7 @@ async function parCharger(){
   parTolRender();
   parPairRender();
   parBaremeRender();
+  suiviModeRender();
   /* machines ajoutees par les autres telephones */
   try{
     const r = await apiFetch("/v1/config");
@@ -6548,7 +6671,7 @@ function renderParVersion(){
   if(!l) return;
   const sw = ("serviceWorker" in navigator && navigator.serviceWorker.controller) ? "installée sur le téléphone" : "pas encore installée hors ligne";
   const src = (typeof sourceTxt === "function") ? sourceTxt() : "";
-  l.innerHTML = "Version <b>" + esc(APP_VER) + "</b> — 25/12/2026<br>" +
+  l.innerHTML = "Version <b>" + esc(APP_VER) + "</b> — 26/12/2026<br>" +
     '<span class="hint" style="display:inline">Application ' + esc(sw) + (src ? " · ouverture depuis : " + esc(src) : "") + "</span>";
 }
 async function forcerMaj(){
@@ -6570,6 +6693,17 @@ async function forcerMaj(){
 }
 if($("btnParMaj")) $("btnParMaj").onclick = () => forcerMaj();
 if($("btnHomeMaj")) $("btnHomeMaj").onclick = () => forcerMaj();
+if($("btnHomeSuivi")) $("btnHomeSuivi").onclick = async () => { await suiviCharger(); renderSuivi(); go("suivi"); };
+if($("btnSuiviNew")) $("btnSuiviNew").onclick = () => openSuiviNew();
+if($("btnSnSave")) $("btnSnSave").onclick = () => saveSuiviNew();
+if($("btnSuiviTout")) $("btnSuiviTout").onclick = () => { SV_FILTRE = ""; renderSuivi(); };
+if($("btnSvAddAction")) $("btnSvAddAction").onclick = () => { SV_ACTIONS.push({ t:"", prio:"Moyenne" }); renderSvActions(); };
+if($("btnSvSave")) $("btnSvSave").onclick = () => svSave();
+if($("btnSvPhoto")) $("btnSvPhoto").onclick = () => { const e = $("svPhoto"); if(e){ e.value = ""; e.click(); } };
+if($("btnSvGalerie")) $("btnSvGalerie").onclick = () => { const e = $("svGalerie"); if(e){ e.value = ""; e.click(); } };
+if($("svPhoto")) $("svPhoto").onchange = e => { if(e.target.files && e.target.files.length) svAjouterPhotos([...e.target.files]); };
+if($("svGalerie")) $("svGalerie").onchange = e => { if(e.target.files && e.target.files.length) svAjouterPhotos([...e.target.files]); };
+if($("btnParSuiviSave")) $("btnParSuiviSave").onclick = () => suiviModeEnregistrer();
 if($("btnParBaremeSave")) $("btnParBaremeSave").onclick = () => { baremeEnregistrer(); };
 renderParVersion();
 
@@ -8425,6 +8559,364 @@ function dashDecale(sens){
 if($("dashPrev")) $("dashPrev").onclick = () => dashDecale(-1);
 if($("dashNext")) $("dashNext").onclick = () => dashDecale(1);
 
+
+/* ============================================================
+   SUIVI MACHINE
+   Le responsable assigne une machine à un technicien ; le technicien
+   remplit une fiche de suivi (état, problèmes, actions, photos).
+   Chaque machine garde l'historique de ses fiches = son rapport de suivi.
+   Les actions à faire partent dans Travaux SANS assignation.
+   ============================================================ */
+const K_SUIVI = "ojo.suivis.v1";
+const ETATS_SUIVI = ["Bon", "À surveiller", "Dégradé", "Arrêt"];
+const PRIOS_SUIVI = ["Critique", "Haute", "Moyenne", "Faible"];
+let SUIVIS = [];
+let SUIVI_MODE = "tous";        /* off | resp | tous — défaut : tous (choix de Jamal, 26/12) */
+let SV = null;                  /* fiche de suivi ouverte */
+let SV_FILTRE = "";             /* machine dont on regarde l'historique */
+let SV_PH = [];                 /* photos de la fiche ouverte */
+let SV_ACTIONS = [];            /* actions en cours de saisie */
+
+function suiviVisible(){
+  const m = SUIVI_MODE || "tous";
+  if(m === "tous") return true;
+  if(m === "resp") return !!RESP;
+  return false;
+}
+function suiviLoad(){ SUIVIS = (lsGet(K_SUIVI, []) || []).filter(x => x && x.id); suiviTrier(); }
+function suiviTrier(){
+  SUIVIS.sort((a, b) => (String(a.date || "") + String(a.cree || "")).localeCompare(String(b.date || "") + String(b.cree || "")));
+}
+function suiviSave(){ lsSet(K_SUIVI, SUIVIS); }
+function suiviMaj(x){
+  const i = SUIVIS.findIndex(v => v.id === x.id);
+  if(i >= 0) SUIVIS[i] = x; else SUIVIS.push(x);
+  suiviTrier(); suiviSave();
+}
+function suiviParId(id){ return SUIVIS.filter(x => x && x.id === id)[0] || null; }
+function suiviMiens(){
+  const moi = (MOI && MOI.nom) || "";
+  if(!moi) return [];
+  return SUIVIS.filter(x => x && ((x.techs || []).indexOf(moi) >= 0 || x.par === moi));
+}
+/* le technicien peut-il remplir cette fiche de suivi ? */
+function suiviPeutRemplir(x){
+  if(!x) return false;
+  if(RESP) return true;
+  const moi = (MOI && MOI.nom) || "";
+  return !!moi && (((x.techs || []).indexOf(moi) >= 0) || x.par === moi);
+}
+async function suiviCharger(){
+  if(!apiActif() || !API.code) return false;
+  try{
+    const j = await apiFetch("/v1/suivis");
+    (j.suivis || []).forEach(x => {
+      if(!x || !x.id) return;
+      const l = suiviParId(x.id);
+      if(!l || String(x.maj || "") >= String(l.maj || "")) suiviMaj(x);
+    });
+    return true;
+  }catch(e){ return false; }
+}
+async function suiviPousser(x){
+  x.maj = new Date().toISOString();
+  if(!apiActif()){ x.sync = 0; suiviMaj(x); return false; }
+  try{
+    await apiFetch("/v1/suivis", { method:"POST", body:JSON.stringify({ suivis:[x] }) });
+    x.sync = 1; suiviMaj(x); return true;
+  }catch(e){ x.sync = 0; suiviMaj(x); return false; }
+}
+/* les suivis du jour qui concernent cette fiche : ses machines, ou ses techniciens */
+function suivisPourFiche(f){
+  if(!suiviVisible() || !f) return [];
+  const mach = [], techs = [];
+  (f.entries || []).forEach(e => {
+    if(e && e.machine && mach.indexOf(e.machine) < 0) mach.push(e.machine);
+    if(e && e.tech && techs.indexOf(e.tech) < 0) techs.push(e.tech);
+  });
+  if(f.machine && mach.indexOf(f.machine) < 0) mach.push(f.machine);
+  if(f.tech && techs.indexOf(f.tech) < 0) techs.push(f.tech);
+  const jour = f.date || "";
+  return SUIVIS.filter(x => {
+    if(!x || !x.rempli) return false;
+    if(jour && x.date !== jour) return false;
+    if(mach.indexOf(x.machine) >= 0) return true;
+    return (x.techs || []).some(t => techs.indexOf(t) >= 0);
+  });
+}
+/* la derniere fiche de suivi d'une machine (pour le PDF) */
+function suiviPourFiche(f){
+  if(!suiviVisible() || !f || !f.machine) return null;
+  const l = SUIVIS.filter(x => x && x.machine === f.machine && x.rempli);
+  return l.length ? l[l.length - 1] : null;
+}
+
+/* ---------- liste ---------- */
+function suiviCarte(x){
+  const b = document.createElement("button");
+  b.className = "ent";
+  const etat = x.etat || "à remplir";
+  const nbA = (x.actions || []).filter(a => a && a.t).length;
+  b.innerHTML =
+    '<div class="l1"><span class="tm">' + esc(isoToFR(x.date || "")) + ' · ' + esc(x.poste || "—") + '</span>' +
+      '<span class="tv-etat ' + (x.rempli ? "ok" : "ko") + '">' + esc(x.rempli ? etat.toUpperCase() : "À REMPLIR") + '</span></div>' +
+    '<div class="l2">' + esc(x.machine || "—") + (x.ligne ? ' · ' + esc(x.ligne) : '') + '</div>' +
+    '<div class="l2">' + (x.techs && x.techs.length ? esc(techTxt(x.techs)) : "—") +
+      (nbA ? ' · ' + nbA + ' action' + (nbA > 1 ? 's' : '') : '') + '</div>';
+  b.onclick = () => suiviOuvrir(x);
+  return b;
+}
+function renderSuivi(){
+  const resp = RESP;
+  if($("suiviIntro")) $("suiviIntro").textContent = resp
+    ? "Vous assignez une machine à un technicien, ou vous démarrez le suivi vous-même. Les actions proposées arrivent dans Travaux, en attente : c'est vous qui décidez qui les fait."
+    : "Démarrez un suivi sur la machine que vous voulez : choisissez-la, remplissez la fiche, envoyez. Vous y retrouvez aussi les machines que le responsable vous a données.";
+  if($("btnSuiviNew")) $("btnSuiviNew").hidden = !suiviVisible();
+  /* machines suivies : resume par machine, pour le responsable */
+  const parMach = {};
+  SUIVIS.forEach(x => { if(x.machine) (parMach[x.machine] = parMach[x.machine] || []).push(x); });
+  const noms = Object.keys(parMach).sort();
+  if($("suiviMachinesSec")) $("suiviMachinesSec").hidden = !(resp && noms.length);
+  if($("suiviMachines") && resp){
+    $("suiviMachines").innerHTML = noms.map(m => {
+      const l = parMach[m];
+      const d = l[l.length - 1] || {};
+      return '<button class="ent" data-mach="' + esc(m) + '">' +
+        '<div class="l1"><span class="tm">' + esc(m) + '</span><span class="tv-etat ' + ((!d.rempli || (d.etat && d.etat !== "Bon")) ? "ko" : "ok") + '">' +
+          esc(d.rempli ? (d.etat || "—").toUpperCase() : "À REMPLIR") + '</span></div>' +
+        '<div class="l2">' + l.length + ' fiche' + (l.length > 1 ? 's' : '') + ' de suivi · dernière le ' + esc(isoToFR(d.date || "")) + '</div></button>';
+    }).join("");
+    $("suiviMachines").querySelectorAll("button[data-mach]").forEach(b => {
+      b.onclick = () => { SV_FILTRE = b.dataset.mach; renderSuivi(); window.scrollTo(0, 0); };
+    });
+  }
+  if($("suiviMachinesCnt")) $("suiviMachinesCnt").textContent = noms.length ? noms.length + " machine(s)" : "";
+  if($("btnSuiviTout")) $("btnSuiviTout").hidden = !SV_FILTRE;
+  /* liste des fiches */
+  let list = resp ? SUIVIS.slice() : suiviMiens();
+  if(SV_FILTRE) list = list.filter(x => x.machine === SV_FILTRE);
+  list.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.cree || "").localeCompare(String(a.cree || "")));
+  const host = $("suiviListe");
+  if(!host) return;
+  if($("suiviCount")) $("suiviCount").textContent = (SV_FILTRE ? "— " + SV_FILTRE + " · " : "") + list.length + " fiche(s)";
+  if(!list.length){
+    host.innerHTML = '<div class="empty">' + (resp ? "Aucune fiche de suivi pour le moment." : "Aucune machine à surveiller pour le moment.") + '</div>';
+    return;
+  }
+  host.innerHTML = "";
+  list.forEach(x => host.appendChild(suiviCarte(x)));
+}
+
+/* ---------- fiche de suivi ---------- */
+function suiviOuvrir(x){
+  if(blocApercu()) return;
+  SV = x;
+  SV_PH = (x.photos || []).slice();
+  SV_ACTIONS = (x.actions || []).map(a => Object.assign({}, a));
+  renderSuiviVue();
+  go("suivivue");
+}
+function renderSuiviVue(){
+  const x = SV;
+  if(!x) return;
+  if($("svHeadSec")) $("svHeadSec").innerHTML =
+    '<div class="h">' + esc(x.machine || "—") + (x.ligne ? ' · ' + esc(x.ligne) : '') + '</div>' +
+    '<div class="hint">Fiche de suivi du ' + esc(isoToFR(x.date || "")) + ' · poste ' + esc(x.poste || "—") +
+    ' · ' + esc((x.techs || []).length ? techTxt(x.techs) : "non assignée") +
+    (x.rempli ? '<br>Remplie le ' + esc(atTxt(x.rempliAt || "")) + ' par ' + esc(nomAff(x.rempliPar || "")) : '') + '</div>';
+  segSet("svEtat", x.etat || "");
+  if($("svProb")) $("svProb").value = x.problemes || "";
+  renderSvActions();
+  renderSvPhotos();
+  const peut = suiviPeutRemplir(x);
+  if($("btnSvSave")) $("btnSvSave").hidden = !peut;
+  if($("btnSvAddAction")) $("btnSvAddAction").hidden = !peut;
+  if($("btnSvPhoto")) $("btnSvPhoto").hidden = !peut;
+  if($("btnSvGalerie")) $("btnSvGalerie").hidden = !peut;
+  ["svEtat"].forEach(id => { const g = $(id); if(g) g.style.pointerEvents = peut ? "" : "none"; });
+  if($("svProb")) $("svProb").readOnly = !peut;
+}
+function renderSvActions(){
+  const host = $("svActions");
+  if(!host) return;
+  if(!SV_ACTIONS.length){ host.innerHTML = '<div class="hint">Aucune action pour le moment.</div>'; return; }
+  host.innerHTML = SV_ACTIONS.map((a, i) =>
+    '<div style="background:#fff; border:1px solid var(--bord); border-radius:3px; padding:10px; margin-bottom:8px">' +
+      '<input type="text" data-ai="' + i + '" value="' + esc(a.t || "") + '" placeholder="Ex. : changer le roulement du convoyeur">' +
+      '<div style="display:flex; gap:8px; align-items:center; margin-top:8px">' +
+        '<select data-ap="' + i + '" style="flex:1 1 auto; min-width:0; height:44px; padding:0 10px; font-size:15px; border:1px solid var(--bord); border-radius:3px; background:#fff">' +
+          PRIOS_SUIVI.map(p => '<option value="' + p + '"' + ((a.prio || "Moyenne") === p ? ' selected' : '') + '>Priorité : ' + p + '</option>').join("") + '</select>' +
+        '<button class="btn sm" data-ad="' + i + '" style="flex:0 0 auto; width:auto; min-width:88px; padding:0 14px; justify-content:center">Retirer</button>' +
+      '</div>' +
+      (a.travId ? '<div class="hint">Déjà envoyée dans Travaux.</div>' : '') +
+    '</div>').join("");
+  host.querySelectorAll("input[data-ai]").forEach(e => {
+    e.oninput = () => { SV_ACTIONS[+e.dataset.ai].t = e.value; };
+  });
+  host.querySelectorAll("select[data-ap]").forEach(e => {
+    e.onchange = () => { SV_ACTIONS[+e.dataset.ap].prio = e.value; };
+  });
+  host.querySelectorAll("button[data-ad]").forEach(e => {
+    e.onclick = () => { SV_ACTIONS.splice(+e.dataset.ad, 1); renderSvActions(); };
+  });
+}
+function renderSvPhotos(){
+  const host = $("svPhotos");
+  if(!host) return;
+  host.innerHTML = SV_PH.map((p, i) =>
+    '<div style="position:relative"><img src="' + photoDataUrl(p) + '" style="width:96px; height:72px; object-fit:cover; border:1px solid var(--bord); border-radius:3px">' +
+    '<button data-pd="' + i + '" style="position:absolute; top:-6px; right:-6px; width:24px; height:24px; border-radius:50%; border:1px solid #a12b28; background:#fff; color:#a12b28; font-weight:700; line-height:1">×</button></div>').join("");
+  host.querySelectorAll("button[data-pd]").forEach(b => {
+    b.onclick = () => { SV_PH.splice(+b.dataset.pd, 1); renderSvPhotos(); };
+  });
+  if($("svPhotosHint")) $("svPhotosHint").textContent = SV_PH.length ? (SV_PH.length + " photo(s)") : "Aucune photo. Les photos restent dans la fiche.";
+}
+async function svAjouterPhotos(files){
+  for(const f of files){
+    if(SV_PH.length >= 3){ toast("Trois photos au maximum par fiche de suivi."); break; }
+    try{
+      const url = await new Promise((res, rej) => {
+        const fr = new FileReader();
+        fr.onload = () => res(fr.result);
+        fr.onerror = rej;
+        fr.readAsDataURL(f);
+      });
+      const jp = await toJpeg(url, 900, false, 0.55);
+      SV_PH.push({ mime:"image/jpeg", data:jp.data, w:jp.w, h:jp.h });
+    }catch(e){ toast("Photo illisible."); }
+  }
+  renderSvPhotos();
+}
+
+/* ---------- creation (responsable) ---------- */
+function openSuiviNew(){
+  if(blocApercu()) return;
+  if(!suiviVisible()){ toast("Le suivi machine n'est pas ouvert sur ce téléphone."); return; }
+  const sel = $("snMachine");
+  sel.innerHTML = "";
+  [["Ligne 1 (toute la ligne)", "Ligne 1"], ["Ligne 2 (toute la ligne)", "Ligne 2"]].forEach(o => {
+    const x = document.createElement("option"); x.value = o[1]; x.textContent = o[0]; sel.appendChild(x);
+  });
+  MACHINES_MAIN.concat(MACHINES_OTHER).forEach(m => {
+    const x = document.createElement("option"); x.value = m; x.textContent = m; sel.appendChild(x);
+  });
+  const st = $("snTech");
+  st.innerHTML = "";
+  const moi = (MOI && MOI.nom) || "";
+  if(RESP){
+    TECHS.slice().sort((a, b) => rangNom(a) - rangNom(b)).forEach(n => {
+      const o = document.createElement("option"); o.value = n; o.textContent = nomAff(n); st.appendChild(o);
+    });
+    if($("snTechLb")) $("snTechLb").textContent = "Technicien qui surveille la machine";
+  }else{
+    /* le technicien demarre son propre suivi : pas de choix, c'est lui */
+    const o = document.createElement("option"); o.value = moi; o.textContent = moi + " (vous)"; st.appendChild(o);
+    if($("snTechLb")) $("snTechLb").textContent = "Technicien";
+  }
+  st.disabled = !RESP;
+  if($("btnSnSave")) $("btnSnSave").textContent = RESP ? "Envoyer au technicien" : "Envoyer le suivi";
+  if($("snNewHint")) $("snNewHint").textContent = RESP
+    ? "Vous choisissez la machine et le technicien qui la surveille. Il reçoit la fiche sur son téléphone."
+    : "Choisissez la machine que vous voulez suivre, remplissez la fiche, envoyez. Le responsable la retrouve dans l'historique de la machine.";
+  $("snDate").value = isoJour(new Date());
+  segSet("snPoste", (SET && SET.poste) ? SET.poste : "Normal");
+  go("suivinew");
+}
+async function saveSuiviNew(){
+  if(blocApercu()) return;
+  const machine = $("snMachine").value || "";
+  const tech = RESP ? ($("snTech").value || "") : ((MOI && MOI.nom) || "");
+  if(!machine || !tech){ toast("Choisissez la machine et le technicien."); return; }
+  const d = $("snDate").value || isoJour(new Date());
+  const poste = segGet("snPoste") || "Normal";
+  const id = "S-" + d.replace(/-/g, "") + "-" + (poste === "Normal" ? "SN" : poste.replace(":", "").slice(0, 2)) + "-" + Math.random().toString(36).slice(2, 5).toUpperCase();
+  const x = { id:id, machine:machine, ligne:(machine.indexOf("Ligne 2") >= 0 ? "Ligne 2" : (machine.indexOf("Ligne 1") >= 0 ? "Ligne 1" : "")),
+    techs:[tech], date:d, poste:poste, cree:new Date().toISOString(), par:(MOI && MOI.nom) || "", rempli:false,
+    etat:"", problemes:"", actions:[], photos:[] };
+  suiviMaj(x);
+  const ok = await suiviPousser(x);
+  toast(ok ? "Suivi envoyé au technicien." : "Suivi gardé sur ce téléphone : il partira au prochain réseau.");
+  SV_FILTRE = "";
+  renderSuivi();
+  go("suivi");
+}
+
+/* ---------- enregistrement par le technicien ---------- */
+async function svSave(){
+  if(blocApercu()) return;
+  if(!SV) return;
+  if(!suiviPeutRemplir(SV)){ toast("Cette fiche de suivi n'est pas la vôtre."); return; }
+  const etat = segGet("svEtat") || "";
+  if(!etat){ toast("Choisissez l'état de la machine."); return; }
+  const prob = ($("svProb") ? $("svProb").value : "").trim();
+  const actions = SV_ACTIONS.filter(a => (a.t || "").trim()).map(a => ({ t:a.t.trim(), prio:a.prio || "Moyenne", travId:a.travId || null }));
+  SV.etat = etat;
+  SV.problemes = prob;
+  SV.actions = actions;
+  SV.photos = SV_PH.slice();
+  SV.rempli = true;
+  SV.rempliAt = new Date().toISOString();
+  SV.rempliPar = (MOI && MOI.nom) || "";
+  suiviMaj(SV);
+  const ok = await suiviPousser(SV);
+  const n = await suiviVersTravaux(SV);
+  toast((ok ? "Suivi enregistré." : "Suivi gardé sur ce téléphone.") +
+    (n ? " " + n + " action(s) envoyée(s) dans Travaux, en attente." : ""));
+  renderSuivi();
+  go("suivi");
+}
+/* les actions d'un suivi partent dans Travaux, SANS technicien : le responsable decide */
+async function suiviVersTravaux(x){
+  const libres = (x.actions || []).filter(a => a && a.t && !a.travId);
+  if(!libres.length) return 0;
+  let n = 0;
+  for(const a of libres){
+    const t = { id:"T-" + Date.now().toString(36) + "-" + Math.floor(Math.random() * 900 + 100),
+      type:"curative", machine:x.machine, ligne:x.ligne || "", date:todayISO(), poste:x.poste || "",
+      taches:[{ t:a.t, fait:false }], techs:[], attente:true, source:"suivi", suiviId:x.id,
+      cree:new Date().toISOString() };
+    await travPousser(t);
+    a.travId = t.id;
+    n++;
+  }
+  suiviMaj(x);
+  return n;
+}
+
+/* ---------- mode d'affichage (Paramètres) ---------- */
+function suiviModeRender(){
+  const host = $("parSuivi");
+  if(!host) return;
+  host.innerHTML =
+    '<div class="seg c3" id="segSuiviMode">' +
+      '<button type="button" data-v="off">Désactivé</button>' +
+      '<button type="button" data-v="resp">Responsable seulement</button>' +
+      '<button type="button" data-v="tous">Tous les techniciens</button>' +
+    '</div>' +
+    '<div class="hint" style="margin-top:8px" id="parSuiviHint"></div>';
+  segSet("segSuiviMode", SUIVI_MODE || "tous");
+  if($("parSuiviHint")) $("parSuiviHint").textContent = ({
+    off:"Personne ne voit le suivi machine.",
+    resp:"Vous seul voyez et remplissez le suivi ; les techniciens ne le voient pas.",
+    tous:"Les techniciens voient les machines que vous leur donnez et remplissent leur fiche de suivi."
+  })[SUIVI_MODE || "tous"] || "";
+}
+async function suiviModeEnregistrer(){
+  SUIVI_MODE = segGet("segSuiviMode") || "resp";
+  lsSet(K_SUIVI_MODE, SUIVI_MODE);
+  suiviModeRender();
+  updateRespChip();
+  if(!apiActif()){ toast("Réglage enregistré sur ce téléphone."); return; }
+  try{
+    const r = await apiFetch("/v1/config", { method:"POST", body:JSON.stringify({ v:1, config:{ suivi:{ mode:SUIVI_MODE } } }) });
+    if(!r || !r.n) throw new Error("le service n'a pas accepté le réglage");
+    toast("Réglage enregistré pour tous les téléphones.");
+  }catch(e){
+    toast("Réglage gardé sur ce téléphone : " + ((e && e.message) || "service injoignable"));
+  }
+}
+const K_SUIVI_MODE = "ojo.suivimode.v1";
+
 /* ============================================================
    APERCU — le responsable regarde l'ecran d'un autre compte
    ============================================================ */
@@ -8563,10 +9055,10 @@ function travCarte(t){
   b.className = "ent" + (fait ? " tfait" : "");
   b.innerHTML =
     '<div class="l1"><span class="tm">' + esc(isoToFR(t.date || "")) + ' · ' + esc(t.poste || "—") + '</span>' +
-      '<span class="tv-etat ' + (fait ? "ok" : "ko") + '">' + (fait ? "FAIT" : "À FAIRE") + '</span></div>' +
+      '<span class="tv-etat ' + (fait ? "ok" : "ko") + '">' + (fait ? "FAIT" : ((t.techs || []).length ? "À FAIRE" : "EN ATTENTE")) + '</span></div>' +
     '<div class="l2">' + esc(travTypeTxt(t)) + ' · ' + esc(t.machine || "—") + '</div>' +
     '<div class="l2">' + esc((t.taches || []).length + ((t.taches || []).length > 1 ? " tâches" : " tâche")) +
-      (t.techs && t.techs.length ? ' · ' + esc(techTxt(t.techs)) : '') + '</div>' +
+      ((t.techs || []).length ? ' · ' + esc(techTxt(t.techs)) : ' · à assigner') + '</div>' +
     (fait && t.fait && t.fait.by ? '<div class="l2">Fait par ' + esc(nomAff(t.fait.by)) + ' le ' + esc(atTxt(t.fait.at)) + '</div>' : '');
   b.onclick = () => { TV = t; renderTravailVue(); go("travailvue"); };
   return b;
@@ -8575,9 +9067,9 @@ function renderTravaux(){
   const host = $("travauxList");
   if(!host) return;
   const resp = RESP || aRole(API, "directeur");
-  $("travauxHead").textContent = resp ? "Travaux assignés" : "Mes travaux";
+  $("travauxHead").textContent = resp ? "Travaux" : "Mes travaux";
   $("travauxIntro").textContent = RESP
-    ? "Vous donnez le travail, il arrive sur le téléphone des techniciens. Ici vous voyez qui a fait quoi."
+    ? "Vous donnez le travail, il arrive sur le téléphone des techniciens. Ici vous voyez qui a fait quoi. Les actions d'un suivi machine arrivent ici sans technicien : c'est vous qui choisissez qui les fait."
     : (aRole(API, "directeur") ? "Lecture seule : ce que le responsable a donné aux techniciens." : "Ce que le responsable vous a donné.");
   if($("btnNewTravail")) $("btnNewTravail").hidden = !peutCreerTravail();
   if($("travauxFiltres")) $("travauxFiltres").hidden = !resp;
@@ -9010,11 +9502,13 @@ $("btnDash").onclick = async () => {
     }).catch(() => {});
   }
   try{ supprReprise(); }catch(e){}
-  if(apiActif() && API.code) baremeCharger();   /* le bareme vient du service, comme les listes */
+  SUIVI_MODE = lsGet(K_SUIVI_MODE, "tous") || "tous";   /* Jamal 26/12 : chaque technicien peut démarrer un suivi */
+  suiviLoad();
+  if(apiActif() && API.code){ baremeCharger(); suiviCharger(); }   /* barème et suivi viennent du service */
   majDiffBox();
   renderHome();
   $("homeFoot").textContent = "Fonctionne sans Internet.";
-  if($("homeVerTxt")) $("homeVerTxt").innerHTML = "Version <b>" + esc(APP_VER) + "</b> — 25/12/2026";
+  if($("homeVerTxt")) $("homeVerTxt").innerHTML = "Version <b>" + esc(APP_VER) + "</b> — 26/12/2026";
   if(typeof syncLire === "function") syncLire(true);
   envBanner();
   initHorsLigne();
