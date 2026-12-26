@@ -2116,7 +2116,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "81";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "82";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -8796,7 +8796,11 @@ function peutAssignerSuivi(){ return !!RESP || aRole(API, "responsable"); }
 let SN_TECHS = [];       /* un ou plusieurs techniciens sur le meme suivi */
 const pickSn = techPicker({ grid:"snTechGrid", hint:"snTechHint", exclude: () => COLLEGUE_PAS,
   mark: () => (MOI && MOI.nom) || "",
-  onChange: a => { SN_TECHS = a.slice(); } });
+  onChange: a => {
+    SN_TECHS = a.slice();
+    const b = $("btnSnSave");
+    if(b && peutAssignerSuivi()) b.textContent = a.length > 1 ? "Envoyer aux techniciens" : "Envoyer au technicien";
+  } });
 function suiviTechsChoisis(){
   const moi = (MOI && MOI.nom) || "";
   if(peutAssignerSuivi()){
