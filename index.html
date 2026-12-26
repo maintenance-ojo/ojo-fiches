@@ -466,6 +466,9 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <a class="btn" id="btnGuideMag" href="./Guide_magasin_OJO.pdf" target="_blank" rel="noopener" style="margin-top:8px" hidden>Guide du magasin (PDF)<span class="arw">&#8250;</span></a>
     <a class="btn" id="btnGuideMagDl" href="./Guide_magasin_OJO.pdf" download="Guide_magasin_OJO.pdf" style="margin-top:8px" hidden>Télécharger le guide du magasin<span class="arw">&#8250;</span></a>
     <div class="hint">Le guide s'ouvre dans le téléphone, même sans Internet après la première ouverture.</div>
+    <div class="hint" id="homeVerTxt" style="margin-top:10px"></div>
+    <button class="btn sm" id="btnHomeMaj" style="margin-top:8px">Forcer la mise à jour</button>
+    <div class="hint">Si l'application ne montre pas la dernière version, touchez ce bouton : il vide le cache du téléphone et recharge.</div>
   </div>
 
   <div class="sec" id="secResponsable">
@@ -1311,6 +1314,11 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div id="dashNote"></div>
     <div class="hint" id="dashNoteFoot">Moyenne des notes sur 20, semaine en cours (lundi → dimanche). Une intervention partagée compte pour chaque technicien. Une intervention sans difficulté n'a pas de note.</div>
   </div>
+  <div class="sec" id="dashTechSec" hidden>
+    <div class="h">Envois des téléphones</div>
+    <div id="dashTech"></div>
+    <div class="hint" id="dashTechFoot">Date de la dernière fiche reçue de chaque technicien. Au-delà de 24 h sans envoi, le téléphone a un problème : code perdu, application fermée ou hors ligne. Le technicien doit alors ouvrir l'application et saisir son code.</div>
+  </div>
   <div class="sec">
     <div class="h">Fiches reçues <span id="dashSrcCnt"></span></div>
     <div id="dashSrc"></div>
@@ -2031,7 +2039,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "77";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "78";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -6561,6 +6569,7 @@ async function forcerMaj(){
   location.replace(u);
 }
 if($("btnParMaj")) $("btnParMaj").onclick = () => forcerMaj();
+if($("btnHomeMaj")) $("btnHomeMaj").onclick = () => forcerMaj();
 if($("btnParBaremeSave")) $("btnParBaremeSave").onclick = () => { baremeEnregistrer(); };
 renderParVersion();
 
@@ -7973,6 +7982,74 @@ function dashColonnes(id, items, quoi){
   '<div class="hint">' + (items.length > 5 ? "Glissez le graphique vers la droite pour voir " + quoi + ". " : "") +
   "La hauteur des colonnes est le temps d'arrêt sur la période." + '</div>';
 }
+/* ---------- envois des téléphones : qui n'a rien envoyé depuis longtemps ---------- */
+/* Seuil d'alerte des envois — LE réglage à changer si Jamal choisit l'autre valeur.
+   24 = orange après 24 h sans envoi, rouge après 48 h (défaut).
+   48 = orange après 48 h, rouge après 96 h. */
+let SEUIL_ENVOI_H = 24;
+let DASH_TECHS = null;          /* liste des accès lue au service */
+let DASH_TECHS_ERR = "";
+async function dashChargerTechs(){
+  if(!apiActif() || !API.code) return;
+  try{ DASH_TECHS = await apiCodesLire(); DASH_TECHS_ERR = ""; }
+  catch(e){ DASH_TECHS_ERR = (e && e.message) || "service injoignable"; }
+  dashRenderTech();
+}
+function dernierEnvoiTech(tech){
+  let t = 0;
+  (FICHES || []).forEach(f => {
+    if(!f || String(f.tech || "").toLowerCase() !== String(tech || "").toLowerCase()) return;
+    const x = Date.parse(f.envoye || f.cree || "") || 0;
+    if(x > t) t = x;
+  });
+  return t || null;
+}
+function dashRenderTech(){
+  const sec = $("dashTechSec"), host = $("dashTech");
+  if(!sec || !host) return;
+  if(!RESP){ sec.hidden = true; return; }
+  sec.hidden = false;
+  if(DASH_TECHS === null && !DASH_TECHS_ERR){
+    host.innerHTML = '<div class="hint">Chargement des envois…</div>';
+    dashChargerTechs();
+    return;
+  }
+  const lignes = [], vus = {};
+  (DASH_TECHS || []).forEach(c => {
+    if(!c || !c.tech) return;
+    const k = String(c.tech).toLowerCase();
+    if(vus[k] || +c.actif === 0) return;
+    /* seulement les comptes qui remplissent des fiches : pas les comptes de consultation (PDG, directeur) */
+    const estTech = (Array.isArray(c.roles) && c.roles.indexOf("technicien") >= 0) || c.role === "technicien";
+    if(!estTech) return;
+    vus[k] = 1;
+    lignes.push({ tech:c.tech, nom:c.nom || c.tech });
+  });
+  (FICHES || []).forEach(f => {
+    const k = String((f && f.tech) || "").toLowerCase();
+    if(k && !vus[k]){ vus[k] = 1; lignes.push({ tech:f.tech, nom:f.tech }); }
+  });
+  if(!lignes.length){
+    host.innerHTML = '<div class="empty">' + esc(DASH_TECHS_ERR || "Aucun technicien connu.") + '</div>';
+    return;
+  }
+  const now = Date.now();
+  const rows = lignes.map(o => {
+    const t = dernierEnvoiTech(o.tech);
+    const h = (t === null) ? null : Math.floor((now - t) / 3600000);
+    let etat, col;
+    if(t === null){ etat = "aucune fiche reçue"; col = "#a12b28"; }
+    else if(h < SEUIL_ENVOI_H){ etat = "à jour · il y a " + (h < 1 ? "moins d'une heure" : h + " h"); col = "#0f4d33"; }
+    else if(h < 2 * SEUIL_ENVOI_H){ etat = "rien depuis " + h + " h"; col = "#b26a00"; }
+    else { etat = "rien depuis " + Math.floor(h / 24) + " j"; col = "#a12b28"; }
+    return { nom:o.nom, t:t, h:h, etat:etat, col:col };
+  }).sort((a, b) => ((a.t === null ? -1 : a.t) - (b.t === null ? -1 : b.t)));
+  host.innerHTML = rows.map(o =>
+    '<div class="dcard"><div class="dl1"><span>' + esc(o.nom) + '</span>' +
+      '<span style="color:' + o.col + '; font-weight:700">' + esc(o.etat) + '</span></div>' +
+    '<div class="dl2"><span>' + (o.t === null ? "jamais rien envoyé" : ("dernière fiche : " + esc(atTxt(new Date(o.t).toISOString())))) + '</span><span></span></div></div>'
+  ).join("");
+}
 /* ---------- notes de la semaine, par technicien ---------- */
 function semaineBornes(){
   const d = new Date(); d.setHours(0, 0, 0, 0);
@@ -8023,6 +8100,7 @@ function dashRenderNotes(){
 }
 function dashRender(){
   dashRenderNotes();
+  dashRenderTech();
   const rows = dashEntrees();
   const n = rows.length;
   /* temps d'arrêt = union des intervalles (la ligne était arrêtée) : c'est lui qui donne MTTR/MTBF.
@@ -8935,7 +9013,8 @@ $("btnDash").onclick = async () => {
   if(apiActif() && API.code) baremeCharger();   /* le bareme vient du service, comme les listes */
   majDiffBox();
   renderHome();
-  $("homeFoot").textContent = "Version " + APP_VER + " — 24/12/2026 · fonctionne sans Internet";
+  $("homeFoot").textContent = "Fonctionne sans Internet.";
+  if($("homeVerTxt")) $("homeVerTxt").innerHTML = "Version <b>" + esc(APP_VER) + "</b> — 25/12/2026";
   if(typeof syncLire === "function") syncLire(true);
   envBanner();
   initHorsLigne();
@@ -10256,6 +10335,7 @@ $("btnPubToken").onclick = async () => {
   pubEnvoyer(true);
 };
 if($("btnDashReload")) $("btnDashReload").onclick = async () => {
+  DASH_TECHS = null; DASH_TECHS_ERR = "";
   await pubCharger(false);
   dashRender();
   toast("Fiches relues.");
