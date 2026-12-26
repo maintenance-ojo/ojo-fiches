@@ -166,6 +166,7 @@ input:focus, textarea:focus, select:focus{outline:2px solid #9dc0a9; outline-off
 .tv-etat{font-size:11px; font-weight:700; padding:2px 7px; border-radius:2px; white-space:nowrap}
 .tv-etat.ko{background:#fdece9; color:#9b2318}
 .tv-etat.ok{background:#e7f1ea; color:#0f4d33}
+.tv-etat.ann{background:#eceff1; color:#54636b}
 .ent.tfait{background:#f4f7f4}
 .tv-taches{margin:0; padding-left:20px}
 .tv-taches li{margin-bottom:6px; line-height:1.35}
@@ -1596,6 +1597,10 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div id="svPhotos" style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px"></div>
     <div class="hint" id="svPhotosHint"></div>
     <button class="btn primary" id="btnSvSave" style="margin-top:16px">Enregistrer le suivi</button>
+    <div id="svAnnulSec" style="margin-top:22px" hidden>
+      <button class="btn" id="btnSvAnnuler" style="justify-content:center; border-color:var(--rouge); color:var(--rouge)">Annuler ce suivi</button>
+      <div class="hint" id="svAnnulHint" style="margin-top:8px"></div>
+    </div>
   </div>
 </section>
 
@@ -1605,6 +1610,16 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   <button class="btn primary" id="btnNext">Continuer</button>
 </div>
 
+<div id="modalFond" style="position:fixed; inset:0; background:rgba(18,26,21,.5); display:none; align-items:center; justify-content:center; padding:16px; z-index:9999">
+  <div style="background:#fff; border-radius:4px; width:100%; max-width:420px; padding:18px 16px; border:1px solid var(--bord)">
+    <div id="modalTitre" style="font-size:16.5px; font-weight:700; color:var(--vert)"></div>
+    <div id="modalTexte" style="font-size:14.5px; line-height:1.5; margin-top:8px; color:var(--txt)"></div>
+    <div style="display:flex; gap:8px; margin-top:18px">
+      <button class="btn" id="modalNon" style="flex:1 1 0; justify-content:center; min-height:50px">Retour</button>
+      <button class="btn primary" id="modalOui" style="flex:1 1 0; justify-content:center; min-height:50px">Confirmer</button>
+    </div>
+  </div>
+</div>
 <div id="toast"></div>
 <div id="printRoot"></div>
 
@@ -2116,7 +2131,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "82";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "83";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -3246,6 +3261,8 @@ async function buildFichePDF(f){
     suivisPourFiche(f).forEach(SU => {
       const M = 10, WI = PCW - 2 * M;
       const rows = [];
+      if(SU.annule) rows.push({ t:"SUIVI ANNULÉ le " + atTxt(SU.annuleAt || "") + " par " + nomAff(SU.annulePar || "") +
+        " — il ne compte pas dans le suivi de la machine.", b:true, s:7.6 });
       rows.push({ t:"Technicien(s) : " + (techTxt(SU.techs || []) || "—"), b:false, s:7.6 });
       rows.push({ t:"État de la machine : " + (SU.etat || "—"), b:true, s:8.2 });
       if(SU.problemes) rows.push({ t:"Problèmes constatés : " + SU.problemes, b:false, s:7.6 });
@@ -3265,7 +3282,7 @@ async function buildFichePDF(f){
       doc.rect(PM, top - hh, PCW, hh, "0.980 0.973 0.949", CLR.ocre);   /* cadre */
       doc.rect(PM, top - 19, PCW, 19, CLR.ocre);                  /* bandeau */
       doc.text("SUIVI MACHINE", PM + 10, top - 13, 9.6, true, CLR.blanc);
-      doc.text(SU.machine + "  ·  relevé du " + isoToFR(SU.date || ""), PM + PCW - 10, top - 13, 7.6, true, CLR.blanc, "right", 0);
+      doc.text(SU.machine + "  ·  relevé du " + isoToFR(SU.date || "") + (SU.annule ? "  ·  ANNULÉ" : ""), PM + PCW - 10, top - 13, 7.6, true, CLR.blanc, "right", 0);
       let yy = top - 19 - 10;
       laid.forEach(r => {
         r.ls.forEach((ln, k) => {
@@ -8595,6 +8612,97 @@ function suiviMaj(x){
   suiviTrier(); suiviSave();
 }
 function suiviParId(id){ return SUIVIS.filter(x => x && x.id === id)[0] || null; }
+/* ---------- annulation d'un suivi (responsable) ----------
+   Un suivi annule reste dans l'historique avec la mention ANNULÉ ; il ne
+   compte plus dans les suivis a remplir, personne ne le remplit, et ses
+   actions encore en attente dans Travaux sont annulees avec lui. */
+function suiviAnnule(x){ return !!(x && x.annule); }
+function suiviTravauxDe(x){
+  if(!x || !x.id) return [];
+  return TRAVAUX.filter(t => t && t.source === "suivi" && t.suiviId === x.id);
+}
+/* petite boite de confirmation, dans l'application (pas une alerte du telephone) */
+let MODAL_REP = null;
+function confirmer(o){
+  return new Promise(res => {
+    MODAL_REP = res;
+    const f = $("modalFond");
+    if(!f){ res(false); return; }
+    $("modalTitre").textContent = (o && o.titre) || "Confirmer";
+    $("modalTexte").innerHTML = esc((o && o.texte) || "").replace(/\n/g, "<br>");
+    const b = $("modalOui");
+    b.textContent = (o && o.ok) || "Confirmer";
+    b.style.borderColor = (o && o.danger) ? "var(--rouge)" : "";
+    b.style.background = (o && o.danger) ? "var(--rouge)" : "";
+    b.style.color = (o && o.danger) ? "#fff" : "";
+    $("modalNon").textContent = (o && o.annuler) || "Retour";
+    b.onclick = () => modalFermer(true);
+    $("modalNon").onclick = () => modalFermer(false);
+    f.onclick = ev => { if(ev.target === f) modalFermer(false); };
+    f.style.display = "flex";
+  });
+}
+function modalFermer(v){
+  const f = $("modalFond");
+  if(f) f.style.display = "none";
+  const r = MODAL_REP;
+  MODAL_REP = null;
+  if(r) r(!!v);
+}
+async function suiviAnnuler(x){
+  if(blocApercu()) return false;
+  if(!x) return false;
+  if(!peutAssignerSuivi()){ toast("Annuler un suivi : responsable seulement."); return false; }
+  if(suiviAnnule(x)) return false;
+  const actifs = suiviTravauxDe(x).filter(t => !travFait(t) && !travAnnule(t));
+  const libres = actifs.filter(t => t.attente && !(t.techs || []).length);
+  const gardes = actifs.filter(t => !(t.attente && !(t.techs || []).length));
+  let txt = (x.machine || "—") + " · " + isoToFR(x.date || "") + " · poste " + (x.poste || "—") +
+    "\n" + (techTxt(x.techs || []) || "—") +
+    "\n\nIl reste dans l'historique avec la mention ANNULÉ et ne compte plus dans les suivis à remplir." +
+    "\nUn technicien ne pourra plus le remplir.";
+  if(libres.length === 1) txt += "\n\nSon action encore en attente dans Travaux sera annulée aussi.";
+  else if(libres.length > 1) txt += "\n\nSes " + libres.length + " actions encore en attente dans Travaux seront annulées aussi.";
+  if(gardes.length === 1) txt += "\n\nUne action déjà donnée à un technicien reste dans Travaux.";
+  else if(gardes.length > 1) txt += "\n\n" + gardes.length + " actions déjà données à un technicien restent dans Travaux.";
+  const ok = await confirmer({ titre:"Annuler ce suivi ?", texte:txt, ok:"Oui, annuler", annuler:"Retour", danger:true });
+  if(!ok) return false;
+  x.annule = true;
+  x.annuleAt = new Date().toISOString();
+  x.annulePar = (MOI && MOI.nom) || "";
+  suiviMaj(x);
+  const envoye = await suiviPousser(x);
+  let n = 0;
+  for(const t of libres){
+    t.annule = true; t.annuleAt = x.annuleAt; t.annulePar = x.annulePar; t.annuleMotif = "Suivi machine annulé";
+    await travPousser(t);
+    n++;
+  }
+  if(typeof updateRespChip === "function") updateRespChip();
+  renderSuivi();
+  if(SV && SV.id === x.id) renderSuiviVue();
+  toast(envoye
+    ? ("Suivi annulé." + (n === 1 ? " 1 action annulée dans Travaux." : (n > 1 ? " " + n + " actions annulées dans Travaux." : "")))
+    : "Annulation gardée sur ce téléphone : elle partira au prochain réseau.");
+  return true;
+}
+async function suiviRetablir(x){
+  if(blocApercu()) return false;
+  if(!x || !peutAssignerSuivi() || !suiviAnnule(x)) return false;
+  const ok = await confirmer({ titre:"Rétablir ce suivi ?",
+    texte:"Il redeviendra un suivi normal, à remplir par " + (techTxt(x.techs || []) || "son technicien") +
+      ".\nLes actions déjà annulées dans Travaux restent annulées.",
+    ok:"Oui, rétablir", annuler:"Retour" });
+  if(!ok) return false;
+  x.annule = false; x.annuleAt = ""; x.annulePar = "";
+  suiviMaj(x);
+  const envoye = await suiviPousser(x);
+  if(typeof updateRespChip === "function") updateRespChip();
+  renderSuivi();
+  if(SV && SV.id === x.id) renderSuiviVue();
+  toast(envoye ? "Suivi rétabli." : "Rétablissement gardé sur ce téléphone : il partira au prochain réseau.");
+  return true;
+}
 function suiviMiens(){
   const moi = (MOI && MOI.nom) || "";
   if(!moi) return [];
@@ -8603,6 +8711,7 @@ function suiviMiens(){
 /* le technicien peut-il remplir cette fiche de suivi ? */
 function suiviPeutRemplir(x){
   if(!x) return false;
+  if(suiviAnnule(x)) return false;          /* un suivi annule ne se remplit plus */
   if(peutAssignerSuivi()) return true;
   const moi = (MOI && MOI.nom) || "";
   return !!moi && (((x.techs || []).indexOf(moi) >= 0) || x.par === moi);
@@ -8639,7 +8748,9 @@ function suivisPourFiche(f){
   if(f.tech && techs.indexOf(f.tech) < 0) techs.push(f.tech);
   const jour = f.date || "";
   return SUIVIS.filter(x => {
-    if(!x || !x.rempli) return false;
+    if(!x) return false;
+    /* un suivi annule reste dans le PDF, avec sa mention : c'est la trace du jour */
+    if(!x.rempli && !suiviAnnule(x)) return false;
     if(jour && x.date !== jour) return false;
     if(mach.indexOf(x.machine) >= 0) return true;
     return (x.techs || []).some(t => techs.indexOf(t) >= 0);
@@ -8654,18 +8765,37 @@ function suiviPourFiche(f){
 
 /* ---------- liste ---------- */
 function suiviCarte(x){
-  const b = document.createElement("button");
-  b.className = "ent";
+  const ann = suiviAnnule(x);
   const etat = x.etat || "à remplir";
   const nbA = (x.actions || []).filter(a => a && a.t).length;
+  const wrap = document.createElement("div");
+  wrap.style.marginBottom = "8px";
+  const b = document.createElement("button");
+  b.className = "ent" + (ann ? " tfait" : "");
+  b.style.marginBottom = "0";
   b.innerHTML =
     '<div class="l1"><span class="tm">' + esc(isoToFR(x.date || "")) + ' · ' + esc(x.poste || "—") + '</span>' +
-      '<span class="tv-etat ' + (x.rempli ? "ok" : "ko") + '">' + esc(x.rempli ? etat.toUpperCase() : "À REMPLIR") + '</span></div>' +
+      '<span class="tv-etat ' + (ann ? "ann" : (x.rempli ? "ok" : "ko")) + '">' +
+        esc(ann ? "ANNULÉ" : (x.rempli ? etat.toUpperCase() : "À REMPLIR")) + '</span></div>' +
     '<div class="l2">' + esc(x.machine || "—") + (x.ligne ? ' · ' + esc(x.ligne) : '') + '</div>' +
     '<div class="l2">' + (x.techs && x.techs.length ? esc(techTxt(x.techs)) : "—") +
-      (nbA ? ' · ' + nbA + ' action' + (nbA > 1 ? 's' : '') : '') + '</div>';
+      (nbA ? ' · ' + nbA + ' action' + (nbA > 1 ? 's' : '') : '') + '</div>' +
+    (ann ? '<div class="l2">Annulé le ' + esc(atTxt(x.annuleAt || "")) + ' par ' + esc(nomAff(x.annulePar || "")) + '</div>' : '');
   b.onclick = () => suiviOuvrir(x);
-  return b;
+  wrap.appendChild(b);
+  if(peutAssignerSuivi()){
+    const ab = document.createElement("button");
+    ab.className = "btn sm";
+    ab.style.marginTop = "6px";
+    ab.style.justifyContent = "center";
+    ab.style.minHeight = "40px";
+    ab.style.fontSize = "14px";
+    if(!ann){ ab.style.borderColor = "var(--rouge)"; ab.style.color = "var(--rouge)"; }
+    ab.textContent = ann ? "Rétablir ce suivi" : "Annuler ce suivi";
+    ab.onclick = ev => { ev.stopPropagation(); if(ann) suiviRetablir(x); else suiviAnnuler(x); };
+    wrap.appendChild(ab);
+  }
+  return wrap;
 }
 function renderSuivi(){
   const resp = peutAssignerSuivi();
@@ -8681,11 +8811,16 @@ function renderSuivi(){
   if($("suiviMachines") && resp){
     $("suiviMachines").innerHTML = noms.map(m => {
       const l = parMach[m];
-      const d = l[l.length - 1] || {};
+      const act = l.filter(x => !suiviAnnule(x));
+      const ann = l.length - act.length;
+      const d = act.length ? act[act.length - 1] : {};
       return '<button class="ent" data-mach="' + esc(m) + '">' +
-        '<div class="l1"><span class="tm">' + esc(m) + '</span><span class="tv-etat ' + ((!d.rempli || (d.etat && d.etat !== "Bon")) ? "ko" : "ok") + '">' +
-          esc(d.rempli ? (d.etat || "—").toUpperCase() : "À REMPLIR") + '</span></div>' +
-        '<div class="l2">' + l.length + ' fiche' + (l.length > 1 ? 's' : '') + ' de suivi · dernière le ' + esc(isoToFR(d.date || "")) + '</div></button>';
+        '<div class="l1"><span class="tm">' + esc(m) + '</span><span class="tv-etat ' +
+          (!act.length ? "ann" : ((!d.rempli || (d.etat && d.etat !== "Bon")) ? "ko" : "ok")) + '">' +
+          esc(!act.length ? "ANNULÉ" : (d.rempli ? (d.etat || "—").toUpperCase() : "À REMPLIR")) + '</span></div>' +
+        '<div class="l2">' + act.length + ' fiche' + (act.length > 1 ? 's' : '') + ' de suivi' +
+          (ann ? ' · ' + ann + ' annulée' + (ann > 1 ? 's' : '') : '') +
+          (d.date ? ' · dernière le ' + esc(isoToFR(d.date)) : '') + '</div></button>';
     }).join("");
     $("suiviMachines").querySelectorAll("button[data-mach]").forEach(b => {
       b.onclick = () => { SV_FILTRE = b.dataset.mach; renderSuivi(); window.scrollTo(0, 0); };
@@ -8699,7 +8834,11 @@ function renderSuivi(){
   list.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.cree || "").localeCompare(String(a.cree || "")));
   const host = $("suiviListe");
   if(!host) return;
-  if($("suiviCount")) $("suiviCount").textContent = (SV_FILTRE ? "— " + SV_FILTRE + " · " : "") + list.length + " fiche(s)";
+  if($("suiviCount")){
+    const nAnn = list.filter(suiviAnnule).length;
+    $("suiviCount").textContent = (SV_FILTRE ? "— " + SV_FILTRE + " · " : "") + list.length + " fiche(s)" +
+      (nAnn ? " · " + nAnn + " annulée" + (nAnn > 1 ? "s" : "") : "");
+  }
   if(!list.length){
     host.innerHTML = '<div class="empty">' + (resp ? "Aucune fiche de suivi pour le moment." : "Aucune machine à surveiller pour le moment.") + '</div>';
     return;
@@ -8724,7 +8863,8 @@ function renderSuiviVue(){
     '<div class="h">' + esc(x.machine || "—") + (x.ligne ? ' · ' + esc(x.ligne) : '') + '</div>' +
     '<div class="hint">Fiche de suivi du ' + esc(isoToFR(x.date || "")) + ' · poste ' + esc(x.poste || "—") +
     ' · ' + esc((x.techs || []).length ? techTxt(x.techs) : "non assignée") +
-    (x.rempli ? '<br>Remplie le ' + esc(atTxt(x.rempliAt || "")) + ' par ' + esc(nomAff(x.rempliPar || "")) : '') + '</div>';
+    (x.rempli ? '<br>Remplie le ' + esc(atTxt(x.rempliAt || "")) + ' par ' + esc(nomAff(x.rempliPar || "")) : '') +
+    (suiviAnnule(x) ? '<br><b style="color:var(--rouge)">SUIVI ANNULÉ</b> le ' + esc(atTxt(x.annuleAt || "")) + ' par ' + esc(nomAff(x.annulePar || "")) : '') + '</div>';
   segSet("svEtat", x.etat || "");
   if($("svProb")) $("svProb").value = x.problemes || "";
   renderSvActions();
@@ -8736,6 +8876,19 @@ function renderSuiviVue(){
   if($("btnSvGalerie")) $("btnSvGalerie").hidden = !peut;
   ["svEtat"].forEach(id => { const g = $(id); if(g) g.style.pointerEvents = peut ? "" : "none"; });
   if($("svProb")) $("svProb").readOnly = !peut;
+  /* annulation : le responsable, et lui seul */
+  const ann = suiviAnnule(x);
+  if($("svAnnulSec")) $("svAnnulSec").hidden = !peutAssignerSuivi();
+  if($("btnSvAnnuler") && peutAssignerSuivi()){
+    const bb = $("btnSvAnnuler");
+    bb.textContent = ann ? "Rétablir ce suivi" : "Annuler ce suivi";
+    bb.style.borderColor = ann ? "" : "var(--rouge)";
+    bb.style.color = ann ? "" : "var(--rouge)";
+    bb.onclick = () => { if(ann) suiviRetablir(x); else suiviAnnuler(x); };
+  }
+  if($("svAnnulHint")) $("svAnnulHint").textContent = ann
+    ? "Ce suivi est annulé : il reste dans l'historique, personne ne le remplit."
+    : "Le suivi reste dans l'historique avec la mention ANNULÉ ; il ne compte plus dans les suivis à remplir.";
 }
 function renderSvActions(){
   const host = $("svActions");
@@ -9017,13 +9170,15 @@ function peutVoirTravaux(){ return !!(RESP || aRole(API, "directeur") || (MOI &&
 function peutCreerTravail(){ return !!RESP; }
 function peutMarquerTravail(t){
   if(!t) return false;
+  if(travAnnule(t)) return false;
   if(RESP) return true;
   return !!(MOI && MOI.nom && (t.techs || []).indexOf(MOI.nom) >= 0);
 }
 function travTypeTxt(t){ return TYPES_TRAV[(t || {}).type] || "Autre"; }
 function travFait(t){ return !!(t && t.etat === "fait"); }
+function travAnnule(t){ return !!(t && t.annule); }     /* action d'un suivi machine annule */
 function travMesTravaux(){ return TRAVAUX.filter(t => MOI && MOI.nom && (t.techs || []).indexOf(MOI.nom) >= 0); }
-function travAFairePour(){ return travMesTravaux().filter(t => !travFait(t)).length; }
+function travAFairePour(){ return travMesTravaux().filter(t => !travFait(t) && !travAnnule(t)).length; }
 function travParId(id){ return TRAVAUX.filter(t => t && t.id === id)[0] || null; }
 function travLoad(){
   TRAVAUX = (lsGet(K_TRAV, []) || []).filter(t => t && t.id);
@@ -9071,15 +9226,18 @@ async function travPousser(t){
 /* ---------- liste ---------- */
 function travCarte(t){
   const fait = travFait(t);
+  const ann = travAnnule(t);
   const b = document.createElement("button");
-  b.className = "ent" + (fait ? " tfait" : "");
+  b.className = "ent" + ((fait || ann) ? " tfait" : "");
   b.innerHTML =
     '<div class="l1"><span class="tm">' + esc(isoToFR(t.date || "")) + ' · ' + esc(t.poste || "—") + '</span>' +
-      '<span class="tv-etat ' + (fait ? "ok" : "ko") + '">' + (fait ? "FAIT" : ((t.techs || []).length ? "À FAIRE" : "EN ATTENTE")) + '</span></div>' +
+      '<span class="tv-etat ' + (fait ? "ok" : (ann ? "ann" : "ko")) + '">' +
+        (fait ? "FAIT" : (ann ? "ANNULÉ" : ((t.techs || []).length ? "À FAIRE" : "EN ATTENTE"))) + '</span></div>' +
     '<div class="l2">' + esc(travTypeTxt(t)) + ' · ' + esc(t.machine || "—") + '</div>' +
     '<div class="l2">' + esc((t.taches || []).length + ((t.taches || []).length > 1 ? " tâches" : " tâche")) +
       ((t.techs || []).length ? ' · ' + esc(techTxt(t.techs)) : ' · à assigner') + '</div>' +
-    (fait && t.fait && t.fait.by ? '<div class="l2">Fait par ' + esc(nomAff(t.fait.by)) + ' le ' + esc(atTxt(t.fait.at)) + '</div>' : '');
+    (fait && t.fait && t.fait.by ? '<div class="l2">Fait par ' + esc(nomAff(t.fait.by)) + ' le ' + esc(atTxt(t.fait.at)) + '</div>' : '') +
+    (ann ? '<div class="l2">Annulé le ' + esc(atTxt(t.annuleAt || "")) + ' par ' + esc(nomAff(t.annulePar || "")) + ' · ' + esc(t.annuleMotif || "suivi annulé") + '</div>' : '');
   b.onclick = () => { TV = t; renderTravailVue(); go("travailvue"); };
   return b;
 }
@@ -9129,7 +9287,7 @@ function renderTravaux(){
       host.appendChild(travCarte(t));
     });
   }
-  const nAfaire = (resp ? list : travMesTravaux()).filter(t => !travFait(t)).length;
+  const nAfaire = (resp ? list : travMesTravaux()).filter(t => !travFait(t) && !travAnnule(t)).length;
   $("travauxFoot").textContent = list.length
     ? (list.length + " travail(x) affiché(s) · " + nAfaire + " encore à faire")
     : "";
@@ -9146,12 +9304,15 @@ function renderTravailVue(){
       '<div class="r"><span class="k">Machine</span><span class="v">' + esc(t.machine || "—") + '</span></div>' +
       '<div class="r"><span class="k">Date</span><span class="v">' + esc(isoToFR(t.date || "")) + ' · ' + esc(t.poste || "—") + '</span></div>' +
       '<div class="r"><span class="k">Technicien(s)</span><span class="v">' + esc(techTxt(t.techs || []) || "—") + '</span></div>' +
-      '<div class="r"><span class="k">État</span><span class="v">' + (fait ? "Fait" : "À faire") + '</span></div>' +
+      '<div class="r"><span class="k">État</span><span class="v">' + (travAnnule(t) ? "Annulé" : (fait ? "Fait" : "À faire")) + '</span></div>' +
     '</div>';
   $("tvTaches").innerHTML = (t.taches || []).length
     ? '<ol class="tv-taches">' + t.taches.map(x => '<li>' + esc(x) + '</li>').join("") + '</ol>'
     : '<div class="empty">Aucune tâche écrite.</div>';
-  $("tvEtat").innerHTML = fait
+  $("tvEtat").innerHTML = travAnnule(t)
+    ? ('<div class="tv-fait">Travail annulé le <b>' + esc(atTxt(t.annuleAt || "")) + '</b> par <b>' + esc(nomAff(t.annulePar || "")) +
+       '</b> — ' + esc(t.annuleMotif || "suivi annulé") + '</div>')
+    : fait
     ? ('<div class="tv-fait">Fait par <b>' + esc(nomAff((t.fait || {}).by || "")) + '</b> le ' + esc(atTxt((t.fait || {}).at)) + '</div>' +
        ((t.fait || {}).remarque ? '<div class="hint">Remarque : ' + esc(t.fait.remarque) + '</div>' : '') +
        ((t.fait || {}).photo ? '<img class="tv-photo" src="' + t.fait.photo + '" alt="photo du travail">' : ''))
@@ -9159,7 +9320,7 @@ function renderTravailVue(){
   const peut = peutMarquerTravail(t);
   $("tvFaireSec").hidden = fait || !peut;
   $("btnTvFait").hidden = fait || !peut;
-  if($("btnTvRouvrir")) $("btnTvRouvrir").hidden = !(RESP && fait);
+  if($("btnTvRouvrir")) $("btnTvRouvrir").hidden = !(RESP && fait) || travAnnule(t);
   if($("btnTvModifier")) $("btnTvModifier").hidden = !RESP;
   const h = (t.modifs || []).slice().reverse();
   if($("tvHistSec")) $("tvHistSec").hidden = !h.length;
