@@ -1554,8 +1554,9 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div class="hint" id="snNewHint"></div>
     <label class="lb" for="snMachine">Machine</label>
     <select id="snMachine"></select>
-    <label class="lb" for="snTech" id="snTechLb">Technicien</label>
-    <select id="snTech"></select>
+    <label class="lb" id="snTechLb">Technicien qui surveille la machine</label>
+    <div class="tgrid" id="snTechGrid"></div>
+    <div class="hint" id="snTechHint"></div>
     <label class="lb" for="snDate">Date</label>
     <input type="date" id="snDate" lang="fr-FR">
     <label class="lb">Poste</label>
@@ -2115,7 +2116,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "79";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "80";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -4276,9 +4277,9 @@ function techPicker(cfg){
       b.type = "button";
       const fo = FONCTIONS[n];
       b.className = "tname" + (fo ? " tfunc" : "") + (i >= 0 ? " sel" : "");
-      const lbl = fo
+      const lbl = (fo
         ? '<span class="fn">' + esc(fo.fn) + '</span>' + esc(fo.court)
-        : esc(nomAff(n));
+        : esc(nomAff(n))) + ((cfg.mark && cfg.mark() === n) ? ' <span style="opacity:.65">(vous)</span>' : '');
       b.innerHTML = lbl + (i >= 0 ? '<span class="ord">' + (i + 1) + '</span>' : "");
       b.onclick = () => {
         const k = sel.indexOf(n);
@@ -8580,7 +8581,7 @@ let SV_ACTIONS = [];            /* actions en cours de saisie */
 function suiviVisible(){
   const m = SUIVI_MODE || "tous";
   if(m === "tous") return true;
-  if(m === "resp") return !!RESP;
+  if(m === "resp") return peutAssignerSuivi();   /* le responsable, meme hors mode responsable */
   return false;
 }
 function suiviLoad(){ SUIVIS = (lsGet(K_SUIVI, []) || []).filter(x => x && x.id); suiviTrier(); }
@@ -8602,7 +8603,7 @@ function suiviMiens(){
 /* le technicien peut-il remplir cette fiche de suivi ? */
 function suiviPeutRemplir(x){
   if(!x) return false;
-  if(RESP) return true;
+  if(peutAssignerSuivi()) return true;
   const moi = (MOI && MOI.nom) || "";
   return !!moi && (((x.techs || []).indexOf(moi) >= 0) || x.par === moi);
 }
@@ -8667,7 +8668,7 @@ function suiviCarte(x){
   return b;
 }
 function renderSuivi(){
-  const resp = RESP;
+  const resp = peutAssignerSuivi();
   if($("suiviIntro")) $("suiviIntro").textContent = resp
     ? "Vous assignez une machine à un technicien, ou vous démarrez le suivi vous-même. Les actions proposées arrivent dans Travaux, en attente : c'est vous qui décidez qui les fait."
     : "Démarrez un suivi sur la machine que vous voulez : choisissez-la, remplissez la fiche, envoyez. Vous y retrouvez aussi les machines que le responsable vous a données.";
@@ -8788,7 +8789,21 @@ async function svAjouterPhotos(files){
   renderSvPhotos();
 }
 
-/* ---------- creation (responsable) ---------- */
+/* ---------- creation ---------- */
+/* qui peut choisir le technicien ? le responsable (meme s'il est sur son compte
+   technicien : son code porte le rôle responsable), jamais un simple technicien */
+function peutAssignerSuivi(){ return !!RESP || aRole(API, "responsable"); }
+let SN_TECH = "";
+const pickSn = techPicker({ grid:"snTechGrid", hint:"snTechHint", exclude: () => COLLEGUE_PAS,
+  mark: () => (MOI && MOI.nom) || "",
+  onChange: a => {
+    if(a.length > 1){ SN_TECH = a[a.length - 1]; pickSn.set([SN_TECH]); }   /* un seul technicien par suivi */
+    else SN_TECH = a[0] || "";
+  } });
+function suiviTechChoisi(){
+  const moi = (MOI && MOI.nom) || "";
+  return peutAssignerSuivi() ? (SN_TECH || moi) : moi;
+}
 function openSuiviNew(){
   if(blocApercu()) return;
   if(!suiviVisible()){ toast("Le suivi machine n'est pas ouvert sur ce téléphone."); return; }
@@ -8800,23 +8815,22 @@ function openSuiviNew(){
   MACHINES_MAIN.concat(MACHINES_OTHER).forEach(m => {
     const x = document.createElement("option"); x.value = m; x.textContent = m; sel.appendChild(x);
   });
-  const st = $("snTech");
-  st.innerHTML = "";
   const moi = (MOI && MOI.nom) || "";
-  if(RESP){
-    TECHS.slice().sort((a, b) => rangNom(a) - rangNom(b)).forEach(n => {
-      const o = document.createElement("option"); o.value = n; o.textContent = nomAff(n); st.appendChild(o);
-    });
+  const assigne = peutAssignerSuivi();
+  if(assigne){
+    SN_TECH = moi;
+    pickSn.set(moi ? [moi] : []);
     if($("snTechLb")) $("snTechLb").textContent = "Technicien qui surveille la machine";
   }else{
     /* le technicien demarre son propre suivi : pas de choix, c'est lui */
-    const o = document.createElement("option"); o.value = moi; o.textContent = moi + " (vous)"; st.appendChild(o);
+    SN_TECH = moi;
+    if($("snTechGrid")) $("snTechGrid").innerHTML = '<span class="tname sel">' + esc(nomAff(moi)) + ' (vous)</span>';
+    if($("snTechHint")) $("snTechHint").textContent = "Le suivi est à votre nom.";
     if($("snTechLb")) $("snTechLb").textContent = "Technicien";
   }
-  st.disabled = !RESP;
-  if($("btnSnSave")) $("btnSnSave").textContent = RESP ? "Envoyer au technicien" : "Envoyer le suivi";
-  if($("snNewHint")) $("snNewHint").textContent = RESP
-    ? "Vous choisissez la machine et le technicien qui la surveille. Il reçoit la fiche sur son téléphone."
+  if($("btnSnSave")) $("btnSnSave").textContent = assigne ? "Envoyer au technicien" : "Envoyer le suivi";
+  if($("snNewHint")) $("snNewHint").textContent = assigne
+    ? "Vous choisissez la machine et le technicien qui la surveille (vous par défaut). Il reçoit la fiche sur son téléphone."
     : "Choisissez la machine que vous voulez suivre, remplissez la fiche, envoyez. Le responsable la retrouve dans l'historique de la machine.";
   $("snDate").value = isoJour(new Date());
   segSet("snPoste", (SET && SET.poste) ? SET.poste : "Normal");
@@ -8825,7 +8839,7 @@ function openSuiviNew(){
 async function saveSuiviNew(){
   if(blocApercu()) return;
   const machine = $("snMachine").value || "";
-  const tech = RESP ? ($("snTech").value || "") : ((MOI && MOI.nom) || "");
+  const tech = suiviTechChoisi();
   if(!machine || !tech){ toast("Choisissez la machine et le technicien."); return; }
   const d = $("snDate").value || isoJour(new Date());
   const poste = segGet("snPoste") || "Normal";
