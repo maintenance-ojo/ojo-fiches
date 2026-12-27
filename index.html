@@ -1225,6 +1225,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <button class="btn" id="btnParOuvrir" style="margin-top:10px" hidden>Paramètres de l'équipe<span class="arw">&#8250;</span></button>
     <a class="btn" id="btnGuideResp" href="./Guide_technicien_OJO.pdf" target="_blank" rel="noopener" style="margin-top:10px">Guide du technicien (PDF)<span class="arw">&#8250;</span></a>
     <a class="btn" id="btnGuideMagResp" href="./Guide_magasin_OJO.pdf" target="_blank" rel="noopener" style="margin-top:8px">Guide du magasin (PDF)<span class="arw">&#8250;</span></a>
+    <a class="btn" id="btnGuideResponsable" href="./Guide_responsable_OJO.pdf" target="_blank" rel="noopener" style="margin-top:8px">Guide du responsable (PDF)<span class="arw">&#8250;</span></a>
     <div class="hint" id="codeFoot" style="margin-top:12px"></div>
 
     <div id="bioSet" hidden style="margin-top:20px; border-top:1px solid var(--bord); padding-top:14px">
@@ -2211,7 +2212,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "92";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "93";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -6496,7 +6497,7 @@ function renderCode(){
   $("codeFoot").innerHTML = (RESP
       ? "Ce mode ouvre : les suppressions (fiche, photo, arrêt, travail), la correction d'une fiche déjà envoyée, la <b>liste des travaux CIP</b> et le <b>tableau de bord</b>." +
         "<br>Chaque téléphone garde ses propres fiches : pour voir celles des autres, demandez-leur le PDF."
-      : (has ? "Mot de passe oublié : appliquez la procédure de la note du responsable, page 1." : ""));
+      : (has ? "Mot de passe oublié : demandez à Instinct de vous rouvrir l'accès. Vous choisissez aussitôt un nouveau mot de passe. L'ancien n'est jamais affiché et ne part jamais dans un message." : ""));
   $("codeNew").value = ""; $("codeNew2").value = ""; $("codeIn").value = "";
   /* le mot de passe se retape masque a chaque ouverture */
   if($("codeIn")) $("codeIn").type = "password";
