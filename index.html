@@ -1200,11 +1200,12 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     </div>
 
     <div id="codeAsk" hidden>
-      <label class="lb" for="codeIn">Mot de passe du responsable</label>
+      <label class="lb" for="codeIn">Code ou mot de passe du responsable</label>
       <div class="pwrow">
-        <input type="password" id="codeIn" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="new-password" maxlength="64">
-        <button type="button" class="btn sm" id="btnCodeVoir" aria-label="Afficher le mot de passe">Afficher</button>
+        <input type="password" id="codeIn" inputmode="text" name="ojo-resp" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" maxlength="64">
+        <button type="button" class="btn sm" id="btnCodeVoir" aria-label="Afficher ce qui est tapé">Afficher</button>
       </div>
+      <div class="hint" style="margin-top:8px">Votre code actuel marche encore : tapez-le comme avant, il s'affiche en points. Après l'ouverture, choisissez votre mot de passe dans « Mon mot de passe ». Si le champ se remplit tout seul, effacez-le et tapez votre code.</div>
       <button class="btn primary" id="btnCodeOk" style="margin-top:12px">Déverrouiller</button>
     </div>
 
@@ -2198,7 +2199,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "90";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "91";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -6474,7 +6475,7 @@ function renderCode(){
   $("codeTitle").textContent = RESP ? "Mode responsable activé" : "Mode responsable";
   $("codeIntro").textContent = RESP
     ? "Les suppressions sont ouvertes : fiche, photo, tâche de la liste. Le mode se referme quand vous quittez cette page. Il agit seulement sur les fiches enregistrées dans ce téléphone."
-    : (has ? "Entrez votre mot de passe pour ouvrir les suppressions. Les techniciens n'en ont pas besoin : ils ajoutent et corrigent sans mot de passe. Il n'ouvre que ce téléphone."
+    : (has ? "Entrez votre code ou votre mot de passe pour ouvrir les suppressions. Les techniciens n'en ont pas besoin : ils ajoutent et corrigent sans code. Cela n'ouvre que ce téléphone."
            : "Aucun mot de passe défini. Choisissez-le ci-dessous : il ouvrira les suppressions (fiche, photo, tâche de la liste) et il reste dans ce téléphone.");
   $("btnCodeSave").textContent = RESP ? "Enregistrer le nouveau code" : "Enregistrer le code";
   $("btnCodeLock").hidden = !RESP;
