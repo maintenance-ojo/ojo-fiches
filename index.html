@@ -1496,6 +1496,13 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
 <section class="screen" id="s-travailnew">
   <div class="sec">
     <div class="h" id="tnHead">Nouveau travail</div>
+    <div id="tnModeSec">
+      <label class="lb">Un seul travail, ou tout un programme</label>
+      <div class="seg c2" id="tnMode">
+        <button type="button" data-v="simple">Un seul travail</button>
+        <button type="button" data-v="prog">Un programme</button>
+      </div>
+    </div>
     <label class="lb">Type de travail</label>
     <div class="seg c2" id="tnType">
       <button type="button" data-v="preventive">Préventive</button>
@@ -1505,11 +1512,20 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
       <button type="button" data-v="autre">Autre</button>
     </div>
 
-    <label class="lb" for="tnMachine">Machine ou ligne</label>
-    <select id="tnMachine"></select>
+    <div id="tnSimple">
+      <label class="lb" for="tnMachine">Machine ou ligne</label>
+      <select id="tnMachine"></select>
 
-    <label class="lb" for="tnTaches">Ce qu'il y a à faire (une tâche par ligne)</label>
-    <textarea id="tnTaches" placeholder="Exemple :&#10;Démonter le capot de la souffleuse&#10;Changer les pinces de mandrin&#10;Régler les guides d'entrée" style="min-height:110px"></textarea>
+      <label class="lb" for="tnTaches">Ce qu'il y a à faire (une tâche par ligne)</label>
+      <textarea id="tnTaches" placeholder="Exemple :&#10;Démonter le capot de la souffleuse&#10;Changer les pinces de mandrin&#10;Régler les guides d'entrée" style="min-height:110px"></textarea>
+    </div>
+
+    <div id="tnProg" hidden>
+      <div class="h" style="margin-top:4px">Les points du programme</div>
+      <div class="hint" style="margin-bottom:8px">Un point = un travail sur une machine, avec ses tâches. La date, le poste et les techniciens sont les mêmes pour tous les points : chaque point arrive sur le téléphone des techniciens choisis, et se marque fait séparément.</div>
+      <div id="tnLignes"></div>
+      <button class="btn sm wide" id="btnTnAddLigne" style="margin-top:2px">+ Ajouter un point</button>
+    </div>
 
     <label class="lb" for="tnDate">Date</label>
     <input type="date" id="tnDate" lang="fr-FR">
@@ -2131,7 +2147,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "83";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "84";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -9234,10 +9250,11 @@ function travCarte(t){
       '<span class="tv-etat ' + (fait ? "ok" : (ann ? "ann" : "ko")) + '">' +
         (fait ? "FAIT" : (ann ? "ANNULÉ" : ((t.techs || []).length ? "À FAIRE" : "EN ATTENTE"))) + '</span></div>' +
     '<div class="l2">' + esc(travTypeTxt(t)) + ' · ' + esc(t.machine || "—") + '</div>' +
-    '<div class="l2">' + esc((t.taches || []).length + ((t.taches || []).length > 1 ? " tâches" : " tâche")) +
-      ((t.techs || []).length ? ' · ' + esc(techTxt(t.techs)) : ' · à assigner') + '</div>' +
+    '<div class="l2">' + ((t.techs || []).length ? 'Technicien(s) : ' + esc(techTxt(t.techs)) : 'Technicien(s) : à assigner') + '</div>' +
+    '<div class="l2">' + esc((t.taches || []).length + ((t.taches || []).length > 1 ? " tâches" : " tâche")) + '</div>' +
     (fait && t.fait && t.fait.by ? '<div class="l2">Fait par ' + esc(nomAff(t.fait.by)) + ' le ' + esc(atTxt(t.fait.at)) + '</div>' : '') +
-    (ann ? '<div class="l2">Annulé le ' + esc(atTxt(t.annuleAt || "")) + ' par ' + esc(nomAff(t.annulePar || "")) + ' · ' + esc(t.annuleMotif || "suivi annulé") + '</div>' : '');
+    (ann ? '<div class="l2">Annulé le ' + esc(atTxt(t.annuleAt || "")) + ' par ' + esc(nomAff(t.annulePar || "")) + ' · ' + esc(t.annuleMotif || "suivi annulé") + '</div>' : '') +
+    (t.prog && t.prog.total ? '<div class="bad">PROGRAMME · POINT ' + esc(String(t.prog.n || "")) + ' SUR ' + esc(String(t.prog.total)) + '</div>' : '');
   b.onclick = () => { TV = t; renderTravailVue(); go("travailvue"); };
   return b;
 }
@@ -9305,6 +9322,7 @@ function renderTravailVue(){
       '<div class="r"><span class="k">Date</span><span class="v">' + esc(isoToFR(t.date || "")) + ' · ' + esc(t.poste || "—") + '</span></div>' +
       '<div class="r"><span class="k">Technicien(s)</span><span class="v">' + esc(techTxt(t.techs || []) || "—") + '</span></div>' +
       '<div class="r"><span class="k">État</span><span class="v">' + (travAnnule(t) ? "Annulé" : (fait ? "Fait" : "À faire")) + '</span></div>' +
+      ((t.prog && t.prog.total) ? '<div class="r"><span class="k">Programme</span><span class="v">point ' + esc(String(t.prog.n || "")) + ' sur ' + esc(String(t.prog.total)) + '</span></div>' : '') +
     '</div>';
   $("tvTaches").innerHTML = (t.taches || []).length
     ? '<ol class="tv-taches">' + t.taches.map(x => '<li>' + esc(x) + '</li>').join("") + '</ol>'
@@ -9382,8 +9400,12 @@ function openTravailNew(){
     const x = document.createElement("option"); x.value = m; x.textContent = m; sel.appendChild(x);
   });
   pickTn.set([]);
+  TN_MODE = "simple";
+  TN_LIGNES = [];
   if($("tnHead")) $("tnHead").textContent = "Nouveau travail";
   if($("btnTnSave")) $("btnTnSave").textContent = "Enregistrer le travail";
+  tnModeSet("simple");
+  tnLignesRender();
   TITLES.travailnew = "Nouveau travail";
   go("travailnew");
 }
@@ -9415,6 +9437,10 @@ function openTravailEdit(id){
   pickTn.set((t.techs || []).slice());
   if($("tnHead")) $("tnHead").textContent = "Modifier le travail";
   if($("btnTnSave")) $("btnTnSave").textContent = "Enregistrer les modifications";
+  TN_MODE = "simple";
+  if($("tnModeSec")) $("tnModeSec").hidden = true;
+  if($("tnSimple")) $("tnSimple").hidden = false;
+  if($("tnProg")) $("tnProg").hidden = true;
   TITLES.travailnew = "Modifier le travail";
   go("travailnew");
 }
@@ -9470,6 +9496,122 @@ async function saveTravailNew(){
   if(typeof updateRespChip === "function") updateRespChip();
 }
 
+/* ---------- programme : plusieurs travaux (et suivis) d'un coup ----------
+   Jamal dicte un programme de la journee en plusieurs points. Chaque point
+   devient un travail (avec ses taches) ou un suivi machine, tous a la meme
+   date, au meme poste, pour les memes techniciens. Chaque point se marque
+   fait separement sur le telephone du technicien. */
+let TN_MODE = "simple";
+let TN_LIGNES = [];
+function tnMachines(){
+  const out = [["Ligne 1 (toute la ligne)","Ligne 1"],["Ligne 2 (toute la ligne)","Ligne 2"]];
+  MACHINES_MAIN.concat(MACHINES_OTHER).forEach(m => out.push([m, m]));
+  return out;
+}
+function tnRemplirSelect(sel, val){
+  if(!sel) return;
+  sel.innerHTML = "";
+  tnMachines().forEach(o => {
+    const x = document.createElement("option"); x.value = o[1]; x.textContent = o[0]; sel.appendChild(x);
+  });
+  if(val && ![...sel.options].some(o => o.value === val)){
+    const x = document.createElement("option"); x.value = val; x.textContent = val; sel.appendChild(x);
+  }
+  sel.value = val || (sel.options[0] ? sel.options[0].value : "");
+}
+function tnModeSet(m){
+  TN_MODE = (m === "prog") ? "prog" : "simple";
+  segSet("tnMode", TN_MODE);
+  if($("tnSimple")) $("tnSimple").hidden = (TN_MODE === "prog");
+  if($("tnProg")) $("tnProg").hidden = (TN_MODE !== "prog");
+  if($("tnModeSec")) $("tnModeSec").hidden = !!TN_EDIT;
+  if($("btnTnSave")) $("btnTnSave").textContent = TN_MODE === "prog"
+    ? "Créer les points du programme"
+    : (TN_EDIT ? "Enregistrer les modifications" : "Enregistrer le travail");
+  if(TN_MODE === "prog" && !TN_LIGNES.length) tnAjouterLigne();
+  if($("tnModeHint")) $("tnModeHint").textContent = TN_MODE === "prog"
+    ? "Chaque point part comme un travail à part : le technicien le marque fait quand il l'a fini."
+    : "";
+}
+function tnAjouterLigne(machine, taches){
+  TN_LIGNES.push({ machine:machine || "", taches:taches || "" });
+  tnLignesRender();
+}
+function tnLignesRender(){
+  const host = $("tnLignes");
+  if(!host) return;
+  host.innerHTML = TN_LIGNES.map((l, i) => {
+    return '<div style="background:#fff; border:1px solid var(--bord); border-radius:3px; padding:10px; margin-bottom:8px">' +
+      '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px">' +
+        '<b style="font-size:14px; color:var(--vert); white-space:nowrap">Point ' + (i + 1) + '</b>' +
+        '<span class="hint" data-c="' + i + '" style="margin:0"></span>' +
+      '</div>' +
+      '<select data-m="' + i + '" style="width:100%; height:48px; font-size:15px; border:1px solid var(--bord); border-radius:3px; background:#fff; padding:0 10px"></select>' +
+      '<textarea data-t="' + i + '" placeholder="Ce qu\'il y a à faire (une tâche par ligne)" style="min-height:132px; margin-top:8px">' + esc(l.taches || "") + '</textarea>' +
+      '<button class="btn sm" data-d="' + i + '" style="margin-top:8px; justify-content:center">Retirer ce point</button>' +
+    '</div>';
+  }).join("");
+  host.querySelectorAll("select[data-m]").forEach(sel => {
+    const i = +sel.dataset.m;
+    tnRemplirSelect(sel, TN_LIGNES[i].machine);
+    TN_LIGNES[i].machine = sel.value;
+    sel.onchange = () => { TN_LIGNES[i].machine = sel.value; };
+  });
+  host.querySelectorAll("textarea[data-t]").forEach(e => {
+    const i = +e.dataset.t;
+    const compter = () => {
+      const n = (e.value || "").split("\n").map(x => x.trim()).filter(Boolean).length;
+      const c = host.querySelector('[data-c="' + i + '"]');
+      if(c) c.textContent = n ? (n + (n > 1 ? " tâches" : " tâche")) : "Aucune tâche écrite pour ce point.";
+    };
+    e.oninput = () => { TN_LIGNES[i].taches = e.value; compter(); };
+    compter();
+  });
+  host.querySelectorAll("button[data-d]").forEach(b => {
+    b.onclick = () => {
+      TN_LIGNES.splice(+b.dataset.d, 1);
+      if(!TN_LIGNES.length) tnAjouterLigne(); else tnLignesRender();
+    };
+  });
+}
+async function tnEnregistrer(){
+  if(TN_MODE !== "prog") return saveTravailNew();
+  if(blocApercu()) return;
+  if(!peutCreerTravail()) return;
+  const date = $("tnDate").value || "";
+  const poste = segGet("tnPoste") || "Normal";
+  const type = segGet("tnType") || "autre";
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){ toast("Choisissez la date."); return; }
+  if(!TN_TECHS.length){ toast("Choisissez au moins un technicien."); return; }
+  const points = [];
+  TN_LIGNES.forEach((l, i) => { if(l && l.machine) points.push({ l:l, n:i + 1 }); });
+  if(!points.length){ toast("Choisissez au moins une machine."); return; }
+  for(const p of points){
+    const t = (p.l.taches || "").split("\n").map(x => x.trim()).filter(Boolean);
+    if(!t.length){ toast("Écrivez ce qu'il y a à faire au point " + p.n + "."); return; }
+  }
+  const pid = "P" + Date.now().toString(36).toUpperCase();
+  const total = points.length;
+  let nT = 0, ko = 0, rang = 0;
+  for(const p of points){
+    rang++;
+    const t = { id:"T" + Date.now().toString(36).toUpperCase() + rang, type:type, machine:p.l.machine,
+      taches:(p.l.taches || "").split("\n").map(x => x.trim()).filter(Boolean),
+      date:date, poste:poste, techs:TN_TECHS.slice(), etat:"afaire", fait:null,
+      prog:{ id:pid, n:rang, total:total },
+      cree:{ at:new Date().toISOString(), by:(MOI && MOI.nom) || "" } };
+    if(!(await travPousser(t))) ko++;
+    nT++;
+  }
+  toast("Programme créé : " + nT + (nT > 1 ? " travaux" : " travail") +
+    (ko ? " — " + ko + " gardé(s) sur ce téléphone, ils partiront au prochain réseau." : " et envoyé(s) aux techniciens."));
+  TN_LIGNES = [];
+  tnModeSet("simple");
+  setStack(["home","travaux"], "travaux");
+  renderTravaux();
+  if(typeof updateRespChip === "function") updateRespChip();
+}
+
 /* ---------- texte pour WhatsApp ---------- */
 function travWhatsappTexte(t){
   const L = [];
@@ -9512,7 +9654,12 @@ if($("btnTravaux")) $("btnTravaux").onclick = async () => {
   await travCharger(); renderTravaux();
 };
 if($("btnNewTravail")) $("btnNewTravail").onclick = () => openTravailNew();
-if($("btnTnSave")) $("btnTnSave").onclick = () => saveTravailNew();
+if($("btnTnSave")) $("btnTnSave").onclick = () => tnEnregistrer();
+if($("btnTnAddLigne")) $("btnTnAddLigne").onclick = () => tnAjouterLigne();
+if($("tnMode")) $("tnMode").addEventListener("click", ev => {
+  const b = ev.target.closest ? ev.target.closest("button[data-v]") : null;
+  if(b && $("tnMode").contains(b)) tnModeSet(b.dataset.v);
+});
 if($("btnTvFait")) $("btnTvFait").onclick = () => marquerFait();
 if($("btnTvRouvrir")) $("btnTvRouvrir").onclick = () => rouvrirTravail();
 if($("btnTvModifier")) $("btnTvModifier").onclick = () => { if(TV) openTravailEdit(TV.id); };
