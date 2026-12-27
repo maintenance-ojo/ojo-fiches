@@ -57,6 +57,10 @@ main{max-width:660px; margin:0 auto; padding:14px 12px 10px}
 .card{background:#fff; border:1px solid var(--bord); border-radius:3px; padding:12px}
 .card + .card{margin-top:8px}
 .hint{font-size:13.5px; color:var(--txt2); margin:6px 0 0}
+.calc{margin-top:16px; border-top:1px solid var(--bord2); padding-top:10px}
+.calc .ct{font-size:13px; font-weight:700; color:var(--vert); margin-bottom:6px}
+.calc .cl{font-size:12.5px; color:var(--txt2); line-height:1.38; margin:0 0 5px}
+.calc .cl b{color:#222}
 .note{font-size:12.5px; color:var(--txt2)}
 /* ---------- boutons ---------- */
 button{font-family:inherit}
@@ -1348,6 +1352,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div class="hint" id="dashSrcFoot"></div>
   </div>
   <button class="btn" id="btnDashPdf" style="margin-top:12px">Exporter en PDF la vue affichée</button>
+  <button class="btn primary" id="btnBilan" style="margin-top:10px">Rapport mensuel<span class="arw">&#8250;</span></button>
   <button class="btn" id="btnDashRapports" style="margin-top:10px">Voir les rapports<span class="arw">&#8250;</span></button>
   <div class="sec" id="dashDoublesBox" hidden>
     <div class="h">Postes en double</div>
@@ -1355,6 +1360,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   </div>
   <div class="hint" id="dashNouvelles" hidden style="font-weight:700; color:#0f4d33; margin-bottom:10px"></div>
   <div class="hint" id="dashFoot"></div>
+  <div class="calc" id="dashCalc"></div>
 </section>
 
 <!-- ============ UNE JOURNEE ============ -->
@@ -1379,6 +1385,18 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div id="rapList"></div>
   </div>
   <div class="hint" id="rapFoot"></div>
+</section>
+
+<!-- ============ RAPPORT MENSUEL ============ -->
+<section class="screen" id="s-bilan">
+  <div class="row" style="margin-bottom:10px">
+    <button class="btn fix sm" id="bilanPrev" style="min-width:52px; justify-content:center">&#8249;</button>
+    <div id="bilanMois" class="card" style="flex:1; margin:0; text-align:center; font-weight:700; font-size:14px"></div>
+    <button class="btn fix sm" id="bilanNext" style="min-width:52px; justify-content:center">&#8250;</button>
+  </div>
+  <div id="bilanBody"></div>
+  <button class="btn primary" id="btnBilanPdf" style="margin-top:12px">Exporter le rapport en PDF</button>
+  <div class="hint">Le rapport se construit tout seul à partir des fiches du mois choisi. « Fait » reprend les travaux écrits sur les fiches, « Engagé » les travaux programmés dans l'application ; votre mot reste sur ce téléphone.</div>
 </section>
 
 <section class="screen" id="s-jour">
@@ -2161,7 +2179,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "88";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "89";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -2413,7 +2431,7 @@ const TITLES = {
   suivi:"Suivi machine", suivinew:"Nouveau suivi", suivivue:"Fiche de suivi",
   close:"Clôture", preview:"Fiche de poste", list:"Registre", code:"Mode responsable", aide:"Aide et diagnostic",
   journal:"Journal des suppressions",
-  rap:"Rapports des techniciens",
+  rap:"Rapports des techniciens", bilan:"Rapport mensuel",
   remise:"Remise à zéro",
   moi:"Technicien de ce téléphone", qui:"Qui utilise ce téléphone ?", choice:"Choisir", dash:"Tableau de bord", jour:"Journée",
   mag:"Magasin — PDR", param:"Paramètres", mode:"Choisir le mode",
@@ -2426,6 +2444,7 @@ function go(s, push){
   if((!MOI || !MOI.nom) && !consultation) s = apiActif() ? "moi" : "qui";
   if(s === "dash" && !RESP && !aRole(API, "directeur")) return;   /* tableau de bord : responsable et directeur */
   if(s === "rap" && !RESP && !aRole(API, "directeur")) return;     /* rapports : responsable et directeur */
+  if(s === "bilan" && !RESP && !aRole(API, "directeur")) return;   /* rapport mensuel : responsable et directeur */
   if(s === "remise" && (!RESP || !REMISE_ACTIVE)) return;          /* remise a zero : responsable, et seulement quand elle est activee */
   if(s === "jour" && !RESP && !aRole(API, "directeur")) return;   /* detail d'une journee : responsable et directeur */
   if(s === "mag" && !MAG) return;     /* magasin : code magasin seulement */
@@ -2450,6 +2469,7 @@ function go(s, push){
   if(s === "close") $("btnNext").textContent = "Valider la fiche";
   if(s === "travail") $("btnNext").textContent = "Enregistrer le travail";
   if($("testCodeBox")) $("testCodeBox").hidden = !(RESP && s === "aide");
+  if(s === "bilan" && typeof bilanRender === "function") bilanRender();
   if(s === "home") renderHome();
   if(s === "suivi") renderSuivi();
   window.scrollTo(0, 0);
@@ -8682,6 +8702,303 @@ function dashPdfDoc(){
     tab("Pannes répétées", rep.map(o => [o.k, o.mach, o.n + "×", durTxt(o.min)]), ["Panne", "Machine", "Fois", "Total"]) +
     '</div>';
 }
+/* comment sont calcules les chiffres : meme texte sous le tableau de bord et sous le rapport mensuel */
+const CALC_AIDE = [
+  ["Temps d'arrêt", "les intervalles où la ligne était arrêtée, mis bout à bout. Un arrêt noté sur deux postes ne compte qu'une fois."],
+  ["Temps d'intervention", "la somme des durées déclarées par les techniciens. Il peut donc dépasser le temps d'arrêt."],
+  ["% du temps couvert", "temps d'arrêt ÷ temps couvert. Le temps couvert est de 8 h par poste qui a envoyé une fiche."],
+  ["MTTR", "temps d'arrêt ÷ nombre d'arrêts : la durée moyenne d'un arrêt."],
+  ["MTBF", "temps couvert − temps d'arrêt, ÷ nombre d'arrêts : le temps moyen entre deux arrêts, sur la base de 24 h par jour. Provisoire tant que le mois n'est pas complet."],
+  ["« Revenu » Oui / Non", "la même panne est revenue sur la même machine, dans le même poste, après l'intervention du technicien."],
+  ["Arrêt technique", "une panne machine. Ne comptent pas : changement de format, CIP, rinçage, Ligne OFF, test industriel, manque d'ouvriers, manque de CO2, coupure électrique, production et matière, arrêt sans cause renseignée."]
+];
+function calcAideHTML(){
+  return '<div class="ct">Comment sont calculés ces chiffres</div>' +
+    CALC_AIDE.map(l => '<div class="cl"><b>' + esc(l[0]) + ' :</b> ' + esc(l[1]) + '</div>').join("");
+}
+if($("dashCalc")) $("dashCalc").innerHTML = calcAideHTML();
+
+/* ============================================================
+   RAPPORT MENSUEL — construit tout seul a partir des fiches
+   ============================================================ */
+let BILAN_MOIS = "";
+function bilanCle(d){ return d.getFullYear() + "-" + pad2(d.getMonth() + 1); }
+function bilanBornes(cle){
+  const p = String(cle || "").split("-");
+  const y = +p[0], m = (+p[1] || 1) - 1;
+  return { from:new Date(y, m, 1).getTime(), to:new Date(y, m + 1, 1).getTime(), jours:new Date(y, m + 1, 0).getDate() };
+}
+function bilanNom(cle){
+  const b = bilanBornes(cle);
+  const t = new Date(b.from).toLocaleDateString("fr-FR", { month:"long", year:"numeric" });
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+function bilanDecale(cle, n){
+  const b = bilanBornes(cle);
+  const d = new Date(b.from); d.setMonth(d.getMonth() + n);
+  return bilanCle(d);
+}
+function bilanNorm(txt){
+  let t = String(txt || "").toLowerCase();
+  if(t.normalize) t = t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return t.replace(/[^a-z0-9]+/g, " ").trim();
+}
+/* ce qui n'est pas un arret technique : meme regle que la page du patron */
+const BILAN_HORS = {
+  "": "Arrêt sans cause renseignée",
+  "manque de co2": "Manque de CO2",
+  "demarrage usine apres l arret pour manque de co2": "Manque de CO2",
+  "demarrage usine apres l arret pondant la nuit": "Démarrage usine",
+  "coupure electrique": "Coupure électrique",
+  "erreur d operateur": "Production et matière",
+  "defaut matiere preforme": "Production et matière",
+  "changement de format": "Changement de format",
+  "controle pondant la periode de sip": "CIP",
+  "ligne off": "Ligne OFF",
+  "test industriel": "Test industriel",
+  "manque d ouvriers": "Manque d'ouvriers"
+};
+function bilanCourt(t, n){ const x = String(t || ""); return x.length > (n || 70) ? x.slice(0, (n || 70) - 1).replace(/\s+$/, "") + "…" : x; }
+function bilanHors(e){
+  if(e && String(e.type || "").toLowerCase() === "ligne off") return "Ligne OFF";
+  return BILAN_HORS[bilanNorm((e || {}).cause)] || "";
+}
+/* reperes venus des exports d'arrets (l'application n'a pas ces mois) */
+const BILAN_REF = { "2026-10": { tech:13554, n:970 }, "2026-11": { tech:11364, n:873 } };
+function bilanMoisDefaut(){
+  /* le mois des dernieres fiches ; sinon le mois en cours */
+  let max = 0;
+  (DASH_FICHES || []).forEach(o => { const d = Date.parse(((o.f || {}).date || "") + "T12:00:00"); if(!isNaN(d) && d > max) max = d; });
+  return bilanCle(new Date(max || Date.now()));
+}
+function bilanData(cle){
+  const b = bilanBornes(cle);
+  const tout = (typeof dashTout === "function") ? dashTout().rows : [];
+  const rows = tout.filter(r => { const x = dashInstant(r); return x !== null && x >= b.from && x < b.to; });
+  const fiches = [], dates = {}, postes = {};
+  (DASH_FICHES || []).forEach(o => {
+    const f = o.f || {};
+    const d = Date.parse((f.date || "") + "T12:00:00");
+    if(isNaN(d) || d < b.from || d >= b.to) return;
+    fiches.push(f);
+    dates[f.date] = 1;
+    postes[(f.date || "") + "|" + (f.poste || "")] = 1;
+  });
+  const tech = rows.filter(r => !bilanHors(r.e));
+  const hors = rows.filter(r => !!bilanHors(r.e));
+  const lignes = {};
+  ["Ligne 1", "Ligne 2"].forEach(l => { lignes[l] = { n:0, min:0, tech:0, techN:0 }; });
+  rows.forEach(r => {
+    const l = (r.e || {}).ligne || "Autre";
+    if(!lignes[l]) lignes[l] = { n:0, min:0, tech:0, techN:0 };
+    lignes[l].n++; lignes[l].min += (arretMin(r.e) || 0);
+    if(!bilanHors(r.e)){ lignes[l].tech += (arretMin(r.e) || 0); lignes[l].techN++; }
+  });
+  const parCause = {};
+  tech.forEach(r => {
+    const k = String((r.e || {}).cause || "").trim() || "Non déterminée";
+    const o = parCause[k] = parCause[k] || { k:k, n:0, min:0, mach:{}, fait:{} };
+    o.n++; o.min += (arretMin(r.e) || 0);
+    if(r.e.machine) o.mach[r.e.machine] = 1;
+    const w = String((r.e || {}).travail || "").replace(/\s+/g, " ").trim();
+    if(w && w.length > 3) o.fait[bilanNorm(w)] = bilanCourt(w, 110);
+  });
+  /* ce qui est engage : les travaux du module Travaux pour ces machines */
+  const trav = (typeof TRAVAUX !== "undefined" && Array.isArray(TRAVAUX)) ? TRAVAUX : [];
+  const causes = Object.keys(parCause).map(k => {
+    const o = parCause[k];
+    o.faitL = Object.keys(o.fait).map(x => o.fait[x]).slice(0, 3);
+    o.engageL = trav.filter(t => t && !t.fait && t.machine && o.mach[t.machine])
+      .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")))
+      .slice(0, 2)
+      .map(t => isoToFR(t.date || "") + " · " + bilanCourt(((t.taches || [])[0] || ""), 70));
+    return o;
+  }).sort((a, b) => b.min - a.min);
+  const parHors = {};
+  hors.forEach(r => {
+    const k = bilanHors(r.e);
+    const o = parHors[k] = parHors[k] || { k:k, n:0, min:0 };
+    o.n++; o.min += (arretMin(r.e) || 0);
+  });
+  const joursCouverts = Object.keys(dates).length;
+  Object.keys(lignes).forEach(l => { lignes[l].joursCouverts = joursCouverts; });
+  const n = rows.length;
+  const arr = unionRows(rows);
+  return {
+    cle:cle, nom:bilanNom(cle), jours:b.jours, joursCouverts:joursCouverts,
+    fiches:fiches.length, postes:Object.keys(postes).length, postesAttendus:joursCouverts * 4,
+    premier:Object.keys(dates).sort()[0] || "", dernier:Object.keys(dates).sort().slice(-1)[0] || "",
+    n:n, arr:arr, interv:sommeRows(rows), mttr:n ? Math.round(arr / n) : null,
+    mtbf:(n && joursCouverts) ? Math.round(Math.max(0, joursCouverts * 24 * 60 - arr) / n) : null,
+    techN:tech.length, techMin:sommeRows(tech), horsN:hors.length, horsMin:sommeRows(hors),
+    lignes:lignes, causes:causes, hors:Object.keys(parHors).map(k => parHors[k]).sort((a, b) => b.min - a.min)
+  };
+}
+const K_BILAN_NOTES = "ojo.bilan.notes.v1";
+function bilanNotes(){ try{ return lsGet(K_BILAN_NOTES, {}) || {}; }catch(e){ return {}; } }
+function bilanNote(cle, cause){ return bilanNotes()[cle + "|" + cause] || ""; }
+function bilanNoteSet(cle, cause, txt){
+  const o = bilanNotes();
+  const k = cle + "|" + cause;
+  if(String(txt || "").trim()) o[k] = txt; else delete o[k];
+  try{ lsSet(K_BILAN_NOTES, o); }catch(e){}
+}
+/* les travaux engages d'une cause, dedoublonnes : la meme liste pour l'ecran et le PDF */
+function bilanEngage(d){
+  /* chaque cause montre les travaux prevus sur ses machines : un meme travail
+     peut donc apparaitre sur deux causes, c'est voulu */
+  const out = {};
+  (d.causes || []).forEach(o => { out[o.k] = (o.engageL || []).slice(0, 2); });
+  return out;
+}
+/* la note telle qu'elle est a l'ecran, sinon celle gardee */
+function bilanNoteCourante(cle, cause){
+  try{
+    const ta = document.querySelector('textarea.bilan-note[data-cause="' + String(cause).replace(/"/g, '\\"') + '"]');
+    if(ta && typeof ta.value === "string") return ta.value;
+  }catch(e){}
+  return bilanNote(cle, cause);
+}
+function bilanCarte(n, l){ return '<div><div class="n">' + esc(String(n)) + '</div><div class="l">' + esc(l) + '</div></div>'; }
+function bilanRender(){
+  if(!BILAN_MOIS) BILAN_MOIS = bilanMoisDefaut();
+  /* les travaux viennent du service : on les charge une fois pour que la colonne « engage » soit juste */
+  if(!TRAVAUX.length && apiActif() && typeof travCharger === "function"){
+    travCharger().then(ok => { if(ok && screen === "bilan") bilanRender(); }).catch(() => {});
+  }
+  const d = bilanData(BILAN_MOIS);
+  const av = bilanData(bilanDecale(BILAN_MOIS, -1));
+  if($("bilanMois")) $("bilanMois").textContent = d.nom;
+  const jour = m => durTxt(m);
+  const jourJ = m => (m === null ? "—" : durTxt(Math.round(m)));
+  const pct = (a, b) => (b ? Math.round((a - b) * 100 / b) : null);
+  let h = '';
+  /* perimetre */
+  h += '<div class="adv"><b>Périmètre.</b> ' +
+    (d.joursCouverts
+      ? 'Fiches du <b>' + esc(isoToFR(d.premier)) + '</b> au <b>' + esc(isoToFR(d.dernier)) + '</b> : ' +
+        d.joursCouverts + ' jour(s) couvert(s) sur ' + d.jours + ', ' + d.postes + ' poste(s) renseigné(s) sur ' + d.postesAttendus +
+        ', ' + d.fiches + ' fiche(s), ' + d.n + ' arrêt(s).'
+      : 'Aucune fiche sur ce mois.') +
+    ' Temps d\'arrêt = intervalles réellement arrêtés (un arrêt noté sur deux postes ne compte qu\'une fois) ; temps d\'intervention = somme des durées.</div>';
+  /* chiffres */
+  h += '<div class="dbig" style="margin-bottom:12px">' +
+    bilanCarte(d.n, "Arrêts") + bilanCarte(jour(d.arr), "Temps d'arrêt") + bilanCarte(jour(d.interv), "Temps d'intervention") +
+    bilanCarte(d.mttr === null ? "—" : durTxt(d.mttr), "MTTR") + bilanCarte(d.mtbf === null ? "—" : durTxt(d.mtbf), "MTBF") +
+    '</div>' +
+    '<div class="hint" style="margin-top:-6px">MTBF calculé sur les ' + d.joursCouverts + ' jour(s) couvert(s) : le mois entier n\'est pas renseigné, ce chiffre est provisoire.</div>';
+  /* tendance */
+  const lig = (nom, cur, prev) => {
+    const pc = pct(cur.tech, prev.tech);
+    const sens = pc === null ? '<span class="non">—</span>' : (pc < 0 ? '<span class="oui">' + pc + ' %</span>' : (pc > 0 ? '<span style="color:#9a2c2c; font-weight:700">+' + pc + ' %</span>' : '<span class="non">0 %</span>'));
+    const cote = (o, j) => (j ? esc(durTxt(Math.round(o.tech / j))) + ' / jour<br><span class="hint" style="display:inline">' + esc(durTxt(o.tech)) + ' sur ' + j + ' j</span>' : '<span class="non">aucune fiche</span>');
+    return '<tr><td><b>' + esc(nom) + '</b></td><td class="n">' + cote(cur, cur.joursCouverts) + '</td><td class="n">' + cote(prev, prev.joursCouverts) + '</td><td class="n">' + sens + '</td></tr>';
+  };
+  h += '<div class="sec" style="margin-top:12px"><div class="h">Arrêts techniques : ce mois contre le mois précédent</div>' +
+    '<table class="det-tab"><thead><tr><th style="width:22%">Ligne</th><th>Ce mois</th><th>' + esc(av.nom) + '</th><th style="width:16%">Écart</th></tr></thead><tbody>' +
+    lig("Ligne 2", d.lignes["Ligne 2"] || { tech:0, joursCouverts:d.joursCouverts }, av.lignes["Ligne 2"] || { tech:0, joursCouverts:av.joursCouverts }) +
+    lig("Ligne 1", d.lignes["Ligne 1"] || { tech:0, joursCouverts:d.joursCouverts }, av.lignes["Ligne 1"] || { tech:0, joursCouverts:av.joursCouverts }) +
+    '</tbody></table>';
+  const ref = BILAN_REF[bilanDecale(BILAN_MOIS, -1)];
+  if(ref){
+    h += '<div class="hint">Repères ligne 2 venus des exports d\'arrêts (l\'application ne contient pas ces mois) : ' +
+      esc(bilanNom(bilanDecale(BILAN_MOIS, -1))) + ' ' + esc(durTxt(ref.tech)) + ' d\'arrêts techniques sur ' + ref.n + ' arrêts' +
+      (BILAN_REF[bilanDecale(BILAN_MOIS, -2)] ? ' · ' + esc(bilanNom(bilanDecale(BILAN_MOIS, -2))) + ' ' + esc(durTxt(BILAN_REF[bilanDecale(BILAN_MOIS, -2)].tech)) + ' sur ' + BILAN_REF[bilanDecale(BILAN_MOIS, -2)].n + ' arrêts' : '') + '.</div>';
+  }
+  h += '</div>';
+  /* top 5 causes */
+  const totMin = d.interv || 1;
+  h += '<div class="sec" style="margin-top:12px"><div class="h">Les 5 premières causes techniques <span>' + d.causes.length + ' cause(s)</span></div>' +
+    (d.causes.length
+      ? (function(){
+        const ENG = bilanEngage(d);
+        return d.causes.slice(0, 5).map(o => {
+          const note = bilanNote(d.cle, o.k);
+          const eng = ENG[o.k] || [];
+          return '<div class="dcard" style="display:block">' +
+            '<div class="dl1"><span>' + esc(bilanCourt(o.k, 56)) + '</span><span>' + esc(durTxt(o.min)) + ' · ' + Math.round(o.min * 100 / totMin) + ' %</span></div>' +
+            '<div class="hint" style="margin:2px 0 0">' + o.n + ' arrêt(s) · ' + esc(Object.keys(o.mach).join(", ")) + '</div>' +
+            '<div style="font-size:13px; margin-top:7px"><b>Fait :</b> ' + (o.faitL.length ? esc(o.faitL.join(' · ')) : '<span class="hint" style="display:inline">rien de noté sur les fiches</span>') + '</div>' +
+            '<div style="font-size:13px; margin-top:4px"><b>Engagé :</b> ' + (eng.length ? esc(eng.join(' · ')) : '<span class="hint" style="display:inline">aucun travail programmé dans l\'application</span>') + '</div>' +
+            '<textarea class="bilan-note" data-cause="' + esc(o.k) + '" rows="2" placeholder="Ajouter ou corriger (gardé sur ce téléphone)" style="margin-top:7px">' + esc(note) + '</textarea>' +
+            '</div>';
+        }).join(""); })()
+      : '<div class="empty">Aucun arrêt technique sur ce mois.</div>') +
+    '</div>';
+  /* part technique / hors */
+  h += '<div class="sec" style="margin-top:12px"><div class="h">Part des arrêts techniques et des autres</div>' +
+    '<div class="dbig">' +
+      bilanCarte(durTxt(d.techMin) + ' · ' + Math.floor(d.techMin * 100 / totMin) + ' %', "Arrêts techniques · " + d.techN + " arrêt(s)") +
+      bilanCarte(durTxt(d.horsMin) + ' · ' + (100 - Math.floor(d.techMin * 100 / totMin)) + ' %', "Hors arrêts techniques · " + d.horsN + " arrêt(s)") +
+    '</div>' +
+    (d.hors.length ? '<div class="hint">' + d.hors.map(o => esc(o.k) + ' : ' + esc(durTxt(o.min)) + ' (' + o.n + ')').join(' · ') + '</div>' : '') +
+    '</div>' +
+    '<div class="calc">' + calcAideHTML() + '</div>';
+  if($("bilanBody")){
+    $("bilanBody").innerHTML = h;
+    $("bilanBody").querySelectorAll("textarea.bilan-note").forEach(t => {
+      t.addEventListener("input", () => bilanNoteSet(BILAN_MOIS, t.dataset.cause, t.value));
+    });
+  }
+}
+function bilanPdfDoc(){
+  const d = bilanData(BILAN_MOIS || bilanMoisDefaut());
+  const av = bilanData(bilanDecale(d.cle, -1));
+  const pc = (a, b) => (b ? Math.round((a - b) * 100 / b) : null);
+  const cell = (t, al) => '<td style="padding:3px 5px; border-bottom:1px solid #ddd' + (al ? '; text-align:right' : '') + '">' + esc(String(t)) + '</td>';
+  const th = t => '<th style="text-align:left; border-bottom:1px solid #999; padding:3px 5px">' + esc(t) + '</th>';
+  const lig = (nom, cur, prev) => {
+    const p = pc(cur.tech, prev.tech);
+    const cote = (o, j) => (j ? durTxt(Math.round(o.tech / j)) + " / jour (" + durTxt(o.tech) + " sur " + j + " j)" : "aucune fiche");
+    return '<tr>' + cell(nom) + cell(cote(cur, cur.joursCouverts), 1) + cell(cote(prev, prev.joursCouverts), 1) +
+      cell(p === null ? "—" : (p > 0 ? "+" : "") + p + " %", 1) + '</tr>';
+  };
+  const totMin = d.interv || 1;
+  return '<div class="doc">' +
+    '<div class="d-ttl">OJO INDUSTRIEL — SETTAT</div>' +
+    '<div style="font-weight:700; font-size:13pt; margin-bottom:2px">RAPPORT MENSUEL — ' + esc(d.nom.toUpperCase()) + '</div>' +
+    '<div style="font-size:11pt; margin-bottom:4px">Responsable maintenance : Jamal Elbouamri · édité le ' + esc(new Date().toLocaleDateString("fr-FR")) + '</div>' +
+    '<div style="font-size:9.5pt; margin-bottom:10px">Périmètre : ' +
+      (d.joursCouverts ? 'fiches du ' + esc(isoToFR(d.premier)) + ' au ' + esc(isoToFR(d.dernier)) + ', ' + d.joursCouverts + ' jour(s) sur ' + d.jours + ', ' + d.postes + ' poste(s) sur ' + d.postesAttendus + ', ' + d.fiches + ' fiche(s), ' + d.n + ' arrêt(s).' : 'aucune fiche sur ce mois.') +
+      ' Temps d\'arrêt = intervalles réellement arrêtés ; temps d\'intervention = somme des durées.</div>' +
+    '<table class="d-tab" style="width:100%; border-collapse:collapse"><tbody>' +
+      '<tr><td style="padding:3px 5px"><b>Arrêts</b></td><td style="padding:3px 5px; text-align:right"><b>' + d.n + '</b></td></tr>' +
+      '<tr><td style="padding:3px 5px"><b>Temps d\'arrêt</b></td><td style="padding:3px 5px; text-align:right"><b>' + esc(durTxt(d.arr)) + '</b></td></tr>' +
+      '<tr><td style="padding:3px 5px"><b>Temps d\'intervention</b></td><td style="padding:3px 5px; text-align:right"><b>' + esc(durTxt(d.interv)) + '</b></td></tr>' +
+      '<tr><td style="padding:3px 5px">MTTR</td><td style="padding:3px 5px; text-align:right">' + (d.mttr === null ? "—" : esc(durTxt(d.mttr))) + '</td></tr>' +
+      '<tr><td style="padding:3px 5px">MTBF (sur les jours couverts)</td><td style="padding:3px 5px; text-align:right">' + (d.mtbf === null ? "—" : esc(durTxt(d.mtbf))) + '</td></tr>' +
+      '<tr><td style="padding:3px 5px">Arrêts techniques</td><td style="padding:3px 5px; text-align:right">' + esc(durTxt(d.techMin)) + ' · ' + Math.floor(d.techMin * 100 / totMin) + ' %</td></tr>' +
+      '<tr><td style="padding:3px 5px">Hors arrêts techniques</td><td style="padding:3px 5px; text-align:right">' + esc(durTxt(d.horsMin)) + ' · ' + (100 - Math.floor(d.techMin * 100 / totMin)) + ' %</td></tr>' +
+    '</tbody></table>' +
+    '<div class="d-ttl" style="font-size:12pt; margin-top:12px">Arrêts techniques : ce mois contre le mois précédent</div>' +
+    '<table class="d-tab" style="width:100%; border-collapse:collapse"><thead><tr>' + th("Ligne") + th("Ce mois") + th(av.nom) + th("Écart") + '</tr></thead><tbody>' +
+      lig("Ligne 2", d.lignes["Ligne 2"] || { tech:0, joursCouverts:d.joursCouverts }, av.lignes["Ligne 2"] || { tech:0, joursCouverts:av.joursCouverts }) +
+      lig("Ligne 1", d.lignes["Ligne 1"] || { tech:0, joursCouverts:d.joursCouverts }, av.lignes["Ligne 1"] || { tech:0, joursCouverts:av.joursCouverts }) +
+    '</tbody></table>' +
+    (BILAN_REF[bilanDecale(d.cle, -1)] ? '<div style="font-size:9pt; margin-top:4px">Repères ligne 2 venus des exports d\'arrêts (l\'application ne contient pas ces mois) : ' +
+      esc(bilanNom(bilanDecale(d.cle, -1))) + ' ' + esc(durTxt(BILAN_REF[bilanDecale(d.cle, -1)].tech)) + ' d\'arrêts techniques sur ' + BILAN_REF[bilanDecale(d.cle, -1)].n + ' arrêts' +
+      (BILAN_REF[bilanDecale(d.cle, -2)] ? ' · ' + esc(bilanNom(bilanDecale(d.cle, -2))) + ' ' + esc(durTxt(BILAN_REF[bilanDecale(d.cle, -2)].tech)) + ' sur ' + BILAN_REF[bilanDecale(d.cle, -2)].n + ' arrêts' : '') + '.</div>' : '') +
+    (d.causes.length ? '<div class="d-ttl" style="font-size:12pt; margin-top:12px">Les 5 premières causes techniques</div>' +
+      '<table class="d-tab" style="width:100%; border-collapse:collapse"><thead><tr>' + th("Cause") + th("Heures") + th("Part") + th("Nb") + th("Ce qui a été fait") + th("Ce qui est engagé") + th("Note") + '</tr></thead><tbody>' +
+      (function(){ const ENG = bilanEngage(d); return d.causes.slice(0, 5).map(o => {
+        const note = bilanNoteCourante(d.cle, o.k);
+        const eng = ENG[o.k] || [];
+        return '<tr>' + cell(bilanCourt(o.k, 70)) + cell(durTxt(o.min), 1) + cell(Math.round(o.min * 100 / totMin) + " %", 1) + cell(o.n, 1) +
+          cell(o.faitL.length ? o.faitL.join(" · ") : "—") +
+          cell(eng.length ? eng.join(" · ") : "—") +
+          cell(note || "") + '</tr>';
+      }).join(""); })() +
+      '</tbody></table>' : '') +
+    (d.hors.length ? '<div class="d-ttl" style="font-size:12pt; margin-top:12px">Hors arrêts techniques</div>' +
+      '<table class="d-tab" style="width:100%; border-collapse:collapse"><tbody>' +
+      d.hors.map(o => '<tr>' + cell(o.k) + cell(durTxt(o.min), 1) + cell(o.n + " arrêt(s)", 1) + '</tr>').join("") + '</tbody></table>' : '') +
+    '</div>';
+}
+if($("btnBilan")) $("btnBilan").onclick = () => { BILAN_MOIS = bilanMoisDefaut(); go("bilan"); };
+if($("bilanPrev")) $("bilanPrev").onclick = () => { BILAN_MOIS = bilanDecale(BILAN_MOIS || bilanMoisDefaut(), -1); bilanRender(); };
+if($("bilanNext")) $("bilanNext").onclick = () => { BILAN_MOIS = bilanDecale(BILAN_MOIS || bilanMoisDefaut(), 1); bilanRender(); };
+if($("btnBilanPdf")) $("btnBilanPdf").onclick = () => { $("printRoot").innerHTML = bilanPdfDoc(); setTimeout(() => window.print(), 60); };
+
 if($("btnDashPdf")) $("btnDashPdf").onclick = () => {
   $("printRoot").innerHTML = dashPdfDoc();
   setTimeout(() => window.print(), 60);
