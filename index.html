@@ -2161,7 +2161,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "87";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "88";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -7840,8 +7840,9 @@ function dashCle(r){
 /* la meme chose sans le texte de la panne : sert a reconnaitre la copie d'un arrete
    venue d'une fiche importee d'un PDF, ou le texte de la panne manque souvent */
 function dashCleHeures(r){
-  const e = r.e || {};
-  return (r.f.date || "") + "|" + (e.machine || "") + "|" + (e.debut || "") + "|" + (e.fin || "");
+  const e = r.e || {}, f = r.f || {};
+  const lig = e.ligne || f.ligne || "";
+  return (f.date || "") + "|" + lig + "|" + (e.machine || "") + "|" + (e.debut || "") + "|" + (e.fin || "");
 }
 function dashPanneVide(r){ return !String(((r.e || {}).panne) || "").trim(); }
 function dashArretPlage(r){
@@ -7936,10 +7937,27 @@ function dashTout(){
     if(dashPanneVide(r) && heuresEcrites[dashCleHeures(r)]){ perdus.push(r); return; }
     vus[k] = 1; garde.push(r);
   });
+  /* le meme arret peut arriver avec deux textes de panne differents (la fiche du
+     telephone et la fiche importee d'un PDF) : meme ligne, meme machine, memes heures
+     de debut et de fin = le meme arret. On garde celui qui porte le plus de texte. */
+  const meilleur = {};
+  garde.forEach(r => {
+    const k = dashCleHeures(r);
+    const g = meilleur[k];
+    if(!g){ meilleur[k] = r; return; }
+    const a = String(((g.e || {}).panne) || "").trim().length;
+    const b = String(((r.e || {}).panne) || "").trim().length;
+    if(b > a) meilleur[k] = r;
+  });
+  const garde0 = [];
+  garde.forEach(r => {
+    if(meilleur[dashCleHeures(r)] !== r){ perdus.push(r); return; }
+    garde0.push(r);
+  });
   /* arrêt partagé déclaré par deux techniciens : une seule ligne, la plus longue durée,
      et les deux noms dessus */
   const partages = [], garde2 = [];
-  garde.forEach(r => {
+  garde0.forEach(r => {
     const g = garde2.find(x => memeArretPartage(x, r));
     if(!g){ garde2.push(r); return; }
     const d1 = arretMin(g.e) || 0, d2 = arretMin(r.e) || 0;
