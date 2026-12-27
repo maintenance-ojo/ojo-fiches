@@ -1226,6 +1226,8 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <a class="btn" id="btnGuideResp" href="./Guide_technicien_OJO.pdf" target="_blank" rel="noopener" style="margin-top:10px">Guide du technicien (PDF)<span class="arw">&#8250;</span></a>
     <a class="btn" id="btnGuideMagResp" href="./Guide_magasin_OJO.pdf" target="_blank" rel="noopener" style="margin-top:8px">Guide du magasin (PDF)<span class="arw">&#8250;</span></a>
     <a class="btn" id="btnGuideResponsable" href="./Guide_responsable_OJO.pdf" target="_blank" rel="noopener" style="margin-top:8px">Guide du responsable (PDF)<span class="arw">&#8250;</span></a>
+    <a class="btn" id="btnGuideMoulay" href="./Guide_Moulay_OJO.pdf" target="_blank" rel="noopener" style="margin-top:8px">Guide Moulay (PDF)<span class="arw">&#8250;</span></a>
+    <a class="btn" id="btnGuideAnas" href="./Guide_Anas_OJO.pdf" target="_blank" rel="noopener" style="margin-top:8px">Guide Anas (PDF)<span class="arw">&#8250;</span></a>
     <div class="hint" id="codeFoot" style="margin-top:12px"></div>
 
     <div id="bioSet" hidden style="margin-top:20px; border-top:1px solid var(--bord); padding-top:14px">
@@ -2212,7 +2214,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "93";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "94";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
