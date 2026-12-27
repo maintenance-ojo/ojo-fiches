@@ -57,6 +57,9 @@ main{max-width:660px; margin:0 auto; padding:14px 12px 10px}
 .card{background:#fff; border:1px solid var(--bord); border-radius:3px; padding:12px}
 .card + .card{margin-top:8px}
 .hint{font-size:13.5px; color:var(--txt2); margin:6px 0 0}
+.pwrow{display:flex; gap:8px; align-items:stretch; width:100%}
+.pwrow input{flex:1 1 auto; width:auto; min-width:0}
+.pwrow .btn{flex:0 0 auto; width:auto; min-height:auto; padding:0 14px; white-space:nowrap}
 .calc{margin-top:16px; border-top:1px solid var(--bord2); padding-top:10px}
 .calc .ct{font-size:13px; font-weight:700; color:var(--vert); margin-bottom:6px}
 .calc .cl{font-size:12.5px; color:var(--txt2); line-height:1.38; margin:0 0 5px}
@@ -1039,7 +1042,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
       </div>
       <div class="hint">Cochez tout ce que la personne fait. Deux cases cochées : son code ouvre les deux, et l'application lui demande ce qu'elle veut faire.</div>
       <label class="lb" for="parCode" id="parCodeLb">Code (4 caractères minimum)</label>
-      <input type="text" id="parCode" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="24">
+      <input type="password" id="parCode" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="64">
       <div class="hint" id="parCodeHint" hidden>Laisser vide pour garder le code actuel.</div>
       <button class="btn primary" id="btnParSave" style="margin-top:10px">Enregistrer l'accès</button>
       <button class="btn" id="btnParCancel" style="margin-top:8px">Annuler</button>
@@ -1197,8 +1200,11 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     </div>
 
     <div id="codeAsk" hidden>
-      <label class="lb" for="codeIn">Code du responsable</label>
-      <input type="text" id="codeIn" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" maxlength="40">
+      <label class="lb" for="codeIn">Mot de passe du responsable</label>
+      <div class="pwrow">
+        <input type="password" id="codeIn" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="new-password" maxlength="64">
+        <button type="button" class="btn sm" id="btnCodeVoir" aria-label="Afficher le mot de passe">Afficher</button>
+      </div>
       <button class="btn primary" id="btnCodeOk" style="margin-top:12px">Déverrouiller</button>
     </div>
 
@@ -1214,6 +1220,19 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <a class="btn" id="btnGuideResp" href="./Guide_technicien_OJO.pdf" target="_blank" rel="noopener" style="margin-top:10px">Guide du technicien (PDF)<span class="arw">&#8250;</span></a>
     <a class="btn" id="btnGuideMagResp" href="./Guide_magasin_OJO.pdf" target="_blank" rel="noopener" style="margin-top:8px">Guide du magasin (PDF)<span class="arw">&#8250;</span></a>
     <div class="hint" id="codeFoot" style="margin-top:12px"></div>
+
+    <div id="pwSet" hidden style="margin-top:20px; border-top:1px solid var(--bord); padding-top:14px">
+      <div class="h" style="margin-bottom:6px">Mon mot de passe</div>
+      <div class="hint" id="pwSetHint" style="margin-bottom:10px">Choisissez-le vous-même : <b>8 caractères minimum, avec au moins une lettre et au moins un chiffre</b>. Il remplace votre code actuel, qui ne marchera plus ensuite. Ne le donnez à personne : il ne s'affiche jamais et ne part jamais dans un message.</div>
+      <label class="lb" for="pwNew">Nouveau mot de passe (8 caractères minimum, lettres et chiffres)</label>
+      <div class="pwrow">
+        <input type="password" id="pwNew" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="64">
+        <button type="button" class="btn sm" id="btnPwVoir" aria-label="Afficher le mot de passe">Afficher</button>
+      </div>
+      <label class="lb" for="pwNew2" style="margin-top:10px">Le même mot de passe, une seconde fois</label>
+      <input type="password" id="pwNew2" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="64">
+      <button class="btn primary" id="btnPwSave" style="margin-top:12px">Enregistrer mon mot de passe</button>
+    </div>
 
     <div id="magSet" hidden style="margin-top:20px; border-top:1px solid var(--bord); padding-top:14px">
       <div class="h" style="margin-bottom:6px">Code du magasin (PDR)</div>
@@ -2179,7 +2198,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "89";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "90";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -6455,15 +6474,19 @@ function renderCode(){
   $("codeTitle").textContent = RESP ? "Mode responsable activé" : "Mode responsable";
   $("codeIntro").textContent = RESP
     ? "Les suppressions sont ouvertes : fiche, photo, tâche de la liste. Le mode se referme quand vous quittez cette page. Il agit seulement sur les fiches enregistrées dans ce téléphone."
-    : (has ? "Entrez votre code pour ouvrir les suppressions. Les techniciens n'en ont pas besoin : ils ajoutent et corrigent sans code. Le code n'ouvre que les fiches de ce téléphone."
-           : "Aucun code défini. Choisissez un code de 4 chiffres minimum. Il ouvrira les suppressions : fiche, photo, tâche de la liste. Il reste dans ce téléphone, jamais envoyé, et n'ouvre que les fiches de ce téléphone.");
+    : (has ? "Entrez votre mot de passe pour ouvrir les suppressions. Les techniciens n'en ont pas besoin : ils ajoutent et corrigent sans mot de passe. Il n'ouvre que ce téléphone."
+           : "Aucun mot de passe défini. Choisissez-le ci-dessous : il ouvrira les suppressions (fiche, photo, tâche de la liste) et il reste dans ce téléphone.");
   $("btnCodeSave").textContent = RESP ? "Enregistrer le nouveau code" : "Enregistrer le code";
   $("btnCodeLock").hidden = !RESP;
+  if($("pwSet")){ $("pwSet").hidden = !RESP; if(RESP){ $("pwNew").value = ""; $("pwNew2").value = ""; $("pwNew").type = "password"; if($("btnPwVoir")) $("btnPwVoir").textContent = "Afficher"; } }
   $("codeFoot").innerHTML = (RESP
       ? "Ce mode ouvre : les suppressions (fiche, photo, arrêt, travail), la correction d'une fiche déjà envoyée, la <b>liste des travaux CIP</b> et le <b>tableau de bord</b>." +
         "<br>Chaque téléphone garde ses propres fiches : pour voir celles des autres, demandez-leur le PDF."
-      : (has ? "Code oublié : appliquez la procédure de la note du responsable, page 1." : ""));
+      : (has ? "Mot de passe oublié : appliquez la procédure de la note du responsable, page 1." : ""));
   $("codeNew").value = ""; $("codeNew2").value = ""; $("codeIn").value = "";
+  /* le mot de passe se retape masque a chaque ouverture */
+  if($("codeIn")) $("codeIn").type = "password";
+  if($("btnCodeVoir")) $("btnCodeVoir").textContent = "Afficher";
   if($("magSet")){
     $("magSet").hidden = !RESP;
     if(RESP){
@@ -6631,6 +6654,7 @@ $("btnCodeOk").onclick = async () => {
       API = { url:apiUrl(), code:v, tech:id.tech, nom:id.nom, role:"responsable", roles:id.roles };
       apiSave(); API_CACHE = { at:0, fichiers:null, err:"" };
       RESP = true; updateRespChip();
+      renderCode();
       toast("Mode responsable ouvert.");
       codeFrom = "list";
       $("codeIn").value = "";
@@ -6656,6 +6680,7 @@ $("btnCodeOk").onclick = async () => {
     toast("Code incorrect."); $("codeIn").value = ""; $("codeIn").focus(); return;
   }
   RESP = true;
+  renderCode();
   toast("Mode responsable ouvert.");
   codeFrom = "list";                 /* on arrive sur le registre, pas sur un ecran qui ne bouge pas */
   closeCode();
@@ -6664,6 +6689,42 @@ $("btnCodeOk").onclick = async () => {
   impSync(false);
 };
 $("codeIn").addEventListener("keydown", e => { if(e.key === "Enter") $("btnCodeOk").click(); });
+if($("btnPwVoir")) $("btnPwVoir").onclick = () => {
+  const i = $("pwNew"), b = $("btnPwVoir");
+  const cache = i.type === "password";
+  i.type = cache ? "text" : "password";
+  b.textContent = cache ? "Masquer" : "Afficher";
+  b.setAttribute("aria-label", cache ? "Masquer le mot de passe" : "Afficher le mot de passe");
+};
+if($("btnPwSave")) $("btnPwSave").onclick = async () => {
+  const a = String($("pwNew").value || "").trim();
+  const b = String($("pwNew2").value || "").trim();
+  if(a.length < 8 || !/[A-Za-z]/.test(a) || !/[0-9]/.test(a)){ toast("Mot de passe trop faible : 8 caractères minimum, avec au moins une lettre et au moins un chiffre."); $("pwNew").focus(); return; }
+  if(a !== b){ toast("Les deux mots de passe ne sont pas identiques."); $("pwNew2").value = ""; $("pwNew2").focus(); return; }
+  if(!apiActif() || !API.code){ toast("Ce téléphone n'est pas relié au service : le mot de passe ne peut pas être enregistré."); return; }
+  const btn = $("btnPwSave"), t = btn.textContent;
+  btn.disabled = true; btn.textContent = "Enregistrement…";
+  try{
+    await apiCodeEcrire({ tech:API.tech, nom:API.nom, role:"responsable", roles:(API.roles && API.roles.length ? API.roles : ["responsable"]), code:a, actif:1 });
+    /* le mot de passe devient celui de ce telephone pour la session */
+    API = { url:apiUrl(), code:a, tech:API.tech, nom:API.nom, role:"responsable", roles:(API.roles && API.roles.length ? API.roles : ["responsable"]) };
+    apiSave(); API_CACHE = { at:0, fichiers:null, err:"" };
+    $("pwNew").value = ""; $("pwNew2").value = ""; $("pwNew").type = "password";
+    if($("btnPwVoir")) $("btnPwVoir").textContent = "Afficher";
+    toast("Mot de passe enregistré. Votre ancien code ne marche plus.");
+    if($("pwSetHint")) $("pwSetHint").textContent = "Votre mot de passe est enregistré. Votre ancien code ne marche plus. Pour le changer, revenez ici : vous le retapez deux fois.";
+  }catch(e){
+    toast("Non enregistré : " + ((e && e.message) || "réseau"));
+  }finally{ btn.disabled = false; btn.textContent = t; }
+};
+if($("btnCodeVoir")) $("btnCodeVoir").onclick = () => {
+  const i = $("codeIn"), b = $("btnCodeVoir");
+  const cache = i.type === "password";
+  i.type = cache ? "text" : "password";
+  b.textContent = cache ? "Masquer" : "Afficher";
+  b.setAttribute("aria-label", cache ? "Masquer le mot de passe" : "Afficher le mot de passe");
+  if(!cache) i.focus();
+};
 $("btnMagOk").onclick = async () => {
   const v = $("magIn").value.trim();
   if(!v) return;
@@ -6802,7 +6863,9 @@ async function parTolSauver(){
 }
 if($("btnParTolSave")) $("btnParTolSave").onclick = parTolSauver;
 function parRoleTxt(r){
-  return r === "responsable" ? "Responsable maintenance" : (r === "magasin" ? "Magasin" : "Technicien");
+  return r === "responsable" ? "Responsable maintenance"
+       : (r === "magasin" ? "Magasin"
+       : (r === "directeur" ? "Directeur (lecture seule)" : "Technicien"));
 }
 function parRolesTxt(l){
   const noms = (l || []).map(parRoleTxt);
@@ -6846,7 +6909,7 @@ function parOuvrirBox(titre, tech, nom, role, roles){
   $("parRResp").checked = l.indexOf("responsable") >= 0;
   $("parCode").value = "";
   $("parCodeHint").hidden = !PAR_TECH;
-  $("parCodeLb").textContent = PAR_TECH ? "Nouveau code (laisser vide pour garder l'actuel)" : "Code (4 caractères minimum)";
+  $("parCodeLb").textContent = PAR_TECH ? "Nouveau code ou mot de passe (laisser vide pour garder l'actuel)" : "Code ou mot de passe (4 caractères minimum)";
   $("parBox").hidden = false;
   $("parNom").focus();
 }
@@ -6872,8 +6935,14 @@ async function parEnregistrer(){
   if(nom.length < 2){ toast("Écrivez le nom."); $("parNom").focus(); return; }
   if(!roles.length){ toast("Cochez au moins un rôle."); return; }
   if(!tech){ toast("Nom trop court."); return; }
-  if(!PAR_TECH && code.length < 4){ toast("Le code doit faire 4 caractères minimum."); $("parCode").focus(); return; }
-  if(code && code.length < 4){ toast("Le code doit faire 4 caractères minimum."); $("parCode").focus(); return; }
+  if(!PAR_TECH && code.length < 4){ toast("Le code ou mot de passe doit faire 4 caractères minimum."); $("parCode").focus(); return; }
+  if(code && code.length < 4){ toast("Le code ou mot de passe doit faire 4 caractères minimum."); $("parCode").focus(); return; }
+  /* responsable ou directeur : un vrai mot de passe, pas un code de 4 chiffres */
+  if(code && (roles.indexOf("responsable") >= 0 || roles.indexOf("directeur") >= 0)){
+    if(code.length < 8 || !/[A-Za-z]/.test(code) || !/[0-9]/.test(code)){
+      toast("Pour un responsable ou un directeur : 8 caractères minimum, avec au moins une lettre et au moins un chiffre."); $("parCode").focus(); return;
+    }
+  }
   const b = $("btnParSave"), t = b.textContent;
   b.disabled = true; b.textContent = "Enregistrement…";
   try{
@@ -9597,7 +9666,7 @@ function renderApercuListe(){
   if(!RESP){ host.innerHTML = ""; return; }
   const comptes = [];
   comptes.push({ tech:"anas", nom:"Anas", court:"Anas (directeur industriel)", role:"technicien", roles:["technicien"] });
-  comptes.push({ tech:"moulay", nom:"PDG — Propriétaire OJO", court:"Moulay (PDG)", role:"directeur", roles:["directeur"] });
+  comptes.push({ tech:"moulay", nom:"Moulay Abderrahmane Badaa", court:"Moulay Abderrahmane Badaa", role:"directeur", roles:["directeur"] });
   TECHS.slice().sort((a, b) => rangNom(a) - rangNom(b)).forEach(n => {
     const t = n.toLowerCase();
     if(t === "anas" || t === "moulay" || t === "jamal") return;
