@@ -1200,6 +1200,11 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     </div>
 
     <div id="codeAsk" hidden>
+      <div id="bioAsk" hidden style="margin-bottom:16px">
+        <button class="btn primary" id="btnBio" style="width:100%">Déverrouiller avec l'empreinte</button>
+        <div class="hint" id="bioAskHint" style="margin-top:8px; text-align:center">Posez votre doigt sur le capteur du téléphone.</div>
+        <div class="hint" style="margin-top:12px; text-align:center">— ou avec le code —</div>
+      </div>
       <label class="lb" for="codeIn">Code ou mot de passe du responsable</label>
       <div class="pwrow">
         <input type="password" id="codeIn" inputmode="text" name="ojo-resp" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" maxlength="64">
@@ -1221,6 +1226,13 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <a class="btn" id="btnGuideResp" href="./Guide_technicien_OJO.pdf" target="_blank" rel="noopener" style="margin-top:10px">Guide du technicien (PDF)<span class="arw">&#8250;</span></a>
     <a class="btn" id="btnGuideMagResp" href="./Guide_magasin_OJO.pdf" target="_blank" rel="noopener" style="margin-top:8px">Guide du magasin (PDF)<span class="arw">&#8250;</span></a>
     <div class="hint" id="codeFoot" style="margin-top:12px"></div>
+
+    <div id="bioSet" hidden style="margin-top:20px; border-top:1px solid var(--bord); padding-top:14px">
+      <div class="h" style="margin-bottom:6px">Empreinte du téléphone</div>
+      <div class="hint" id="bioSetHint" style="margin-bottom:10px"></div>
+      <button class="btn primary" id="btnBioSet">Activer l'empreinte sur ce téléphone</button>
+      <button class="btn" id="btnBioOff" style="margin-top:8px" hidden>Retirer l'empreinte de ce téléphone</button>
+    </div>
 
     <div id="pwSet" hidden style="margin-top:20px; border-top:1px solid var(--bord); padding-top:14px">
       <div class="h" style="margin-bottom:6px">Mon mot de passe</div>
@@ -2199,7 +2211,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "91";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "92";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -6479,6 +6491,7 @@ function renderCode(){
            : "Aucun mot de passe défini. Choisissez-le ci-dessous : il ouvrira les suppressions (fiche, photo, tâche de la liste) et il reste dans ce téléphone.");
   $("btnCodeSave").textContent = RESP ? "Enregistrer le nouveau code" : "Enregistrer le code";
   $("btnCodeLock").hidden = !RESP;
+  if(typeof bioAfficher === "function") bioAfficher();
   if($("pwSet")){ $("pwSet").hidden = !RESP; if(RESP){ $("pwNew").value = ""; $("pwNew2").value = ""; $("pwNew").type = "password"; if($("btnPwVoir")) $("btnPwVoir").textContent = "Afficher"; } }
   $("codeFoot").innerHTML = (RESP
       ? "Ce mode ouvre : les suppressions (fiche, photo, arrêt, travail), la correction d'une fiche déjà envoyée, la <b>liste des travaux CIP</b> et le <b>tableau de bord</b>." +
@@ -6690,6 +6703,139 @@ $("btnCodeOk").onclick = async () => {
   impSync(false);
 };
 $("codeIn").addEventListener("keydown", e => { if(e.key === "Enter") $("btnCodeOk").click(); });
+
+/* ============================================================
+   EMPREINTE (WebAuthn) — le mode responsable s'ouvre au doigt
+   L'empreinte est enregistree une fois par telephone, en mode responsable.
+   Elle remplace la saisie du code devant les techniciens ; le code et le mot
+   de passe restent la solution de secours si le doigt n'est pas reconnu.
+   ============================================================ */
+const K_BIO = "ojo.bio.v1";
+function bioLire(){ try{ return lsGet(K_BIO, null); }catch(e){ return null; } }
+function bioEcrire(o){ try{ lsSet(K_BIO, o); }catch(e){} }
+function bioSupprimer(){ try{ lsDel(K_BIO); }catch(e){} }
+function bioDispo(){
+  return !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create &&
+            window.isSecureContext);
+}
+function b64u(buf){
+  const b = new Uint8Array(buf);
+  let s = "";
+  for(let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function b64uVersBuf(t){
+  const s = String(t || "").replace(/-/g, "+").replace(/_/g, "/");
+  const pad = s + "===".slice((s.length + 3) % 4);
+  const bin = atob(pad);
+  const b = new Uint8Array(bin.length);
+  for(let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+  return b.buffer;
+}
+function bioAleatoire(n){
+  const a = new Uint8Array(n || 32);
+  crypto.getRandomValues(a);
+  return a.buffer;
+}
+function bioReglages(){
+  const b = bioLire();
+  if(!b || !b.id) return null;
+  return b;
+}
+function bioAfficher(){
+  const b = bioReglages();
+  const dispo = bioDispo();
+  if($("bioAsk")){
+    $("bioAsk").hidden = !(b && dispo);
+  }
+  if($("bioSet")){
+    $("bioSet").hidden = !RESP;
+    if(RESP){
+      if(!dispo){
+        $("bioSetHint").textContent = "Ce téléphone ou ce navigateur ne propose pas l'empreinte : le code reste la façon d'ouvrir le mode responsable.";
+        $("btnBioSet").hidden = true;
+        if($("btnBioOff")) $("btnBioOff").hidden = true;
+      }else if(b){
+        $("bioSetHint").textContent = "L'empreinte est activée sur ce téléphone depuis le " + new Date(b.at || Date.now()).toLocaleDateString("fr-FR") + ". Le code reste possible si le doigt n'est pas reconnu.";
+        $("btnBioSet").hidden = false;
+        $("btnBioSet").textContent = "Refaire l'empreinte sur ce téléphone";
+        if($("btnBioOff")) $("btnBioOff").hidden = false;
+      }else{
+        $("bioSetHint").textContent = "Activez l'empreinte une fois ici : ensuite le mode responsable s'ouvre au doigt, sans taper de code devant les techniciens.";
+        $("btnBioSet").hidden = false;
+        $("btnBioSet").textContent = "Activer l'empreinte sur ce téléphone";
+        if($("btnBioOff")) $("btnBioOff").hidden = true;
+      }
+    }
+  }
+}
+async function bioActiver(){
+  if(!bioDispo()){ toast("Ce téléphone ne propose pas l'empreinte. Le code reste la solution."); return; }
+  if(!RESP){ toast("Ouvrez d'abord le mode responsable avec votre code."); return; }
+  const btn = $("btnBioSet"), t = btn ? btn.textContent : "";
+  if(btn){ btn.disabled = true; btn.textContent = "Enregistrement…"; }
+  try{
+    const id = bioAleatoire(16);
+    const cred = await navigator.credentials.create({ publicKey:{
+      challenge: bioAleatoire(32),
+      rp: { id: location.hostname, name: "OJO — Fiche de poste" },
+      user: { id: id, name: "responsable", displayName: (API && API.nom) ? API.nom : "Responsable maintenance" },
+      pubKeyCredParams: [ { type:"public-key", alg:-7 }, { type:"public-key", alg:-257 } ],
+      authenticatorSelection: { authenticatorAttachment:"platform", userVerification:"required", residentKey:"preferred" },
+      timeout: 60000,
+      attestation: "none"
+    }});
+    if(!cred || !cred.id) throw new Error("aucune empreinte enregistrée");
+    bioEcrire({ id: cred.id, at: Date.now(), nom:(API && API.nom) || "" });
+    toast("Empreinte activée. Le mode responsable s'ouvrira au doigt.");
+    bioAfficher();
+  }catch(e){
+    const m = String((e && e.name) || "") + " " + String((e && e.message) || "");
+    toast(/NotAllowed|abort/i.test(m) ? "Empreinte non enregistrée : l'enregistrement a été annulé." : "Empreinte impossible sur ce téléphone : " + ((e && e.message) || "refus du navigateur") + ".");
+  }finally{
+    if(btn){ btn.disabled = false; btn.textContent = t; bioAfficher(); }
+  }
+}
+async function bioOuvrir(){
+  const b = bioReglages();
+  if(!b || !b.id){ toast("Aucune empreinte sur ce téléphone : utilisez le code."); return; }
+  if(!bioDispo()){ toast("Ce téléphone ne propose pas l'empreinte : utilisez le code."); return; }
+  const btn = $("btnBio"), t = btn ? btn.textContent : "";
+  if(btn){ btn.disabled = true; btn.textContent = "Lecture de l'empreinte…"; }
+  try{
+    const r = await navigator.credentials.get({ publicKey:{
+      challenge: bioAleatoire(32),
+      rpId: location.hostname,
+      allowCredentials: [ { type:"public-key", id: b64uVersBuf(b.id) } ],
+      userVerification: "required",
+      timeout: 60000
+    }});
+    if(!r) throw new Error("empreinte non reconnue");
+    RESP = true;
+    updateRespChip();
+    renderCode();
+    toast("Mode responsable ouvert.");
+    codeFrom = "list";
+    closeCode();
+    renderList();
+    if($("impFoot")){ $("impFoot").hidden = false; $("impFoot").textContent = "Chargement des fiches des autres téléphones…"; }
+    impSync(false);
+  }catch(e){
+    const m = String((e && e.name) || "") + " " + String((e && e.message) || "");
+    if(/NotAllowed|abort/i.test(m)) toast("Empreinte non reconnue ou annulée. Tapez votre code.");
+    else if(/Security|NotSupported|InvalidState/i.test(m)) toast("L'empreinte enregistrée ne correspond pas à cette adresse. Ouvrez l'application par son icône, ou tapez votre code.");
+    else toast("Empreinte impossible : tapez votre code.");
+  }finally{
+    if(btn){ btn.disabled = false; btn.textContent = t; }
+  }
+}
+if($("btnBio")) $("btnBio").onclick = bioOuvrir;
+if($("btnBioSet")) $("btnBioSet").onclick = bioActiver;
+if($("btnBioOff")) $("btnBioOff").onclick = () => {
+  if(!confirm("Retirer l'empreinte de ce téléphone ?\nLe mode responsable se rouvrira avec le code.")) return;
+  bioSupprimer(); bioAfficher(); toast("Empreinte retirée de ce téléphone.");
+};
+
 if($("btnPwVoir")) $("btnPwVoir").onclick = () => {
   const i = $("pwNew"), b = $("btnPwVoir");
   const cache = i.type === "password";
