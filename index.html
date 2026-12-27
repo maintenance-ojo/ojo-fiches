@@ -167,6 +167,13 @@ input:focus, textarea:focus, select:focus{outline:2px solid #9dc0a9; outline-off
 .tv-etat.ko{background:#fdece9; color:#9b2318}
 .tv-etat.ok{background:#e7f1ea; color:#0f4d33}
 .tv-etat.ann{background:#eceff1; color:#54636b}
+.det-tab{width:100%; border-collapse:collapse; font-size:11.5px; line-height:1.35}
+.det-tab th{text-align:left; font-size:10.5px; letter-spacing:.3px; text-transform:uppercase; color:var(--txt2);
+  font-weight:700; padding:4px 3px; border-bottom:1px solid var(--bord)}
+.det-tab td{padding:6px 3px; border-bottom:1px solid var(--bord2); vertical-align:top; overflow-wrap:anywhere}
+.det-tab td.n{font-variant-numeric:tabular-nums; white-space:nowrap}
+.det-tab .oui{color:var(--rouge); font-weight:700}
+.det-tab .non{color:var(--vert); font-weight:600}
 .ent.tfait{background:#f4f7f4}
 .tv-taches{margin:0; padding-left:20px}
 .tv-taches li{margin-bottom:6px; line-height:1.35}
@@ -506,10 +513,11 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     </div>
 
     <label class="lb">Type de fiche</label>
-    <div class="grid3" id="modeGrid">
+    <div class="grid2" id="modeGrid">
       <button class="btn" data-mode="arret">Arrêt</button>
-      <button class="btn" data-mode="ligneoff">Ligne OFF</button>
       <button class="btn" data-mode="cf">CF</button>
+      <button class="btn" data-mode="ligneoff1">Ligne OFF 1</button>
+      <button class="btn" data-mode="ligneoff2">Ligne OFF 2</button>
     </div>
     <div class="hint" id="modeHint" style="margin-bottom:12px"></div>
 
@@ -1318,6 +1326,11 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div class="h">Pannes répétitives <span id="dashRepCnt"></span></div>
     <div id="dashRep"></div>
   </div>
+  <div class="sec" style="margin-top:14px">
+    <div class="h">Par technicien et par machine <span id="dashDetCnt"></span></div>
+    <div id="dashDet"></div>
+    <div class="hint" id="dashDetFoot">Une ligne par technicien, par machine et par panne : combien de fois il est intervenu, si la panne est revenue après lui, et le temps qu'il y a passé. « Revenu » = la même panne est revenue dans le même poste après son intervention. Temps = somme des durées des arrêts où il est intervenu sur cette panne.</div>
+  </div>
   <div class="sec" id="dashNoteSec" hidden>
     <div class="h">Note des interventions <span id="dashNoteCnt"></span></div>
     <div id="dashNote"></div>
@@ -1508,7 +1521,8 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
       <button type="button" data-v="preventive">Préventive</button>
       <button type="button" data-v="curative">Curative</button>
       <button type="button" data-v="format">Changement de format</button>
-      <button type="button" data-v="off">Ligne OFF</button>
+      <button type="button" data-v="off1">Ligne OFF 1</button>
+      <button type="button" data-v="off2">Ligne OFF 2</button>
       <button type="button" data-v="autre">Autre</button>
     </div>
 
@@ -2147,7 +2161,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "84";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "86";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -2606,8 +2620,18 @@ let selPoste = "";
 let selMode = "arret";        /* arret | ligneoff | cf */
 let selPour = "";             /* responsable : fiche enregistree pour un autre technicien */
 let startEdit = false;
-const MODES = { arret:"Arrêt", ligneoff:"Ligne OFF", cf:"CF" };
+const MODES = { arret:"Arrêt", ligneoff1:"Ligne OFF 1", ligneoff2:"Ligne OFF 2", ligneoff:"Ligne OFF", cf:"CF" };
 function modeTxt(m){ return MODES[m] || MODES.arret; }
+/* Ligne OFF existe depuis la v85 en deux : Ligne OFF 1 et Ligne OFF 2.
+   « ligneoff » reste pour les fiches déjà enregistrées : elles gardent leur libellé. */
+function estLigneOff(m){ return m === "ligneoff1" || m === "ligneoff2" || m === "ligneoff"; }
+/* le mot juste pour les travaux d'une fiche : CF, Ligne OFF 1/2, ou CIP / Ligne OFF */
+function lblTravFiche(f){
+  const m = (f && f.mode) || "arret";
+  if(m === "cf") return "CF";
+  if(estLigneOff(m)) return modeTxt(m);
+  return "CIP / Ligne OFF";
+}
 function markPour(){
   const box = $("pourBox");
   if(!box) return;
@@ -2642,8 +2666,8 @@ function markMode(){
   if(!h) return;
   h.innerHTML = selMode === "arret"
     ? "Un arrêt = une panne avec son heure de début et de fin. La cause est obligatoire."
-    : (selMode === "ligneoff"
-      ? "Ligne OFF : le technicien choisit la machine et note les travaux qu'il a faits. Aucun arrêt à saisir."
+    : (estLigneOff(selMode)
+      ? modeTxt(selMode) + " : le technicien choisit la machine et note les travaux qu'il a faits. Aucun arrêt à saisir."
       : "CF (changement de format) : le technicien choisit la machine et note les travaux qu'il a faits. Aucun arrêt à saisir.");
 }
 document.querySelectorAll("[data-mode]").forEach(b => {
@@ -3343,7 +3367,7 @@ async function buildFichePDF(f){
   /* ---------- résumé ---------- */
   const sumTxt = f.entries.length + (f.entries.length > 1 ? " arrêts" : " arrêt") + "   ·   " +
     "temps d'arrêt " + durTxt(ficheUnionMin(f)) + "   ·   temps d'intervention " + durTxt(ficheSommeMin(f)) +
-    ((f.travaux || []).length ? "   ·   CIP / Ligne OFF : " + durTxt(totalTrav(f)) : "");
+    ((f.travaux || []).length ? "   ·   " + lblTravFiche(f) + " : " + durTxt(totalTrav(f)) : "");
   doc.rect(PM, y - 20, PCW, 20, VERT_PALE);
   doc.text(sumTxt, PM + 12, y - 13.5, 8.4, true, CLR.vert);
   y -= 20;
@@ -3567,7 +3591,7 @@ async function buildFichePDF(f){
     need(46);
     doc.rect(PM, y - 20, PCW, 20, CLR.vert);
     const titreTrav = (f.mode === "cf") ? "TRAVAUX PENDANT CF"
-                     : (f.mode === "ligneoff") ? "TRAVAUX PENDANT LIGNE OFF"
+                     : estLigneOff(f.mode) ? ("TRAVAUX PENDANT " + modeTxt(f.mode).toUpperCase())
                      : "TRAVAUX PENDANT CIP / LIGNE OFF";
     doc.text(titreTrav, PM + 12, y - 13.5, 8.6, true, CLR.blanc);
     doc.text(durTxt(totalTrav(f)), PM + PCW - 12, y - 13.5, 8.6, true, CLR.blanc, "right", 0);
@@ -3601,7 +3625,7 @@ async function buildFichePDF(f){
   doc.text(durTxt(ficheSommeMin(f)), PM + 150, y - 27, 14, true, CLR.blanc);
   doc.text(f.entries.length + (f.entries.length > 1 ? " arrêts" : " arrêt"), PM + 270, y - 27, 9, false, CLR.blanc);
   if((f.travaux || []).length){
-    doc.text("CIP / LIGNE OFF", PM + PCW - 14, y - 14, 8.2, true, CLR.vertClair, "right", 0);
+    doc.text(lblTravFiche(f).toUpperCase(), PM + PCW - 14, y - 14, 8.2, true, CLR.vertClair, "right", 0);
     doc.text(durTxt(totalTrav(f)), PM + PCW - 14, y - 27, 12, true, CLR.blanc, "right", 0);
   }
   y -= 34;
@@ -4552,8 +4576,7 @@ function ficheHTML(f){
     p.push('</tbody></table>');
   }
   if(f.travaux && f.travaux.length){
-    p.push('<div class="d-sub">' + ((f.mode === "cf") ? "Travaux pendant CF"
-      : (f.mode === "ligneoff") ? "Travaux pendant Ligne OFF" : "Travaux pendant CIP / Ligne OFF") + '</div>');
+    p.push('<div class="d-sub">Travaux pendant ' + lblTravFiche(f) + '</div>');
     p.push('<table class="d-tab"><thead><tr>');
     p.push('<th style="width:7mm">N°</th><th>Tâche</th><th style="width:15mm">Durée</th>');
     p.push('<th style="width:42mm">Remarque</th><th style="width:24mm">Technicien</th>');
@@ -4567,8 +4590,7 @@ function ficheHTML(f){
       p.push('<td>' + esc(techTxt(fTechs(t))) + '</td>');
       p.push('</tr>');
     });
-    p.push('<tr class="sum"><td colspan="2">TOTAL ' + ((f.mode === "cf") ? "CF"
-      : (f.mode === "ligneoff") ? "LIGNE OFF" : "CIP / LIGNE OFF") + '</td>');
+    p.push('<tr class="sum"><td colspan="2">TOTAL ' + lblTravFiche(f).toUpperCase() + '</td>');
     p.push('<td class="num">' + esc(durTxt(totalTrav(f))) + '</td>');
     p.push('<td colspan="2">' + f.travaux.length + ' travail(x)</td></tr>');
     p.push('</tbody></table>');
@@ -4620,12 +4642,13 @@ function ficheText(f){
     L.push("");
   });
   if(f.travaux && f.travaux.length){
-    L.push("*Travaux pendant CIP / Ligne OFF*");
+    const lblTrav = lblTravFiche(f);
+    L.push("*Travaux pendant " + lblTrav + "*");
     f.travaux.forEach((t, i) => {
       L.push((i+1) + ") " + t.tache + " — " + durTxt(+t.duree || 0) + " — " + techTxt(fTechs(t)));
       if(t.remarque) L.push("Remarque : " + t.remarque);
     });
-    L.push("Total CIP / OFF : " + durTxt(totalTrav(f)));
+    L.push("Total " + lblTrav + " : " + durTxt(totalTrav(f)));
     L.push("");
   }
   if(f.modifs && f.modifs.length){
@@ -8366,6 +8389,7 @@ function dashRender(){
     ? rep.map(k => '<div class="dcard"><div class="dl1"><span>' + esc(k) + '</span><span>' + parP[k].n + '×</span></div>' +
         '<div class="dl2"><span>' + esc(parP[k].mach) + '</span><span>' + esc(durTxt(parP[k].arr)) + ' au total</span></div></div>').join("")
     : '<div class="empty">Aucune panne répétée sur la période.</div>';
+  dashTable(rows);
   dashEvo();
   dashJoursListe();
   dashSources();
@@ -8403,7 +8427,78 @@ function dashRender(){
     (drapeau ? " · " + drapeau + " arrêt(s) marqué(s) « panne répétitive » par le technicien" : "") +
     " · MTBF sur la base de 24 h d'ouverture par jour (" + jours + " jour(s)).";
 }
-/* ---------- rapports : fiches de la periode, par technicien ---------- */
+/* ---------- tableau par technicien et par machine ----------
+   Une ligne par technicien, par machine et par panne :
+   - combien de fois il est intervenu sur cette panne,
+   - si la panne est revenue APRÈS son intervention dans le même poste
+     (même fiche : même date, même poste) : signe que la réparation n'a pas tenu,
+   - le temps qu'il y a passé (somme des durées des arrêts où il apparaît). */
+function dashClePanne(r){
+  const e = (r && r.e) || {}, f = (r && r.f) || {};
+  const mach = (e.machine || "—");
+  const pan = String(e.panne || "").trim().replace(/\s+/g, " ");
+  /* une panne sans texte n'est pas regroupée avec une autre */
+  return mach + "||" + (pan ? pan.toLowerCase() : ("#" + (f.date || "") + "|" + (f.poste || "") + "|" + (e.debut || "") + "|" + (e.fin || "")));
+}
+function dashRevenus(rows){
+  /* pour chaque arrêt : la même panne est-elle revenue plus tard dans le même poste ? */
+  const g = {}, rev = new Map();
+  (rows || []).forEach(r => { const k = dashClePanne(r); (g[k] = g[k] || []).push(r); });
+  Object.keys(g).forEach(k => {
+    const l = g[k];
+    l.forEach(r => {
+      const t0 = dashInstant(r);
+      const mp = ((r.f || {}).date || "") + "|" + ((r.f || {}).poste || "");
+      rev.set(r, l.some(x => x !== r && (((x.f || {}).date || "") + "|" + ((x.f || {}).poste || "")) === mp &&
+        (dashInstant(x) || 0) > (t0 || 0)));
+    });
+  });
+  return rev;
+}
+function dashTableTech(rows){
+  const rev = dashRevenus(rows);
+  const g = {};
+  (rows || []).forEach(r => {
+    const mach = (r.e.machine || "—");
+    const pan = String(r.e.panne || "").trim().replace(/\s+/g, " ");
+    const kp = dashClePanne(r);
+    techsArret(r.e, r.f).forEach(t => {
+      if(!t) return;
+      const k = t + "||" + kp;
+      const o = g[k] = g[k] || { tech:t, machine:mach, panne:(pan || "panne non écrite"), n:0, ms:0, rev:0 };
+      o.n++;
+      o.ms += (arretMin(r.e) || 0);
+      if(rev.get(r)) o.rev++;
+    });
+  });
+  return Object.keys(g).map(k => g[k]).sort((a, b) =>
+    String(a.tech).localeCompare(String(b.tech)) || (b.ms - a.ms) || (b.n - a.n) || String(a.machine).localeCompare(String(b.machine)));
+}
+function dashTable(rows){
+  const host = $("dashDet");
+  if(!host) return;
+  const L = dashTableTech(rows || dashEntrees());
+  if($("dashDetCnt")) $("dashDetCnt").textContent = L.length ? L.length + " ligne(s)" : "";
+  if(!L.length){
+    host.innerHTML = '<div class="empty">Aucun arrêt sur la période.</div>';
+    return;
+  }
+  host.innerHTML = '<table class="det-tab"><thead><tr>' +
+      '<th style="width:23%">Technicien</th><th style="width:22%">Machine</th><th>Arrêt</th>' +
+      '<th style="width:15%">Revenu</th><th style="width:15%">Temps</th>' +
+    '</tr></thead><tbody>' +
+    L.map(o => '<tr>' +
+      '<td>' + esc(nomCourt(o.tech) || o.tech) + '</td>' +
+      '<td>' + esc(o.machine) + '</td>' +
+      '<td>' + (o.n > 1 ? '<b>' + o.n + '×</b> ' : '') + esc(o.panne) + '</td>' +
+      '<td>' + (o.rev ? '<span class="oui">Oui' + (o.rev > 1 ? ' ' + o.rev + '×' : '') + '</span>'
+                     : '<span class="non">Non</span>') + '</td>' +
+      '<td class="n">' + esc(durTxt(o.ms)) + '</td>' +
+    '</tr>').join("") +
+    '</tbody></table>';
+}
+
+/* ---------- rapports : fiches de la periode, par technicien ---------- *//* ---------- rapports : fiches de la periode, par technicien ---------- */
 let RAP_TECH = "";
 function rapFiches(){
   dashTout();                    /* remplit DASH_VERSIONS (nombre de telephones par fiche) */
@@ -9174,7 +9269,8 @@ if($("btnQuitterApercu")) $("btnQuitterApercu").onclick = () => quitterApercu();
    leur telephone, ils le marquent fait, et la trace reste ici.
    ============================================================ */
 const K_TRAV = "ojo.travaux.v1";
-const TYPES_TRAV = { preventive:"Préventive", curative:"Curative", format:"Changement de format", off:"Ligne OFF", autre:"Autre" };
+const TYPES_TRAV = { preventive:"Préventive", curative:"Curative", format:"Changement de format",
+  off1:"Ligne OFF 1", off2:"Ligne OFF 2", off:"Ligne OFF", autre:"Autre" };
 let TRAVAUX = [];
 let TV = null;            /* le travail ouvert */
 let TV_PHOTO = "";        /* photo du travail ouvert */
@@ -9400,6 +9496,7 @@ function openTravailNew(){
     const x = document.createElement("option"); x.value = m; x.textContent = m; sel.appendChild(x);
   });
   pickTn.set([]);
+  document.querySelectorAll('#tnType button[data-tmp]').forEach(x => x.remove());
   TN_MODE = "simple";
   TN_LIGNES = [];
   if($("tnHead")) $("tnHead").textContent = "Nouveau travail";
@@ -9430,6 +9527,12 @@ function openTravailEdit(id){
     const x = document.createElement("option"); x.value = t.machine; x.textContent = t.machine; sel.appendChild(x);
   }
   sel.value = t.machine || "";
+  document.querySelectorAll('#tnType button[data-tmp]').forEach(x => x.remove());
+  if(TYPES_TRAV[t.type] && !document.querySelector('#tnType button[data-v="' + t.type + '"]')){
+    const bt = document.createElement("button");
+    bt.type = "button"; bt.dataset.v = t.type; bt.dataset.tmp = "1"; bt.textContent = TYPES_TRAV[t.type];
+    $("tnType").appendChild(bt);
+  }
   segSet("tnType", TYPES_TRAV[t.type] ? t.type : "autre");
   segSet("tnPoste", t.poste || "Normal");
   $("tnTaches").value = (t.taches || []).join("\n");
