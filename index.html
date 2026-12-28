@@ -1535,6 +1535,13 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div class="h">Où en est ce travail</div>
     <div id="tvEtat"></div>
   </div>
+  <div class="sec" id="tvDocsSec">
+    <div class="h">Documents joints</div>
+    <div id="tvDocs"></div>
+    <button class="btn wide" id="btnTvDoc" style="margin-top:8px" hidden>Joindre un PDF ou une photo</button>
+    <input type="file" id="fTvDoc" accept="application/pdf,image/*" hidden>
+    <div class="hint" id="tvDocsFoot"></div>
+  </div>
   <div class="sec" id="tvHistSec" hidden>
     <div class="h">Historique</div>
     <div id="tvHist"></div>
@@ -2217,7 +2224,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "96";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "97";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -10077,9 +10084,126 @@ function renderTravailVue(){
   TV_FAIT_PHOTO = "";
   renderTvPhoto();
   $("btnTvWhatsapp").hidden = !peutVoirTravaux();
+  renderTvDocs();
+  if(apiActif()) tvDocsCharger();
   $("tvFoot").textContent = (t.sync === 0 && apiActif())
     ? "Enregistré sur ce téléphone. Il partira au service dès qu'il répondra."
     : "";
+}
+/* ---------- documents joints a un travail (PDF ou photo) ----------
+   Lecture : responsable, directeur (donc Moulay) et techniciens du travail.
+   Ecriture : responsable et techniciens du travail. 3 Mo par fichier. */
+let TV_DOCS = [];
+const DOC_MAX = 3 * 1024 * 1024;
+function peutJoindreDoc(t){
+  if(!t) return false;
+  if(RESP) return true;
+  return !!(MOI && MOI.nom && (t.techs || []).indexOf(MOI.nom) >= 0);
+}
+function docKo(cle, txt){
+  return '<div class="tv-hist" style="color:#8a2b12">' + esc(txt) + '</div>';
+}
+function renderTvDocs(){
+  const h = $("tvDocs");
+  if(!h) return;
+  const peut = peutJoindreDoc(TV);
+  if($("btnTvDoc")) $("btnTvDoc").hidden = !peut;
+  if(!apiActif()){
+    h.innerHTML = '<div class="hint">Les documents joints passent par le service : ce téléphone n&apos;est pas relié.</div>';
+    if($("tvDocsFoot")) $("tvDocsFoot").textContent = "";
+    return;
+  }
+  if(!TV_DOCS.length){
+    h.innerHTML = '<div class="hint">Aucun document joint pour le moment.</div>';
+  }else{
+    h.innerHTML = TV_DOCS.map((d, i) =>
+      '<button class="ent" data-i="' + i + '" style="margin-top:6px">' +
+        '<div class="l1"><span class="tm">' + esc(d.nom || "document") + '</span>' +
+          '<span class="tv-etat ok">' + (String(d.mime || "").indexOf("pdf") >= 0 ? "PDF" : "IMAGE") + '</span></div>' +
+        '<div class="l2">' + esc(atTxt(d.at || "")) + ' · ' + esc(nomAff(d.par || "")) + ' · ' + esc(tailleTxt(d.octets)) + '</div>' +
+        '<div class="l2">Touchez pour ouvrir</div>' +
+      '</button>').join("");
+    Array.from(h.querySelectorAll("button[data-i]")).forEach(b => {
+      b.onclick = () => { const d = TV_DOCS[+b.dataset.i]; if(d) tvDocOuvrir(d); };
+    });
+  }
+  if($("tvDocsFoot")) $("tvDocsFoot").textContent = peut
+    ? "Un PDF ou une photo, 3 Mo au maximum. Le responsable, le directeur et les techniciens du travail le voient."
+    : "Seul le responsable et les techniciens du travail peuvent joindre un document.";
+}
+function tailleTxt(o){
+  const n = +o || 0;
+  if(n >= 1024 * 1024) return (Math.round(n / 1024 / 102.4) / 10) + " Mo";
+  if(n >= 1024) return Math.round(n / 1024) + " Ko";
+  return n + " o";
+}
+async function tvDocsCharger(){
+  TV_DOCS = [];
+  if(!TV || !apiActif()){ renderTvDocs(); return; }
+  try{
+    const j = await apiFetch("/v1/docs/" + encodeURIComponent(TV.id));
+    TV_DOCS = Array.isArray(j.docs) ? j.docs : [];
+  }catch(e){
+    TV_DOCS = [];
+    renderTvDocs();
+    if($("tvDocs")) $("tvDocs").innerHTML = docKo("docs", "Documents non chargés : " + ((e && e.message) || "service injoignable") + ".");
+    return;
+  }
+  renderTvDocs();
+}
+async function tvDocOuvrir(d){
+  if(!d || !d.cle) return;
+  toast("Ouverture du document…");
+  try{
+    const j = await apiFetch("/v1/docs/" + encodeURIComponent(TV.id) + "/" + encodeURIComponent(d.cle));
+    const doc = j.doc || {};
+    const bin = atob(String(doc.data || ""));
+    const u8 = new Uint8Array(bin.length);
+    for(let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const blob = new Blob([u8], { type: doc.mime || d.mime || "application/octet-stream" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.target = "_blank"; a.rel = "noopener";
+    a.download = doc.nom || d.nom || "document";
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { try{ document.body.removeChild(a); URL.revokeObjectURL(url); }catch(e){} }, 60000);
+  }catch(e){
+    toast("Document non ouvert : " + ((e && e.message) || "service injoignable"));
+  }
+}
+async function tvDocEnvoyer(f){
+  if(!f || !TV) return;
+  if(f.size > DOC_MAX){ toast("Fichier trop lourd : 3 Mo au maximum."); return; }
+  const mime = String(f.type || "").toLowerCase();
+  const bon = (mime === "application/pdf") || mime.indexOf("image/") === 0;
+  if(!bon){ toast("Seuls les PDF et les images sont acceptés."); return; }
+  const btn = $("btnTvDoc");
+  const txt = btn ? btn.textContent : "";
+  if(btn){ btn.disabled = true; btn.textContent = "Envoi…"; }
+  try{
+    const data = await fichierBase64(f);
+    const j = await apiFetch("/v1/docs", { method:"POST", body:JSON.stringify({
+      trav: TV.id, nom: f.name || "document", mime: mime || "application/pdf", data: data }) });
+    if(j && j.ok) toast("Document joint.");
+    await tvDocsCharger();
+  }catch(e){
+    toast("Non joint : " + ((e && e.message) || "service injoignable"));
+  }finally{
+    if(btn){ btn.disabled = false; btn.textContent = txt || "Joindre un PDF ou une photo"; }
+    if($("fTvDoc")) $("fTvDoc").value = "";
+  }
+}
+function fichierBase64(f){
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => {
+      const s = String(r.result || "");
+      const i = s.indexOf(",");
+      res(i >= 0 ? s.slice(i + 1) : s);
+    };
+    r.onerror = () => rej(new Error("fichier illisible"));
+    r.readAsDataURL(f);
+  });
 }
 function renderTvPhoto(){
   const g = $("tvPhotoGrid");
@@ -10420,6 +10544,11 @@ if($("btnTvCopier")) $("btnTvCopier").onclick = () => {
   if(copierTxt(txt)) toast("Texte copié.");
   else alert(txt);
 };
+if($("btnTvDoc")) $("btnTvDoc").onclick = () => { if($("fTvDoc")) $("fTvDoc").click(); };
+if($("fTvDoc")) $("fTvDoc").addEventListener("change", ev => {
+  const f = ev.target.files && ev.target.files[0];
+  if(f) tvDocEnvoyer(f);
+});
 if($("btnTvPhoto")) $("btnTvPhoto").onclick = () => { if($("fTvPhoto")) $("fTvPhoto").click(); };
 if($("fTvPhoto")) $("fTvPhoto").addEventListener("change", async ev => {
   const f = ev.target.files && ev.target.files[0];
