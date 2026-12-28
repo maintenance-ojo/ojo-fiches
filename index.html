@@ -174,6 +174,7 @@ input:focus, textarea:focus, select:focus{outline:2px solid #9dc0a9; outline-off
 .tv-etat.ko{background:#fdece9; color:#9b2318}
 .tv-etat.ok{background:#e7f1ea; color:#0f4d33}
 .tv-etat.ann{background:#eceff1; color:#54636b}
+.tv-etat.att{background:#fdf3e2; color:#8a5a12}
 .det-tab{width:100%; border-collapse:collapse; font-size:11.5px; line-height:1.35}
 .det-tab th{text-align:left; font-size:10.5px; letter-spacing:.3px; text-transform:uppercase; color:var(--txt2);
   font-weight:700; padding:4px 3px; border-bottom:1px solid var(--bord)}
@@ -1520,6 +1521,13 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     </div>
     <button class="btn sm" id="tvFClear">Effacer les filtres</button>
   </div>
+  <div class="sec" id="txRapSec">
+    <div class="h" id="txRapHead">Rapports et documents</div>
+    <div id="txRap"></div>
+    <button class="btn wide" id="btnTxRap" style="margin-top:8px" hidden>Joindre un PDF ou une photo</button>
+    <input type="file" id="fTxRap" accept="application/pdf,image/*" hidden>
+    <div class="hint" id="txRapFoot"></div>
+  </div>
   <div id="travauxList"></div>
   <div class="hint" id="travauxFoot"></div>
 </section>
@@ -2224,7 +2232,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "98";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "99";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "29/12/2026"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -9989,9 +9997,168 @@ function travCarte(t){
   b.onclick = () => { TV = t; renderTravailVue(); go("travailvue"); };
   return b;
 }
+/* ---------------- rapports et documents du niveau Travaux ----------------
+   Le responsable seul joint. « Non validé » : visible de lui seul.
+   « Validé » : visible de tous ceux qui lisent les travaux. Lui seul valide,
+   renomme et retire. Memes limites que les documents d'un travail : PDF ou
+   image, 3 Mo, ouverture dans le navigateur du telephone. */
+let TX_RAP = [];          /* liste des rapports */
+let TX_RAP_DEM = "";      /* cle dont on demande la confirmation de retrait */
+let TX_RAP_TITRE = "";    /* cle dont on modifie le titre */
+function peutGererRap(){ return !!RESP; }
+function renderTxRap(){
+  const h = $("txRap");
+  if(!h) return;
+  const gest = peutGererRap();
+  if($("btnTxRap")) $("btnTxRap").hidden = !(gest && apiActif());
+  if(!apiActif()){
+    h.innerHTML = '<div class="hint">Les rapports passent par le service : ce téléphone n\'est pas relié.</div>';
+    if($("txRapFoot")) $("txRapFoot").textContent = "";
+    return;
+  }
+  if(!TX_RAP.length){
+    h.innerHTML = '<div class="hint">' + (gest ? "Aucun rapport pour le moment." : "Aucun rapport validé pour le moment.") + '</div>';
+  }else{
+    h.innerHTML = TX_RAP.map((d, i) => {
+      const valide = (Number(d.valide) === 1);
+      const badge = gest
+        ? '<span class="tv-etat ' + (valide ? "ok" : "att") + '">' + (valide ? "Validé" : "Non validé") + '</span>'
+        : '<span class="tv-etat ok">Validé</span>';
+      let bloc = '<button class="ent" data-i="' + i + '" style="margin-top:6px">' +
+        '<div class="l1"><span class="tm">' + esc(d.titre || d.nom || "document") + '</span>' + badge + '</div>' +
+        '<div class="l2">' + esc(atTxt(d.at || "")) + ' · ' + esc(nomAff(d.par || "")) + ' · ' + esc(tailleTxt(d.octets)) + '</div>' +
+        '<div class="l2">Touchez pour ouvrir</div>' +
+      '</button>';
+      if(gest){
+        if(TX_RAP_TITRE === String(d.cle)){
+          bloc += '<div style="margin-top:6px">' +
+            '<input id="txRapTitreIn" value="' + esc(d.titre || "") + '" aria-label="Titre du rapport" style="width:100%">' +
+            '<button class="btn sm" data-titsave="' + i + '" style="margin-top:6px">Enregistrer le titre</button>' +
+            '<button class="btn sm" data-titnon="' + i + '" style="margin-top:6px">Annuler</button></div>';
+        }else{
+          bloc += '<button class="btn sm" data-titre="' + i + '" style="margin-top:6px">Renommer</button>';
+        }
+        if(TX_RAP_DEM === String(d.cle)){
+          bloc += '<div class="tv-conf" style="margin-top:6px; border:1px solid var(--rouge); border-radius:10px; padding:8px">' +
+            '<div style="font-weight:700; color:var(--rouge)">Retirer ce document ?</div>' +
+            '<button class="btn sm" data-oui="' + i + '" style="margin-top:6px; color:var(--rouge)">Oui, retirer</button>' +
+            '<button class="btn sm" data-non="' + i + '" style="margin-top:6px">Annuler</button></div>';
+        }else{
+          bloc += '<button class="btn sm" data-val="' + i + '" style="margin-top:6px">' + (valide ? "Ne plus valider" : "Valider") + '</button>' +
+                  '<button class="btn sm" data-del="' + i + '" style="margin-top:6px; color:var(--rouge)">Retirer</button>';
+        }
+      }
+      return bloc;
+    }).join("");
+    Array.from(h.querySelectorAll("button[data-i]")).forEach(b => { b.onclick = () => { const d = TX_RAP[+b.dataset.i]; if(d) txRapOuvrir(d); }; });
+    Array.from(h.querySelectorAll("button[data-val]")).forEach(b => { b.onclick = () => { const d = TX_RAP[+b.dataset.val]; if(d) txRapValider(d, Number(d.valide) !== 1); }; });
+    Array.from(h.querySelectorAll("button[data-del]")).forEach(b => { b.onclick = () => { const d = TX_RAP[+b.dataset.del]; if(d){ TX_RAP_DEM = String(d.cle); renderTxRap(); } }; });
+    Array.from(h.querySelectorAll("button[data-oui]")).forEach(b => { b.onclick = () => { const d = TX_RAP[+b.dataset.oui]; if(d) txRapRetirer(d); }; });
+    Array.from(h.querySelectorAll("button[data-non]")).forEach(b => { b.onclick = () => { TX_RAP_DEM = ""; renderTxRap(); }; });
+    Array.from(h.querySelectorAll("button[data-titre]")).forEach(b => { b.onclick = () => { const d = TX_RAP[+b.dataset.titre]; if(d){ TX_RAP_TITRE = String(d.cle); renderTxRap(); } }; });
+    Array.from(h.querySelectorAll("button[data-titnon]")).forEach(b => { b.onclick = () => { TX_RAP_TITRE = ""; renderTxRap(); }; });
+    Array.from(h.querySelectorAll("button[data-titsave]")).forEach(b => { b.onclick = () => { const d = TX_RAP[+b.dataset.titsave]; const v = ($("txRapTitreIn") || {}).value || ""; if(d) txRapTitre(d, v); }; });
+  }
+  if($("txRapFoot")) $("txRapFoot").textContent = gest
+    ? "Le responsable joint les rapports. Un rapport « Non validé » n'est visible que de vous ; « Validé », il est visible des techniciens et des directeurs. Un PDF ou une photo, 3 Mo au maximum."
+    : "Rapports validés par le responsable. Touchez un rapport pour l'ouvrir.";
+}
+async function txRapCharger(){
+  TX_RAP = []; TX_RAP_DEM = ""; TX_RAP_TITRE = "";
+  if(!apiActif()){ renderTxRap(); return; }
+  try{
+    const j = await apiFetch("/v1/rapports");
+    TX_RAP = Array.isArray(j.rapports) ? j.rapports : [];
+  }catch(e){
+    TX_RAP = []; renderTxRap();
+    if($("txRap")) $("txRap").innerHTML = '<div class="tv-hist" style="color:#8a2b12">Rapports non chargés : ' + esc((e && e.message) || "service injoignable") + '</div>';
+    return;
+  }
+  renderTxRap();
+}
+async function txRapEnvoyer(f){
+  if(!f) return;
+  if(f.size > DOC_MAX){ toast("Fichier trop lourd : 3 Mo au maximum."); return; }
+  const mime = String(f.type || "").toLowerCase();
+  const bon = (mime === "application/pdf") || mime.indexOf("image/") === 0;
+  if(!bon){ toast("Seuls les PDF et les images sont acceptés."); return; }
+  const btn = $("btnTxRap"); const txt = btn ? btn.textContent : "";
+  if(btn){ btn.disabled = true; btn.textContent = "Envoi…"; }
+  try{
+    const data = await fichierBase64(f);
+    const titre = String(f.name || "Rapport").replace(/\.[A-Za-z0-9]{1,6}$/, "");
+    const j = await apiFetch("/v1/docs", { method:"POST", body:JSON.stringify({
+      portee:"travaux", titre: titre, nom: f.name || "document", mime: mime || "application/pdf", data: data }) });
+    if(j && j.ok) toast("Rapport joint. Il est « Non validé » : vous seul le voyez pour le moment.");
+    await txRapCharger();
+  }catch(e){
+    toast("Non joint : " + ((e && e.message) || "service injoignable"));
+  }finally{
+    if(btn){ btn.disabled = false; btn.textContent = txt || "Joindre un PDF ou une photo"; }
+    if($("fTxRap")) $("fTxRap").value = "";
+  }
+}
+async function txRapOuvrir(d){
+  if(!d || !d.cle) return;
+  toast("Ouverture du document…");
+  try{
+    const j = await apiFetch("/v1/rapports/" + encodeURIComponent(d.cle));
+    const doc = j.doc || {};
+    const bin = atob(String(doc.data || ""));
+    const u8 = new Uint8Array(bin.length);
+    for(let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const blob = new Blob([u8], { type: doc.mime || d.mime || "application/octet-stream" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.target = "_blank"; a.rel = "noopener";
+    a.download = doc.nom || d.nom || "document";
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { try{ document.body.removeChild(a); URL.revokeObjectURL(url); }catch(e){} }, 60000);
+  }catch(e){
+    toast("Document non ouvert : " + ((e && e.message) || "service injoignable"));
+  }
+}
+async function txRapValider(d, v){
+  if(!d || !d.cle) return;
+  try{
+    await apiFetch("/v1/rapports/" + encodeURIComponent(d.cle), { method:"POST", body:JSON.stringify({ valide: !!v }) });
+    toast(v ? "Rapport validé : il est visible de tous." : "Rapport non validé : il n'est plus visible que de vous.");
+  }catch(e){
+    toast("Non modifié : " + ((e && e.message) || "service injoignable"));
+    return;
+  }
+  await txRapCharger();
+}
+async function txRapTitre(d, titre){
+  if(!d || !d.cle) return;
+  const t = String(titre || "").trim();
+  if(!t){ toast("Le titre ne peut pas être vide."); return; }
+  try{
+    await apiFetch("/v1/rapports/" + encodeURIComponent(d.cle), { method:"POST", body:JSON.stringify({ titre: t }) });
+    toast("Titre enregistré.");
+    TX_RAP_TITRE = "";
+  }catch(e){
+    toast("Non enregistré : " + ((e && e.message) || "service injoignable"));
+    return;
+  }
+  await txRapCharger();
+}
+async function txRapRetirer(d){
+  if(!d || !d.cle) return;
+  try{
+    await apiFetch("/v1/rapports/" + encodeURIComponent(d.cle), { method:"DELETE" });
+    toast("Document retiré.");
+    TX_RAP_DEM = "";
+  }catch(e){
+    toast("Non retiré : " + ((e && e.message) || "service injoignable"));
+    return;
+  }
+  await txRapCharger();
+}
 function renderTravaux(){
   const host = $("travauxList");
   if(!host) return;
+  if(typeof txRapCharger === "function") txRapCharger();
   const resp = RESP || aRole(API, "directeur");
   $("travauxHead").textContent = resp ? "Travaux" : "Mes travaux";
   $("travauxIntro").textContent = RESP
@@ -10596,6 +10763,11 @@ if($("btnTvDoc")) $("btnTvDoc").onclick = () => { if($("fTvDoc")) $("fTvDoc").cl
 if($("fTvDoc")) $("fTvDoc").addEventListener("change", ev => {
   const f = ev.target.files && ev.target.files[0];
   if(f) tvDocEnvoyer(f);
+});
+if($("btnTxRap")) $("btnTxRap").onclick = () => { if($("fTxRap")) $("fTxRap").click(); };
+if($("fTxRap")) $("fTxRap").addEventListener("change", ev => {
+  const f = ev.target.files && ev.target.files[0];
+  if(f) txRapEnvoyer(f);
 });
 if($("btnTvPhoto")) $("btnTvPhoto").onclick = () => { if($("fTvPhoto")) $("fTvPhoto").click(); };
 if($("fTvPhoto")) $("fTvPhoto").addEventListener("change", async ev => {
