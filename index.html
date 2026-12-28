@@ -10101,6 +10101,7 @@ function peutJoindreDoc(t){
   if(RESP) return true;
   return !!(MOI && MOI.nom && (t.techs || []).indexOf(MOI.nom) >= 0);
 }
+let TV_DOC_DEM = "";   /* cle du document dont on demande la confirmation de retrait */
 /* Qui peut retirer un document : celui qui l'a joint, ou le responsable.
    Le directeur (compte de consultation) ne retire rien. */
 function peutSupprDoc(d){
@@ -10134,13 +10135,27 @@ function renderTvDocs(){
         '<div class="l2">' + esc(atTxt(d.at || "")) + ' · ' + esc(nomAff(d.par || "")) + ' · ' + esc(tailleTxt(d.octets)) + '</div>' +
         '<div class="l2">Touchez pour ouvrir</div>' +
       '</button>' +
-      (peutSupprDoc(d) ? '<button class="btn sm" data-del="' + i + '" style="margin-top:6px; color:var(--rouge)">Retirer</button>' : '')
+      (peutSupprDoc(d)
+        ? (TV_DOC_DEM && TV_DOC_DEM === String(d.cle)
+            ? '<div class="tv-conf" style="margin-top:6px; border:1px solid var(--rouge); border-radius:10px; padding:8px">' +
+                '<div style="font-weight:700; color:var(--rouge)">Retirer ce document ?</div>' +
+                '<button class="btn sm" data-oui="' + i + '" style="margin-top:6px; color:var(--rouge)">Oui, retirer</button>' +
+                '<button class="btn sm" data-non="' + i + '" style="margin-top:6px">Annuler</button>' +
+              '</div>'
+            : '<button class="btn sm" data-del="' + i + '" style="margin-top:6px; color:var(--rouge)">Retirer</button>')
+        : '')
       ).join("");
     Array.from(h.querySelectorAll("button[data-i]")).forEach(b => {
       b.onclick = () => { const d = TV_DOCS[+b.dataset.i]; if(d) tvDocOuvrir(d); };
     });
     Array.from(h.querySelectorAll("button[data-del]")).forEach(b => {
-      b.onclick = () => { const d = TV_DOCS[+b.dataset.del]; if(d) tvDocRetirer(d); };
+      b.onclick = () => { const d = TV_DOCS[+b.dataset.del]; if(d) tvDocDemanderRetrait(d); };
+    });
+    Array.from(h.querySelectorAll("button[data-oui]")).forEach(b => {
+      b.onclick = () => { const d = TV_DOCS[+b.dataset.oui]; if(d) tvDocRetirer(d); };
+    });
+    Array.from(h.querySelectorAll("button[data-non]")).forEach(b => {
+      b.onclick = () => { TV_DOC_DEM = ""; renderTvDocs(); };
     });
   }
   if($("tvDocsFoot")) $("tvDocsFoot").textContent = peut
@@ -10154,7 +10169,7 @@ function tailleTxt(o){
   return n + " o";
 }
 async function tvDocsCharger(){
-  TV_DOCS = [];
+  TV_DOCS = []; TV_DOC_DEM = "";
   if(!TV || !apiActif()){ renderTvDocs(); return; }
   try{
     const j = await apiFetch("/v1/docs/" + encodeURIComponent(TV.id));
@@ -10209,12 +10224,17 @@ async function tvDocEnvoyer(f){
     if($("fTvDoc")) $("fTvDoc").value = "";
   }
 }
+function tvDocDemanderRetrait(d){
+  if(!d || !d.cle) return;
+  TV_DOC_DEM = String(d.cle);
+  renderTvDocs();
+}
 async function tvDocRetirer(d){
   if(!d || !d.cle) return;
-  if(!confirm("Retirer ce document ?")) return;
   try{
     await apiFetch("/v1/docs/" + encodeURIComponent(TV.id) + "/" + encodeURIComponent(d.cle), { method:"DELETE" });
     toast("Document retiré.");
+    TV_DOC_DEM = "";
   }catch(e){
     toast("Non retiré : " + ((e && e.message) || "service injoignable"));
     return;
