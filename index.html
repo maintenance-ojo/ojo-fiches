@@ -10035,8 +10035,6 @@ function renderTxRap(){
             '<input id="txRapTitreIn" value="' + esc(d.titre || "") + '" aria-label="Titre du rapport" style="width:100%">' +
             '<button class="btn sm" data-titsave="' + i + '" style="margin-top:6px">Enregistrer le titre</button>' +
             '<button class="btn sm" data-titnon="' + i + '" style="margin-top:6px">Annuler</button></div>';
-        }else{
-          bloc += '<button class="btn sm" data-titre="' + i + '" style="margin-top:6px">Renommer</button>';
         }
         if(TX_RAP_DEM === String(d.cle)){
           bloc += '<div class="tv-conf" style="margin-top:6px; border:1px solid var(--rouge); border-radius:10px; padding:8px">' +
@@ -10044,8 +10042,10 @@ function renderTxRap(){
             '<button class="btn sm" data-oui="' + i + '" style="margin-top:6px; color:var(--rouge)">Oui, retirer</button>' +
             '<button class="btn sm" data-non="' + i + '" style="margin-top:6px">Annuler</button></div>';
         }else{
-          bloc += '<button class="btn sm" data-val="' + i + '" style="margin-top:6px">' + (valide ? "Ne plus valider" : "Valider") + '</button>' +
-                  '<button class="btn sm" data-del="' + i + '" style="margin-top:6px; color:var(--rouge)">Retirer</button>';
+          bloc += '<div class="row" style="margin-top:6px">' +
+            (TX_RAP_TITRE === String(d.cle) ? '' : '<button class="btn sm" data-titre="' + i + '">Renommer</button>') +
+            '<button class="btn sm" data-val="' + i + '">' + (valide ? "Ne plus valider" : "Valider") + '</button>' +
+            '<button class="btn sm" data-del="' + i + '" style="color:var(--rouge)">Retirer</button></div>';
         }
       }
       return bloc;
