@@ -2224,7 +2224,8 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "97";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "98";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_DATE = "29/12/2026"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -6381,7 +6382,7 @@ async function renderDiag(){
     ["Arrêts partagés", (typeof syncEtatTxt === "function" ? syncEtatTxt() : "—"), ""],
     ["Fiches publiées", (typeof pubEtatTxt === "function" ? pubEtatTxt() : "—"), ""],
     ["Fiches des autres téléphones", (typeof pubRecuTxt === "function" ? pubRecuTxt() : "—"), ""],
-    ["Version de l'application", APP_VER + " — 26/12/2026", ""]
+    ["Version de l'application", APP_VER + " — " + APP_DATE, ""]
   ];
   $("diagRows").innerHTML = rows.map(r =>
     '<div class="drow"><span class="dk">' + esc(r[0]) + '</span><span class="dv ' + r[2] + '">' + esc(r[1]) + '</span></div>'
@@ -6969,7 +6970,7 @@ function renderParVersion(){
   if(!l) return;
   const sw = ("serviceWorker" in navigator && navigator.serviceWorker.controller) ? "installée sur le téléphone" : "pas encore installée hors ligne";
   const src = (typeof sourceTxt === "function") ? sourceTxt() : "";
-  l.innerHTML = "Version <b>" + esc(APP_VER) + "</b> — 26/12/2026<br>" +
+  l.innerHTML = "Version <b>" + esc(APP_VER) + "</b> — " + esc(APP_DATE) + "<br>" +
     '<span class="hint" style="display:inline">Application ' + esc(sw) + (src ? " · ouverture depuis : " + esc(src) : "") + "</span>";
 }
 async function forcerMaj(){
@@ -10100,6 +10101,16 @@ function peutJoindreDoc(t){
   if(RESP) return true;
   return !!(MOI && MOI.nom && (t.techs || []).indexOf(MOI.nom) >= 0);
 }
+/* Qui peut retirer un document : celui qui l'a joint, ou le responsable.
+   Le directeur (compte de consultation) ne retire rien. */
+function peutSupprDoc(d){
+  if(!d || !TV) return false;
+  if(RESP) return true;
+  const auteur = String(d.par || "").toLowerCase();
+  const moi = String((MOI && MOI.nom) || "").toLowerCase();
+  const tech = String((API && API.tech) || "").toLowerCase();
+  return !!auteur && (auteur === moi || auteur === tech);
+}
 function docKo(cle, txt){
   return '<div class="tv-hist" style="color:#8a2b12">' + esc(txt) + '</div>';
 }
@@ -10122,9 +10133,14 @@ function renderTvDocs(){
           '<span class="tv-etat ok">' + (String(d.mime || "").indexOf("pdf") >= 0 ? "PDF" : "IMAGE") + '</span></div>' +
         '<div class="l2">' + esc(atTxt(d.at || "")) + ' · ' + esc(nomAff(d.par || "")) + ' · ' + esc(tailleTxt(d.octets)) + '</div>' +
         '<div class="l2">Touchez pour ouvrir</div>' +
-      '</button>').join("");
+      '</button>' +
+      (peutSupprDoc(d) ? '<button class="btn sm" data-del="' + i + '" style="margin-top:6px; color:var(--rouge)">Retirer</button>' : '')
+      ).join("");
     Array.from(h.querySelectorAll("button[data-i]")).forEach(b => {
       b.onclick = () => { const d = TV_DOCS[+b.dataset.i]; if(d) tvDocOuvrir(d); };
+    });
+    Array.from(h.querySelectorAll("button[data-del]")).forEach(b => {
+      b.onclick = () => { const d = TV_DOCS[+b.dataset.del]; if(d) tvDocRetirer(d); };
     });
   }
   if($("tvDocsFoot")) $("tvDocsFoot").textContent = peut
@@ -10192,6 +10208,18 @@ async function tvDocEnvoyer(f){
     if(btn){ btn.disabled = false; btn.textContent = txt || "Joindre un PDF ou une photo"; }
     if($("fTvDoc")) $("fTvDoc").value = "";
   }
+}
+async function tvDocRetirer(d){
+  if(!d || !d.cle) return;
+  if(!confirm("Retirer ce document ?")) return;
+  try{
+    await apiFetch("/v1/docs/" + encodeURIComponent(TV.id) + "/" + encodeURIComponent(d.cle), { method:"DELETE" });
+    toast("Document retiré.");
+  }catch(e){
+    toast("Non retiré : " + ((e && e.message) || "service injoignable"));
+    return;
+  }
+  await tvDocsCharger();
 }
 function fichierBase64(f){
   return new Promise((res, rej) => {
@@ -10704,7 +10732,7 @@ $("btnDash").onclick = async () => {
   majDiffBox();
   renderHome();
   $("homeFoot").textContent = "Fonctionne sans Internet.";
-  if($("homeVerTxt")) $("homeVerTxt").innerHTML = "Version <b>" + esc(APP_VER) + "</b> — 26/12/2026";
+  if($("homeVerTxt")) $("homeVerTxt").innerHTML = "Version <b>" + esc(APP_VER) + "</b> — " + esc(APP_DATE);
   if(typeof syncLire === "function") syncLire(true);
   envBanner();
   initHorsLigne();
