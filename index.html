@@ -1541,7 +1541,10 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   </div>
   <div class="sec" id="tvFaireSec" hidden>
     <div class="h">Marquer fait</div>
-    <label class="lb" for="tvRemarque">Remarque (facultatif)</label>
+    <div class="h" style="margin-top:12px">Qui a travaillé sur ce travail ?</div>
+    <div class="hint" id="tvAvecHint"></div>
+    <div class="tgrid" id="tvAvecGrid"></div>
+    <label class="lb" for="tvRemarque" style="margin-top:12px">Remarque (facultatif)</label>
     <textarea id="tvRemarque" placeholder="Ce qui a été fait, une difficulté, une pièce manquante" style="min-height:64px"></textarea>
     <label class="lb">Photo (facultatif)</label>
     <div class="phgrid" id="tvPhotoGrid"></div>
@@ -2214,7 +2217,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "95";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "96";          /* affichee en pied d'accueil, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -9859,6 +9862,59 @@ function peutMarquerTravail(t){
 }
 function travTypeTxt(t){ return TYPES_TRAV[(t || {}).type] || "Autre"; }
 function travFait(t){ return !!(t && t.etat === "fait"); }
+/* qui a fait le travail : celui qui a touché « Fait », plus les techniciens
+   qu'il a désignés comme ayant travaillé avec lui */
+function travAvec(t){
+  const f = (t && t.fait) || {};
+  const l = Array.isArray(f.avec) ? f.avec.filter(Boolean) : [];
+  if(f.by && l.indexOf(f.by) < 0) l.unshift(f.by);
+  return l;
+}
+function travFaitTxt(t){
+  const f = (t && t.fait) || {};
+  const autres = travAvec(t).filter(n => n !== f.by);
+  return "Fait par <b>" + esc(nomAff(f.by || "")) + "</b>" +
+    (autres.length ? " avec <b>" + esc(autres.map(nomAff).join(", ")) + "</b>" : "") +
+    " le " + esc(atTxt(f.at));
+}
+function travFaitTxtSimple(t){
+  const f = (t && t.fait) || {};
+  const autres = travAvec(t).filter(n => n !== f.by);
+  return "Fait par " + nomAff(f.by || "") + (autres.length ? " avec " + autres.map(nomAff).join(", ") : "") + " le " + atTxt(f.at);
+}
+let TV_AVEC = [];          /* noms cochés dans « Qui a travaillé sur ce travail ? » */
+function tvAvecNoms(){
+  const moi = (MOI && MOI.nom) || "";
+  const base = TECHS.slice().sort((a, b) => rangNom(a) - rangNom(b))
+    .filter(n => COLLEGUE_PAS.indexOf(n) < 0 || n === moi);
+  ((TV && TV.techs) || []).forEach(n => { if(base.indexOf(n) < 0) base.push(n); });
+  if(moi && base.indexOf(moi) < 0) base.push(moi);
+  return base;
+}
+function renderTvAvec(){
+  const g = $("tvAvecGrid");
+  if(!g) return;
+  const moi = (MOI && MOI.nom) || "";
+  g.innerHTML = "";
+  tvAvecNoms().forEach(n => {
+    const b = document.createElement("button");
+    b.type = "button";
+    const on = TV_AVEC.indexOf(n) >= 0;
+    b.className = "tname" + (on ? " sel" : "");
+    b.innerHTML = esc(nomAff(n)) + ((n === moi) ? ' <span style="opacity:.65">(vous)</span>' : "");
+    b.onclick = () => {
+      const k = TV_AVEC.indexOf(n);
+      if(k >= 0) TV_AVEC.splice(k, 1); else TV_AVEC.push(n);
+      renderTvAvec();
+    };
+    g.appendChild(b);
+  });
+  if($("tvAvecHint")) $("tvAvecHint").textContent = TV_AVEC.length
+    ? (TV_AVEC.length === 1
+        ? "Vous étiez seul sur ce travail : " + nomCourt(TV_AVEC[0]) + "."
+        : "Ont travaillé ensemble : " + TV_AVEC.map(nomCourt).join(", ") + ".")
+    : "Touchez les noms des techniciens qui ont fait ce travail avec vous.";
+}
 function travAnnule(t){ return !!(t && t.annule); }     /* action d'un suivi machine annule */
 function travMesTravaux(){ return TRAVAUX.filter(t => MOI && MOI.nom && (t.techs || []).indexOf(MOI.nom) >= 0); }
 function travAFairePour(){ return travMesTravaux().filter(t => !travFait(t) && !travAnnule(t)).length; }
@@ -9919,7 +9975,7 @@ function travCarte(t){
     '<div class="l2">' + esc(travTypeTxt(t)) + ' · ' + esc(t.machine || "—") + '</div>' +
     '<div class="l2">' + ((t.techs || []).length ? 'Technicien(s) : ' + esc(techTxt(t.techs)) : 'Technicien(s) : à assigner') + '</div>' +
     '<div class="l2">' + esc((t.taches || []).length + ((t.taches || []).length > 1 ? " tâches" : " tâche")) + '</div>' +
-    (fait && t.fait && t.fait.by ? '<div class="l2">Fait par ' + esc(nomAff(t.fait.by)) + ' le ' + esc(atTxt(t.fait.at)) + '</div>' : '') +
+    (fait && t.fait && t.fait.by ? '<div class="l2">' + esc(travFaitTxtSimple(t)) + '</div>' : '') +
     (ann ? '<div class="l2">Annulé le ' + esc(atTxt(t.annuleAt || "")) + ' par ' + esc(nomAff(t.annulePar || "")) + ' · ' + esc(t.annuleMotif || "suivi annulé") + '</div>' : '') +
     (t.prog && t.prog.total ? '<div class="bad">PROGRAMME · POINT ' + esc(String(t.prog.n || "")) + ' SUR ' + esc(String(t.prog.total)) + '</div>' : '');
   b.onclick = () => { TV = t; renderTravailVue(); go("travailvue"); };
@@ -9998,13 +10054,18 @@ function renderTravailVue(){
     ? ('<div class="tv-fait">Travail annulé le <b>' + esc(atTxt(t.annuleAt || "")) + '</b> par <b>' + esc(nomAff(t.annulePar || "")) +
        '</b> — ' + esc(t.annuleMotif || "suivi annulé") + '</div>')
     : fait
-    ? ('<div class="tv-fait">Fait par <b>' + esc(nomAff((t.fait || {}).by || "")) + '</b> le ' + esc(atTxt((t.fait || {}).at)) + '</div>' +
+    ? ('<div class="tv-fait">' + travFaitTxt(t) + '</div>' +
        ((t.fait || {}).remarque ? '<div class="hint">Remarque : ' + esc(t.fait.remarque) + '</div>' : '') +
        ((t.fait || {}).photo ? '<img class="tv-photo" src="' + t.fait.photo + '" alt="photo du travail">' : ''))
     : '<div class="hint">Pas encore marqué fait.</div>';
   const peut = peutMarquerTravail(t);
   $("tvFaireSec").hidden = fait || !peut;
   $("btnTvFait").hidden = fait || !peut;
+  if(!fait && peut){
+    const moi = (MOI && MOI.nom) || "";
+    TV_AVEC = moi ? [moi] : [];
+    renderTvAvec();
+  }
   if($("btnTvRouvrir")) $("btnTvRouvrir").hidden = !(RESP && fait) || travAnnule(t);
   if($("btnTvModifier")) $("btnTvModifier").hidden = !RESP;
   const h = (t.modifs || []).slice().reverse();
@@ -10030,8 +10091,12 @@ async function marquerFait(){
   const t = TV;
   if(!t || !peutMarquerTravail(t)) return;
   const r = ($("tvRemarque").value || "").trim();
+  const moi = (MOI && MOI.nom) || "";
+  const avec = TV_AVEC.slice().filter(Boolean);
+  if(moi && avec.indexOf(moi) < 0) avec.unshift(moi);
+  if(!avec.length){ toast("Touchez au moins un nom : qui a travaillé sur ce travail ?"); return; }
   t.etat = "fait";
-  t.fait = { at:new Date().toISOString(), by:(MOI && MOI.nom) || "", remarque:r, photo:TV_FAIT_PHOTO || "" };
+  t.fait = { at:new Date().toISOString(), by:moi || avec[0], avec:avec, remarque:r, photo:TV_FAIT_PHOTO || "" };
   const ok = await travPousser(t);
   toast(ok ? "Travail marqué fait." : "Marqué fait sur ce téléphone. Il partira au service dès qu'il répondra.");
   renderTravailVue();
@@ -10297,7 +10362,7 @@ function travWhatsappTexte(t){
   (t.taches || []).forEach((x, i) => L.push((i + 1) + ". " + x));
   L.push("");
   L.push("Techniciens : " + (techTxt(t.techs || []) || "—"));
-  L.push(travFait(t) ? ("Fait le " + atTxt((t.fait || {}).at) + " par " + nomAff((t.fait || {}).by || ""))
+  L.push(travFait(t) ? travFaitTxtSimple(t)
                      : "État : à faire");
   return L.join("\n");
 }
