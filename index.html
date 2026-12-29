@@ -460,6 +460,16 @@ input:focus, textarea:focus, select:focus{
 #dashEvo .dcard + .dcard{margin-top:8px}
 
 </style>
+<style id="trav122">
+/* v122 — les travaux groupes par jour : une carte par date, refermable */
+.tv-jcarte{background:#fff; border:1px solid var(--bord); border-radius:6px; margin-bottom:10px; overflow:hidden}
+.tv-jtete{border:0; border-radius:0; margin:0; width:100%; text-align:left; background:#fff; padding:10px 12px}
+.tv-jtete:active{background:#f6f8f6}
+.tv-jdate{font-size:15px; font-weight:700}
+.tv-jouv{color:var(--vert); font-weight:700}
+.tv-jcorps{padding:10px 10px 2px; border-top:1px solid var(--bord); background:#f7faf7}
+.tv-jcorps .ent{margin-bottom:8px}
+</style>
 </head>
 
 <body>
@@ -2354,7 +2364,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "121";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "122";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "29/12/2026"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -10458,6 +10468,43 @@ function travRapRender(){
   }
   b.innerHTML = h;
 }
+/* v122 : un jour = une carte ; on n'ouvre qu'un seul jour a la fois */
+function travGroupeJour(host, date, items){
+  const k = { fait:0, non:0, tot:0 };
+  items.forEach(t => {
+    const pg = (typeof estProg === "function" && estProg(t)) ? progEtatDe(t) : null;
+    if(pg){ const c = progCompte(pg); k.fait += c.fait; k.non += c.non; k.tot += c.total; }
+    else { k.tot++; if(travEstFait(t)) k.fait++; else if(travAnnule(t)) k.non++; }
+  });
+  const reste = k.tot - k.fait - k.non;
+  const noms = [];
+  items.forEach(t => (t.techs || []).forEach(x => { if(noms.indexOf(x) < 0) noms.push(x); }));
+  const box = document.createElement("div");
+  box.className = "tv-jcarte";
+  const tete = document.createElement("button");
+  tete.type = "button";
+  tete.className = "ent tv-jtete";
+  tete.innerHTML =
+    '<div class="l1"><span class="tm tv-jdate">' + esc(date ? jourLabel(date) : "Date non précisée") + '</span>' +
+      '<span class="tv-etat ' + ((reste || k.non) ? "att" : "ok") + '">' + k.fait + "/" + k.tot + ' FAIT</span></div>' +
+    '<div class="l2">' + items.length + (items.length > 1 ? " travaux" : " travail") + ' · ' + k.fait + ' fait' + (k.fait > 1 ? "s" : "") +
+      (k.non ? " · " + k.non + " non fait" + (k.non > 1 ? "s" : "") : "") + ' · ' + reste + ' à faire</div>' +
+    '<div class="l2">' + esc(noms.map(nomAff).join(" · ") || "Sans technicien") + '</div>' +
+    '<div class="l2 tv-jouv">Ouvrir le détail ▾</div>';
+  const corps = document.createElement("div");
+  corps.className = "tv-jcorps";
+  corps.hidden = true;
+  items.forEach(t => corps.appendChild(travCarte(t)));
+  tete.onclick = () => {
+    const ouvert = !corps.hidden;
+    Array.from(host.querySelectorAll(".tv-jcorps")).forEach(b => { b.hidden = true; });
+    Array.from(host.querySelectorAll(".tv-jouv")).forEach(o => { o.textContent = "Ouvrir le détail ▾"; });
+    if(!ouvert){ corps.hidden = false; tete.querySelector(".tv-jouv").textContent = "Replier ▴"; }
+  };
+  box.appendChild(tete);
+  box.appendChild(corps);
+  return box;
+}
 function renderTravaux(){
   const host = $("travauxList");
   if(!host) return;
@@ -10493,21 +10540,18 @@ function renderTravaux(){
   if(!list.length){
     host.innerHTML = '<div class="empty">' + (resp ? "Aucun travail pour le moment." : "Aucun travail ne vous est assigné pour le moment.") + '</div>';
   } else {
-    let jour = "";
+    const jours = [];
     list.forEach(t => {
-      if((t.date || "") !== jour){
-        jour = t.date || "";
-        const h = document.createElement("div");
-        h.className = "tv-jour";
-        h.textContent = jour ? jourLabel(jour) : "Date non précisée";
-        host.appendChild(h);
-      }
-      host.appendChild(travCarte(t));
+      const d = t.date || "";
+      let g = jours.filter(x => x.date === d)[0];
+      if(!g){ g = { date:d, items:[] }; jours.push(g); }
+      g.items.push(t);
     });
+    jours.forEach(g => host.appendChild(travGroupeJour(host, g.date, g.items)));
   }
   const nAfaire = (resp ? list : travMesTravaux()).filter(t => !travEstFait(t) && !travAnnule(t)).length;
   $("travauxFoot").textContent = list.length
-    ? (list.length + " travail(x) affiché(s) · " + nAfaire + " encore à faire")
+    ? (list.length + (list.length > 1 ? " travaux affichés" : " travail affiché") + " · " + nAfaire + " à faire")
     : "";
   if(typeof travRapRender === "function") travRapRender();
 }
