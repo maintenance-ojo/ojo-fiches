@@ -2285,7 +2285,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "106";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "107";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "29/12/2026"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -11127,8 +11127,9 @@ try{
       API.roles = id.roles; API.nom = id.nom || API.nom;
       apiSave(); updateRespChip();
       try{
-        const brouillon = !!(typeof F !== "undefined" && F && (((F.entries || []).length) || ((F.travaux || []).length)));
-        if(!RESP && aRole(API, "directeur") && !aRole(API, "magasin") && !brouillon && screen === "home" && $("btnDash")) $("btnDash").click();
+        const jourF2 = (typeof F !== "undefined" && F) ? String(F.date || String(F.cree || "").slice(0, 10)) : "";
+        const brouillon2 = !!(jourF2 && jourF2 === todayISO() && (((F.entries || []).length) || ((F.travaux || []).length)));
+        if(!RESP && aRole(API, "directeur") && !aRole(API, "magasin") && !brouillon2 && screen === "home" && $("btnDash")) $("btnDash").click();
       }catch(e){}
     }).catch(() => {});
   }
@@ -11150,7 +11151,10 @@ try{
     go("home");
     /* un directeur ouvre le tableau de bord, sauf s'il a une fiche en cours ici */
     try{
-      const brouillon = !!(typeof F !== "undefined" && F && (((F.entries || []).length) || ((F.travaux || []).length)));
+      /* seule une fiche commencée aujourd'hui garde l'application sur l'accueil :
+         une fiche abandonnée un autre jour ne doit pas bloquer le tableau de bord */
+      const jourF = (typeof F !== "undefined" && F) ? String(F.date || String(F.cree || "").slice(0, 10)) : "";
+      const brouillon = !!(jourF && jourF === todayISO() && (((F.entries || []).length) || ((F.travaux || []).length)));
       if(!RESP && aRole(API, "directeur") && !aRole(API, "magasin") && !brouillon && $("btnDash")) $("btnDash").click();
     }catch(e){}
   }
