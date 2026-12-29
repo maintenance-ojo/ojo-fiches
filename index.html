@@ -845,7 +845,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
 
   <label class="lb">Photos <span class="phcount" id="ePhotoCount"></span></label>
   <div class="phgrid" id="ePhotoGrid"></div>
-  <button class="btn sm wide" id="btnPhoto">Prendre une photo</button>
+  <button class="btn sm wide" id="btnPhoto">Ajouter une photo</button>
   <button class="btn sm wide" id="btnGallery" style="margin-top:6px">Choisir une photo déjà prise</button>
   <input type="file" id="fPhoto" accept="image/*" capture="environment" hidden>
   <input type="file" id="fGallery" accept="image/*" multiple hidden>
@@ -949,7 +949,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
 
   <label class="lb">Photos <span class="phcount" id="tPhotoCount"></span></label>
   <div class="phgrid" id="tPhotoGrid"></div>
-  <button class="btn sm wide" id="btnPhotoT">Prendre une photo</button>
+  <button class="btn sm wide" id="btnPhotoT">Ajouter une photo</button>
   <button class="btn sm wide" id="btnGalleryT" style="margin-top:6px">Choisir une photo déjà prise</button>
   <input type="file" id="fPhotoT" accept="image/*" capture="environment" hidden>
   <input type="file" id="fGalleryT" accept="image/*" multiple hidden>
@@ -1581,8 +1581,9 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <textarea id="tvRemarque" placeholder="Ce qui a été fait, une difficulté, une pièce manquante" style="min-height:64px"></textarea>
     <label class="lb">Photo (facultatif)</label>
     <div class="phgrid" id="tvPhotoGrid"></div>
-    <button class="btn sm wide" id="btnTvPhoto">Prendre une photo</button>
+    <button class="btn sm wide" id="btnTvPhoto">Ajouter une photo</button>
     <input type="file" id="fTvPhoto" accept="image/*" capture="environment" hidden>
+    <input type="file" id="fTvGal" accept="image/*" multiple hidden>
     <button class="btn primary wide" id="btnTvFait" style="margin-top:10px">Marquer « Fait »</button>
   </div>
   <div class="sec">
@@ -1710,8 +1711,8 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <input type="file" id="svPhoto" accept="image/*" capture="environment" hidden>
     <input type="file" id="svGalerie" accept="image/*" multiple hidden>
     <div class="row">
-      <button class="btn sm" id="btnSvPhoto">Prendre une photo</button>
-      <button class="btn sm" id="btnSvGalerie">Galerie</button>
+      <button class="btn sm" id="btnSvPhoto">Ajouter une photo</button>
+      <button class="btn sm" id="btnSvGalerie" hidden>Galerie</button>
     </div>
     <div id="svPhotos" style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px"></div>
     <div class="hint" id="svPhotosHint"></div>
@@ -2285,7 +2286,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "112";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "113";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "29/12/2026"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -4400,6 +4401,35 @@ function shrinkPhotoFile(file){
   });
 }
 
+/* une seule entree « Photo » partout : soit l'appareil, soit une photo deja prise.
+   La galerie remplit l'entree de l'appareil photo : le traitement (reduction,
+   enregistrement, miniature) reste exactement le meme. */
+let PH_CIBLE = null;
+function brancherGalerie(camId, galId){
+  const g = $(galId), c = $(camId);
+  if(!g || !c || g.__lie) return;
+  g.__lie = 1;
+  g.addEventListener("change", e => {
+    const fl = e.target.files;
+    if(fl && fl.length){
+      try{
+        const dt = new DataTransfer();
+        for(let i = 0; i < fl.length; i++) dt.items.add(fl[i]);
+        c.files = dt.files;
+        c.dispatchEvent(new Event("change", { bubbles:true }));
+      }catch(err){ toast("Photo impossible à lire."); }
+    }
+    g.value = "";
+  });
+}
+function choixPhoto(camId, galId){
+  PH_CIBLE = { cam:camId, gal:galId };
+  brancherGalerie(camId, galId);
+  const m = $("phChoix");
+  if(m) m.hidden = false;
+}
+function choixPhotoFermer(){ const m = $("phChoix"); if(m) m.hidden = true; PH_CIBLE = null; }
+
 function photoStrip(cfg){
   const grid = $(cfg.grid), cnt = $(cfg.count), hint = $(cfg.hint);
   let arr = [];
@@ -4428,6 +4458,7 @@ function photoStrip(cfg){
                     : MAX_PHOTOS + " photos maximum. Chaque photo est réduite automatiquement.")
         + (detectEnv().bad ? " Si « Prendre une photo » ouvre la galerie, la page n'est pas ouverte dans Chrome : voir Accueil → Aide et diagnostic." : "");
   }
+  const dejaVu = {};
   async function addFiles(files){
     const list = Array.prototype.slice.call(files || []);
     if(!list.length) return;
@@ -4435,6 +4466,10 @@ function photoStrip(cfg){
     if(room <= 0){ toast("Maximum " + MAX_PHOTOS + " photos."); return; }
     if(list.length > room) toast("Seulement " + room + " photo(s) ajoutée(s).");
     for(const f of list.slice(0, room)){
+      /* la meme photo choisie deux fois ne compte qu'une fois */
+      const fp = (f.name || "") + "|" + (f.size || 0) + "|" + (f.lastModified || 0);
+      if(dejaVu[fp]){ toast("Cette photo est déjà ajoutée."); continue; }
+      dejaVu[fp] = 1;
       try{
         const d = await shrinkPhotoFile(f);
         const id = await storePhoto(d);
@@ -4443,8 +4478,8 @@ function photoStrip(cfg){
     }
     if(cfg.onChange) cfg.onChange(arr);
   }
-  $(cfg.cam).onclick = () => $(cfg.inputCam).click();
-  $(cfg.gal).onclick = () => $(cfg.inputGal).click();
+  $(cfg.cam).onclick = () => choixPhoto(cfg.inputCam, cfg.inputGal);
+  if($(cfg.gal)) $(cfg.gal).hidden = true;   /* une seule entree : la feuille de choix */
   $(cfg.inputCam).addEventListener("change", e => {
     const n = (e.target.files || []).length;
     diagSavePhoto(n ? "appareil photo : " + n + " photo(s) reçue(s)" : "appareil photo : fermé sans photo");
@@ -4458,6 +4493,16 @@ function photoStrip(cfg){
   render();
   return { get: () => arr, set: v => { arr = (v || []).slice(0, MAX_PHOTOS); render(); }, render };
 }
+
+if($("phChoixCam")) $("phChoixCam").onclick = () => {
+  const t = PH_CIBLE; choixPhotoFermer();
+  if(t && $(t.cam)){ $(t.cam).value = ""; $(t.cam).click(); }
+};
+if($("phChoixGal")) $("phChoixGal").onclick = () => {
+  const t = PH_CIBLE; choixPhotoFermer();
+  if(t && $(t.gal)){ $(t.gal).value = ""; $(t.gal).click(); }
+};
+if($("phChoixNon")) $("phChoixNon").onclick = choixPhotoFermer;
 
 const stripEntry = photoStrip({
   grid:"ePhotoGrid", count:"ePhotoCount", hint:"ePhotoHint",
@@ -7099,7 +7144,7 @@ if($("btnSnSave")) $("btnSnSave").onclick = () => saveSuiviNew();
 if($("btnSuiviTout")) $("btnSuiviTout").onclick = () => { SV_FILTRE = ""; renderSuivi(); };
 if($("btnSvAddAction")) $("btnSvAddAction").onclick = () => { SV_ACTIONS.push({ t:"", prio:"Moyenne" }); renderSvActions(); };
 if($("btnSvSave")) $("btnSvSave").onclick = () => svSave();
-if($("btnSvPhoto")) $("btnSvPhoto").onclick = () => { const e = $("svPhoto"); if(e){ e.value = ""; e.click(); } };
+if($("btnSvPhoto")) $("btnSvPhoto").onclick = () => choixPhoto("svPhoto", "svGalerie");
 if($("btnSvGalerie")) $("btnSvGalerie").onclick = () => { const e = $("svGalerie"); if(e){ e.value = ""; e.click(); } };
 if($("svPhoto")) $("svPhoto").onchange = e => { if(e.target.files && e.target.files.length) svAjouterPhotos([...e.target.files]); };
 if($("svGalerie")) $("svGalerie").onchange = e => { if(e.target.files && e.target.files.length) svAjouterPhotos([...e.target.files]); };
@@ -10943,7 +10988,7 @@ if($("fTxRap")) $("fTxRap").addEventListener("change", ev => {
   const f = ev.target.files && ev.target.files[0];
   if(f) txRapEnvoyer(f);
 });
-if($("btnTvPhoto")) $("btnTvPhoto").onclick = () => { if($("fTvPhoto")) $("fTvPhoto").click(); };
+if($("btnTvPhoto")) $("btnTvPhoto").onclick = () => choixPhoto("fTvPhoto", "fTvGal");
 if($("fTvPhoto")) $("fTvPhoto").addEventListener("change", async ev => {
   const f = ev.target.files && ev.target.files[0];
   ev.target.value = "";
@@ -13169,6 +13214,7 @@ function progRenderTech(host){
       '<button class="btn sm" id="btnProgPj">PDF</button>' +
     '</div>' +
     '<input type="file" id="fProgPhoto" accept="image/*" capture="environment" hidden>' +
+    '<input type="file" id="fProgGal" accept="image/*" multiple hidden>' +
     '<input type="file" id="fProgPj" accept="application/pdf" hidden>' +
     '<div id="progDocs"></div>' +
     '<button class="btn primary wide" id="btnProgEnvoyer" style="margin-top:12px">Envoyer mon rapport au responsable</button>' +
@@ -13218,7 +13264,7 @@ function progBrancherTech(){
     const url = "https://wa.me/?text=" + encodeURIComponent(progTexteWa(e));
     try{ const w = window.open(url, "_blank"); if(!w) location.href = url; }catch(err){ location.href = url; }
   };
-  if($("btnProgPhoto")) $("btnProgPhoto").onclick = () => { const f = $("fProgPhoto"); if(f){ f.value = ""; f.click(); } };
+  if($("btnProgPhoto")) $("btnProgPhoto").onclick = () => choixPhoto("fProgPhoto", "fProgGal");
   if($("btnProgPj")) $("btnProgPj").onclick = () => { const f = $("fProgPj"); if(f){ f.value = ""; f.click(); } };
   if($("fProgPhoto")) $("fProgPhoto").onchange = ev => { if(ev.target.files && ev.target.files[0]) progDocJoindre(ev.target.files[0]); };
   if($("fProgPj")) $("fProgPj").onchange = ev => { if(ev.target.files && ev.target.files[0]) progDocJoindre(ev.target.files[0]); };
@@ -13362,6 +13408,7 @@ function progVueRender(){
   h += '<div class="sec"><div class="h">Pièces jointes</div><div id="progDocs"></div>' +
     (RESP ? '<div class="row" style="margin-top:8px"><button class="btn sm" id="btnProgVuePhoto">Photo</button><button class="btn sm" id="btnProgVuePj">PDF</button></div>' +
     '<input type="file" id="fProgVuePhoto" accept="image/*" capture="environment" hidden>' +
+    '<input type="file" id="fProgVueGal" accept="image/*" multiple hidden>' +
     '<input type="file" id="fProgVuePj" accept="application/pdf" hidden>' : '') +
     '</div>';
   host.innerHTML = h;
@@ -13391,7 +13438,7 @@ function progVueRender(){
   }
   if($("btnProgVuePdf")) $("btnProgVuePdf").onclick = () => progPdfTelecharger(e);
   if($("btnProgRetirer")) $("btnProgRetirer").onclick = () => progRetirer(e);
-  if($("btnProgVuePhoto")) $("btnProgVuePhoto").onclick = () => { const f = $("fProgVuePhoto"); if(f){ f.value = ""; f.click(); } };
+  if($("btnProgVuePhoto")) $("btnProgVuePhoto").onclick = () => choixPhoto("fProgVuePhoto", "fProgVueGal");
   if($("btnProgVuePj")) $("btnProgVuePj").onclick = () => { const f = $("fProgVuePj"); if(f){ f.value = ""; f.click(); } };
   if($("fProgVuePhoto")) $("fProgVuePhoto").onchange = ev => { if(ev.target.files && ev.target.files[0]) progDocJoindre(ev.target.files[0]); };
   if($("fProgVuePj")) $("fProgVuePj").onchange = ev => { if(ev.target.files && ev.target.files[0]) progDocJoindre(ev.target.files[0]); };
@@ -13793,5 +13840,13 @@ if($("pnDate")) $("pnDate").onchange = () => { if(PROG_NEW) PROG_NEW.date = $("p
 
 
 </script>
+<div id="phChoix" hidden style="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:flex-end">
+  <div style="background:#fff;width:100%;max-width:560px;margin:0 auto;border-radius:16px 16px 0 0;padding:16px 16px 22px">
+    <div style="font-weight:700;font-size:16px;margin-bottom:12px">Ajouter une photo</div>
+    <button class="btn primary wide" id="phChoixCam">Prendre une photo</button>
+    <button class="btn wide" id="phChoixGal" style="margin-top:8px">Choisir une photo de la galerie</button>
+    <button class="btn wide" id="phChoixNon" style="margin-top:8px">Annuler</button>
+  </div>
+</div>
 </body>
 </html>
