@@ -8,9 +8,9 @@
 <link rel="icon" type="image/png" sizes="192x192" href="./icone-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="./icone-512.png">
 <link rel="apple-touch-icon" href="./icone-192.png">
-<meta name="application-name" content="OJO Fiches">
+<meta name="application-name" content="Maintenance OJO">
 <meta name="mobile-web-app-capable" content="yes">
-<title>Fiche de poste maintenance — OJO INDUSTRIES Settat</title>
+<title>Maintenance OJO — fiches d'intervention</title>
 <style>
 :root{
   --vert:#1c1c1c; --vert2:#000000; --vert3:#eeeeee;
@@ -41,7 +41,12 @@ body{
 }
 .top .back[disabled]{opacity:.25}
 .top .blk{flex:1 1 auto; min-width:0}
-.top .site{font-size:11px; letter-spacing:1.1px; font-weight:600; opacity:.85}
+.top .site{font-size:11.5px; letter-spacing:.6px; font-weight:700; opacity:.9; display:flex; align-items:center; gap:5px}
+.top .site .gear{width:13px; height:13px; fill:currentColor; flex:0 0 auto}
+.brand{display:flex; align-items:center; gap:12px; margin:2px 0 16px}
+.brand .gear{width:42px; height:42px; flex:0 0 auto; fill:#1f4a3a}
+.brand .bn{font-size:22px; font-weight:800; letter-spacing:.2px; line-height:1.1}
+.brand .bs{font-size:11px; letter-spacing:1.1px; font-weight:600; color:var(--txt2); margin-top:3px}
 .top .ttl{font-size:16px; font-weight:700; letter-spacing:.3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 main{max-width:660px; margin:0 auto; padding:14px 12px 10px}
 .screen{display:none}
@@ -414,7 +419,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
 <header class="top">
   <button class="back" id="back" aria-label="Retour" disabled>&#8249;</button>
   <div class="blk">
-    <div class="site">OJO INDUSTRIES — SETTAT</div>
+    <div class="site"><svg class="gear" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><path d="M50 26a24 24 0 100 48 24 24 0 000-48zm0 15a9 9 0 110 18 9 9 0 010-18z"/><rect x="44" y="6" width="12" height="16" rx="1"/><rect x="44" y="78" width="12" height="16" rx="1"/><rect x="6" y="44" width="16" height="12" rx="1"/><rect x="78" y="44" width="16" height="12" rx="1"/><g transform="rotate(45 50 50)"><rect x="44" y="6" width="12" height="16" rx="1"/><rect x="44" y="78" width="12" height="16" rx="1"/><rect x="6" y="44" width="16" height="12" rx="1"/><rect x="78" y="44" width="16" height="12" rx="1"/></g></svg><span>Maintenance OJO</span></div>
     <div class="ttl" id="ttl">Fiche de poste</div>
   </div>
   <button id="respChip" hidden>Responsable</button>
@@ -1197,6 +1202,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
 <!-- ============ MODE RESPONSABLE ============ -->
 <section class="screen" id="s-code">
   <div class="sec">
+    <div class="brand"><svg class="gear" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><path d="M50 26a24 24 0 100 48 24 24 0 000-48zm0 15a9 9 0 110 18 9 9 0 010-18z"/><rect x="44" y="6" width="12" height="16" rx="1"/><rect x="44" y="78" width="12" height="16" rx="1"/><rect x="6" y="44" width="16" height="12" rx="1"/><rect x="78" y="44" width="16" height="12" rx="1"/><g transform="rotate(45 50 50)"><rect x="44" y="6" width="12" height="16" rx="1"/><rect x="44" y="78" width="12" height="16" rx="1"/><rect x="6" y="44" width="16" height="12" rx="1"/><rect x="78" y="44" width="16" height="12" rx="1"/></g></svg><div><div class="bn">Maintenance OJO</div><div class="bs">OJO INDUSTRIES — SETTAT</div></div></div>
     <div class="h" id="codeTitle">Mode responsable</div>
     <div class="hint" id="codeIntro" style="margin-bottom:14px"></div>
 
@@ -2286,7 +2292,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "118";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "119";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "29/12/2026"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -3256,6 +3262,12 @@ function wrapText(s, width, size, bold){
   return lines.length ? lines : [""];
 }
 
+const LOGO_TILE_B64 = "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";
+function pdfLogo(doc){
+  const name = "Logo";
+  if(!doc.imgs.some(i => i.name === name)){ doc.imgs.push({ name:name, w:160, h:160, data:atob(LOGO_TILE_B64) }); }
+  return name;
+}
 function PDFDoc(){
   this.pages = []; this.imgs = []; this.cur = null; this.y = 0;
 }
@@ -3434,8 +3446,10 @@ async function buildFichePDF(f){
   y = PH - PM;
   const bandH = 54;
   doc.rect(PM, y - bandH, PCW, bandH, CLR.vert);
-  doc.text("RAPPORT JOURNALIER MAINTENANCE", PM + 14, y - 22, 13.5, true, CLR.blanc);
-  doc.text("OJO INDUSTRIES Settat — service maintenance", PM + 14, y - 37, 7.6, false, CLR.vertClair);
+  const lg = pdfLogo(doc);
+  doc.image(lg, PM + 12, y - bandH + 13, 28, 28);
+  doc.text("RAPPORT JOURNALIER MAINTENANCE", PM + 48, y - 22, 13.5, true, CLR.blanc);
+  doc.text("Maintenance OJO · OJO INDUSTRIES Settat", PM + 48, y - 37, 7.6, false, CLR.vertClair);
   doc.text("N° " + f.id + "   ·   " + CODE_MAN, PM + PCW - 14, y - 22, 9.5, true, CLR.blanc, "right", 0);
   doc.text("Poste " + f.poste + ((f.mode && f.mode !== "arret") ? "  ·  " + modeTxt(f.mode) : "") +
            "   ·   " + isoToFR(f.date), PM + PCW - 14, y - 37, 7.6, false, CLR.vertClair, "right", 0);
@@ -4441,7 +4455,7 @@ function photoStrip(cfg){
       const im = document.createElement("img");
       im.src = PHOTOS[d] || d; im.alt = "photo " + (i + 1);
       w.appendChild(im);
-      if(peutToucherPhotos()){
+      if(RESP){
         const b = document.createElement("button");
         b.type = "button";
         b.innerHTML = "&#215;";
@@ -4715,7 +4729,7 @@ function ficheHTML(f){
   const tot = totalMin(f);
   p.push('<div class="doc">');
   p.push('<div class="d-head"><div>');
-  p.push('<div class="d-site">OJO INDUSTRIES — SETTAT</div>');
+  p.push('<div class="d-site">MAINTENANCE OJO — OJO INDUSTRIES SETTAT</div>');
   p.push('<div class="d-ttl">RAPPORT JOURNALIER MAINTENANCE</div>');
   p.push('</div><div class="d-meta">');
   p.push('N° <b>' + esc(f.id) + '</b> · <b>' + CODE_MAN + '</b><br>');
@@ -9074,7 +9088,7 @@ function dashPdfDoc(){
       '</tbody></table>'
     : '';
   return '<div class="doc">' +
-    '<div class="d-ttl">OJO INDUSTRIES — SETTAT</div>' +
+    '<div class="d-ttl">MAINTENANCE OJO — OJO INDUSTRIES SETTAT</div>' +
     '<div style="font-weight:700; font-size:13pt; margin-bottom:2px">TABLEAU DE BORD MAINTENANCE</div>' +
     '<div style="font-size:11pt; margin-bottom:10px">Période : ' + esc(dashPeriodeTxt(w)) + ' · ' + nFichesPdf + ' fiche(s) concernée(s)' +
       ' · édité le ' + esc(new Date().toLocaleDateString("fr-FR")) + '</div>' +
@@ -9342,7 +9356,7 @@ function bilanPdfDoc(){
   };
   const totMin = d.interv || 1;
   return '<div class="doc">' +
-    '<div class="d-ttl">OJO INDUSTRIES — SETTAT</div>' +
+    '<div class="d-ttl">MAINTENANCE OJO — OJO INDUSTRIES SETTAT</div>' +
     '<div style="font-weight:700; font-size:13pt; margin-bottom:2px">RAPPORT MENSUEL — ' + esc(d.nom.toUpperCase()) + '</div>' +
     '<div style="font-size:11pt; margin-bottom:4px">Responsable maintenance : Jamal Elbouamri · édité le ' + esc(new Date().toLocaleDateString("fr-FR")) + '</div>' +
     '<div style="font-size:9.5pt; margin-bottom:10px">Périmètre : ' +
@@ -10500,12 +10514,9 @@ let TV_DOC_DEM = "";   /* cle du document dont on demande la confirmation de ret
 /* Qui peut retirer un document : celui qui l'a joint, ou le responsable.
    Le directeur (compte de consultation) ne retire rien. */
 function peutSupprDoc(d){
+  /* le retrait d'une piece jointe est reserve au responsable : un technicien modifie, il ne supprime pas */
   if(!d || !TV) return false;
-  if(RESP) return true;
-  const auteur = String(d.par || "").toLowerCase();
-  const moi = String((MOI && MOI.nom) || "").toLowerCase();
-  const tech = String((API && API.tech) || "").toLowerCase();
-  return !!auteur && (auteur === moi || auteur === tech);
+  return !!RESP;
 }
 function docKo(cle, txt){
   return '<div class="tv-hist" style="color:#8a2b12">' + esc(txt) + '</div>';
@@ -13691,9 +13702,11 @@ function progPdfDoc(e){
   const debutPage = () => {
     doc.addPage();
     y = PH - M;
-    doc.text("OJO INDUSTRIES", M, y, 11, true, CLR.ink);
-    doc.text("SETTAT", M + W, y, 9, false, CLR.gris, "right", 0);
-    y -= 6;
+    const lg = pdfLogo(doc);
+    doc.image(lg, M, y - 4, 15, 15);
+    doc.text("Maintenance OJO", M + 19, y, 11, true, CLR.ink);
+    doc.text("OJO INDUSTRIES · SETTAT", M + W, y, 8, false, CLR.gris, "right", 0);
+    y -= 8;
     doc.line(M, y, M + W, y, CLR.ink, 1);
     y -= 18;
     doc.text("PROGRAMME DES TRAVAUX — " + progDateLongue(e.date), M, y, 13, true, CLR.ink);
@@ -13806,9 +13819,11 @@ function progRecapPdf(date){
   const debutPage = () => {
     doc.addPage();
     y = PH - M;
-    doc.text("OJO INDUSTRIES", M, y, 11, true, CLR.ink);
-    doc.text("SETTAT", M + W, y, 9, false, CLR.gris, "right", 0);
-    y -= 6;
+    const lg = pdfLogo(doc);
+    doc.image(lg, M, y - 4, 15, 15);
+    doc.text("Maintenance OJO", M + 19, y, 11, true, CLR.ink);
+    doc.text("OJO INDUSTRIES · SETTAT", M + W, y, 8, false, CLR.gris, "right", 0);
+    y -= 8;
     doc.line(M, y, M + W, y, CLR.ink, 1);
     y -= 18;
     doc.text("RÉCAPITULATIF DU PROGRAMME — " + progDateLongue(date), M, y, 13, true, CLR.ink);
