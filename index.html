@@ -2354,7 +2354,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "120";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "121";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "29/12/2026"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -13291,7 +13291,7 @@ function progRenderTech(host){
   PROG_CONT = c; PROG_ETAT = e; PROG_DATE = date;
   const k = progCompte(e);
   let h = '<div class="sec"><div class="h">' + esc(progDateLongue(date)) + ' <span>' + esc(e.poste || "Normal") + '</span></div>' +
-    '<div class="hint">' + (e.titre ? esc(e.titre) + ' · ' : '') + k.total + ' travail' + (k.total > 1 ? 'x' : '') +
+    '<div class="hint">' + (e.titre ? esc(e.titre) + ' · ' : '') + k.total + (k.total > 1 ? ' travaux' : ' travail') +
     ' · ' + k.fait + ' fait' + (k.fait > 1 ? 's' : '') + ' · ' + k.non + ' non fait' + (k.non > 1 ? 's' : '') +
     ' · ' + k.reste + ' à faire</div>' +
     '<div class="row" style="margin-top:10px">' +
@@ -13510,7 +13510,7 @@ function progVueRender(){
   const e = PROG_VUE.e, t = PROG_VUE.t;
   const k = progCompte(e);
   let h = '<div class="sec"><div class="h">' + esc(nomAff(e.tech)) + ' <span>' + esc(isoToFR(e.date)) + '</span></div>' +
-    '<div class="hint">' + k.total + ' travail' + (k.total > 1 ? 'x' : '') + ' · ' + k.fait + ' fait' + (k.fait > 1 ? 's' : '') +
+    '<div class="hint">' + k.total + (k.total > 1 ? ' travaux' : ' travail') + ' · ' + k.fait + ' fait' + (k.fait > 1 ? 's' : '') +
     ' · ' + k.non + ' non fait' + (k.non > 1 ? 's' : '') + ' · ' + k.reste + ' à faire</div>' +
     '<div class="row" style="margin-top:10px"><button class="btn sm" id="btnProgVuePdf">Sa page (PDF)</button></div>' +
     (RESP ? '<button class="btn sm wide" id="btnProgRetirer" style="margin-top:8px;color:var(--rouge)">Retirer ce programme</button>' : '') +
