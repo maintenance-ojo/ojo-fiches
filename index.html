@@ -2285,7 +2285,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "108";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "109";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "29/12/2026"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -7698,7 +7698,7 @@ async function magCharger(){
       (j.del || []).forEach(k => del[k] = 1);
       j.fiches.forEach(f => {
         if(!f || !f.id) return;
-        if(HIDE.indexOf(clePubliee(f)) >= 0) return;   /* retiree de ce poste */
+        if(HIDE.indexOf(clePubliee(f)) >= 0 || (typeof impCle === "function" && HIDE.indexOf(impCle(f)) >= 0)) return;   /* retiree de ce poste */
         parCle[clePubliee(f)] = f;
       });
     });
@@ -12238,7 +12238,7 @@ function pubFiches(){
     (o.fiches || []).forEach(f => {
       if(!f || !f.id) return;
       if(nom === moi && ici[f.id]) return;   /* deja ici en propre : ne pas compter deux fois */
-      if(HIDE.indexOf(clePubliee(f)) >= 0) return;   /* retiree de ce poste */
+      if(HIDE.indexOf(clePubliee(f)) >= 0 || (typeof impCle === "function" && HIDE.indexOf(impCle(f)) >= 0)) return;   /* retiree de ce poste */
       out.push({ f:f, src:(o.tech || nom) });
     });
   });
@@ -12682,7 +12682,12 @@ function openJournal(){
   go("journal");
   journalCharger().then(() => { if(screen === "journal") renderJournal(); });
 }
-function estCache(f){ return !!(f && f.imp && HIDE.indexOf(impCle(f)) >= 0); }
+function estCache(f){
+  if(!f || !f.imp) return false;
+  /* une fiche retiree de ce telephone doit disparaitre de toutes ses vues :
+     la cle de la copie recue et celle de la copie publiee ne s'ecrivent pas pareil */
+  return HIDE.indexOf(impCle(f)) >= 0 || HIDE.indexOf(clePubliee(f)) >= 0;
+}
 function clePubliee(f){ return (((f && f.dev) ? f.dev : "x") + "|" + ((f && f.id) ? f.id : "")); }
 function fichesVues(){ return FICHES.filter(f => !estCache(f)); }
 /* le registre : pour un responsable ou un directeur, les fiches de toute l'equipe
