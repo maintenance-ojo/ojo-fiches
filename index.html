@@ -398,6 +398,68 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
 #s-prog .hint, #s-progvue .hint, #s-prognw .hint{overflow-wrap:anywhere}
 #s-prog .card b, #s-progvue .card b{flex:1 1 auto; min-width:0}
 </style>
+<style id="habillage120">
+/* ===== Maintenance OJO - habillage v120 : vert OJO dominant, cartes blanches, filets fins ===== */
+:root{
+  --vert:#1f4a3a; --vert2:#143327; --vert3:#e7efe9;
+  --bord:#d3e0d6; --bord2:#e8f0ea;
+  --txt:#16241d; --txt2:#5b6f63; --gris:#f5f8f5;
+  --rouge:#a02a1c; --rouge2:#fbeeeb; --ocre:#9a6410;
+}
+body{font-size:16px; line-height:1.45}
+.top{
+  background:linear-gradient(180deg,#1f4a3a 0%,#1a4031 100%);
+  border-bottom:0; box-shadow:0 2px 6px rgba(20,51,39,.18);
+  padding:calc(10px + env(safe-area-inset-top)) 14px 10px;
+}
+.top .ttl{font-size:16.5px; letter-spacing:.2px}
+.top .site{opacity:.95; letter-spacing:.8px}
+.top .back{border-radius:9px; border-color:rgba(255,255,255,.3)}
+main{max-width:760px; padding:18px 14px 14px}
+.sec{margin:0 0 18px}
+.sec > .h{
+  font-size:11.5px; letter-spacing:1.3px; color:#1f4a3a;
+  border-bottom:2px solid var(--vert3); padding-bottom:8px; margin-bottom:10px;
+}
+.sec > .h span{color:#6b7f72}
+.card{
+  background:#fff; border:1px solid var(--bord); border-radius:10px; padding:14px;
+  box-shadow:0 1px 2px rgba(22,36,29,.05);
+}
+.card + .card{margin-top:10px}
+.hint{color:#5b6f63; font-size:13.5px; line-height:1.45}
+.btn{border-radius:10px; border-color:var(--bord); min-height:54px; background:#fff; font-size:16.5px}
+.btn:active{background:#eef4ef}
+.btn.primary{background:#1f4a3a; border-color:#1f4a3a; box-shadow:0 1px 3px rgba(20,51,39,.22)}
+.btn.primary:active{background:#143327}
+.btn.sm{min-height:44px}
+.sel{border-color:#1f4a3a; background:var(--vert3); box-shadow:inset 0 0 0 1px #1f4a3a}
+.mach .code{border-radius:7px; background:var(--vert3); color:#1f4a3a; border-color:#cfe0d4}
+.panne .ct{border-radius:6px}
+.panne .nw{border-radius:6px}
+label.lb{color:#1f4a3a; letter-spacing:1px; margin:16px 0 6px}
+input[type=text], input[type=date], input[type=time], textarea, select{
+  border-radius:9px; border-color:var(--bord); background:#fff; font-size:16.5px;
+}
+input:focus, textarea:focus, select:focus{
+  outline:2px solid #a9c9b5; outline-offset:0; border-color:#1f4a3a;
+}
+.dur{border-radius:9px; border-color:var(--bord); background:#fff}
+.calc{border-top:1px solid var(--bord2); padding-top:12px}
+.calc .ct{color:#1f4a3a; letter-spacing:.6px; text-transform:uppercase; font-size:11.5px}
+.ph{border-radius:8px}
+/* chiffres et cartes du tableau de bord */
+.dbig{border-radius:12px; overflow:hidden; border:1px solid var(--bord); background:#fff; box-shadow:0 1px 2px rgba(22,36,29,.05)}
+.dbig > div{border-color:var(--bord2) !important}
+.dbig .n{color:#1f4a3a; font-size:30px; letter-spacing:.2px}
+.dbig .l{color:#6b7f72; letter-spacing:1px}
+.dcard{background:#fff; border:1px solid var(--bord); border-radius:10px; padding:12px 14px; box-shadow:0 1px 2px rgba(22,36,29,.05)}
+.dcard.neuf{border-left:3px solid #c98a2e}
+.dcard .dl1{font-weight:700}
+.badge-new{border-radius:6px; letter-spacing:.8px}
+#dashEvo .dcard + .dcard{margin-top:8px}
+
+</style>
 </head>
 
 <body>
@@ -2292,7 +2354,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "119";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "120";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "29/12/2026"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
