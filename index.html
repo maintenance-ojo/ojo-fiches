@@ -2272,7 +2272,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "103";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "104";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "29/12/2026"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -6236,6 +6236,7 @@ $("btnMoiOk").onclick = async () => {
       applyMoi(id.nom, true);
       TACHES_LU = false;              /* avec un code, on relit la liste partagée */
       try{ tachesLire(); }catch(e){}
+      if(!RESP && aRole(API, "directeur") && !aRole(API, "magasin")){ renderHome(); updateRespChip(); if($("btnDash")) $("btnDash").click(); return; }
       if(!RESP && aDeuxMetiers(API) && typeof ouvrirChoixMode === "function"){ ouvrirChoixMode(); return; }
       if(API.role === "magasin" && typeof openMag === "function") openMag();
       else if(RESP) impAuto();
@@ -6729,6 +6730,7 @@ $("btnCodeOk").onclick = async () => {
           API = { url:apiUrl(), code:v, tech:id.tech, nom:id.nom, role:id.role, roles:id.roles };
           apiSave(); API_CACHE = { at:0, fichiers:null, err:"" };
           $("codeIn").value = ""; closeCode();
+          if(aRole(API, "directeur") && !aRole(API, "magasin")){ if(!MOI || !MOI.nom) applyMoi(id.nom, true); renderHome(); updateRespChip(); if($("btnDash")) $("btnDash").click(); return; }
           if(aDeuxMetiers(API) && typeof ouvrirChoixMode === "function"){ ouvrirChoixMode(); return; }
           if(aRole(API, "magasin")) openMag();
           else { setStack(["home"], "home"); toast("Ce code publie les fiches de " + (id.nom || "") + "."); }
@@ -11693,7 +11695,7 @@ async function apiAuth(code){
 async function apiFichiers(force){
   if(!force && API_CACHE.fichiers && (Date.now() - API_CACHE.at) < 20000) return API_CACHE.fichiers;
   let out = {};
-  if(API.role === "technicien" && API.tech){
+  if(!aRole(API, "directeur") && API.role === "technicien" && API.tech){
     const j = await apiFetch("/v1/fiches/" + encodeURIComponent(API.tech));
     out[API.tech + ".json"] = { tech:(j.tech || API.tech), updated:(j.updated || ""), del:(j.del || []), fiches:(j.fiches || []) };
   }else{
