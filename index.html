@@ -204,6 +204,9 @@ body.apercu main{padding-top:34px}
 .seg button{min-height:50px; padding:8px 4px; border:1px solid var(--bord); border-radius:2px; background:#fff;
   color:var(--txt); font-size:14px; font-weight:600; font-family:inherit; line-height:1.15}
 .seg button.on{background:var(--vert); border-color:var(--vert); color:#fff; font-weight:700}
+.datefr{position:relative}
+.datefr-native{position:absolute !important; left:0; bottom:0; width:1px; height:1px; opacity:0; pointer-events:none; border:0; padding:0; margin:0}
+.datefr-txt{font-variant-numeric:tabular-nums}
 .seg button:active{background:#eef2ef}
 .dur .dl{display:flex; justify-content:space-between; align-items:baseline; gap:8px}
 .dur .dl + .dl{margin-top:5px; padding-top:5px; border-top:1px solid var(--bord2)}
@@ -2282,7 +2285,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "105";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "106";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "29/12/2026"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -6345,13 +6348,16 @@ async function verifierVersion(){
     if(!r.ok) return;
     const j = await r.json();
     const v = String(j && j.v || "");
-    if(v && v !== String(APP_VER)){
-      const bar = $("updBar");
+    const vn = parseInt(v, 10), an = parseInt(String(APP_VER), 10);
+    const bar = $("updBar");
+    if(v && !isNaN(vn) && !isNaN(an) && vn > an){
       if(bar){
         bar.hidden = false;
         bar.firstChild.textContent = "La version " + v + " est disponible (vous avez la " + APP_VER + "). Touchez pour mettre à jour. ";
       }
       if($("btnUpd")) $("btnUpd").onclick = () => forcerMaj();
+    }else if(bar){
+      bar.hidden = true;          /* jamais de bandeau quand l'application est a jour */
     }
   }catch(e){}
 }
@@ -6377,7 +6383,7 @@ function initHorsLigne(){
     setInterval(() => { if(!document.hidden) reg.update().catch(() => {}); }, 60 * 60 * 1000);
   }).catch(() => { SW_OK = false; });
 }
-$("btnUpd").onclick = () => location.reload();
+$("btnUpd").onclick = () => forcerMaj();
 
 function lireSourceCache(){
   if(!("caches" in window)) return;
@@ -11035,6 +11041,69 @@ $("btnDash").onclick = async () => {
   }
 };
 
+/* ---------- dates lues et saisies en jj/mm/aaaa ----------
+   Un champ type=date s'affiche dans la langue du telephone (souvent mm/dd/yyyy).
+   On garde le champ d'origine comme source de verite : sa valeur reste AAAA-MM-JJ,
+   le stockage et les envois ne changent pas. On affiche a cote un champ en
+   jj/mm/aaaa, qui accepte aussi le format du navigateur en saisie. */
+function dateFRVersISO(t){
+  const s = String(t || "").trim();
+  if(/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/);
+  if(!m) return "";
+  const j = +m[1], mo = +m[2], a = +m[3];
+  if(j < 1 || j > 31 || mo < 1 || mo > 12) return "";
+  const d = new Date(a, mo - 1, j);
+  if(d.getFullYear() !== a || d.getMonth() !== mo - 1 || d.getDate() !== j) return "";
+  return a + "-" + pad2(mo) + "-" + pad2(j);
+}
+function franciserDate(el){
+  if(!el || el.dataset && el.dataset.frDate === "1") return;
+  try{ el.dataset.frDate = "1"; }catch(e){}
+  const box = document.createElement("div");
+  box.className = "datefr";
+  el.parentNode.insertBefore(box, el);
+  box.appendChild(el);
+  el.classList.add("datefr-native");
+  const txt = document.createElement("input");
+  txt.type = "text";
+  txt.inputMode = "numeric";
+  txt.autocomplete = "off";
+  txt.className = "datefr-txt";
+  txt.placeholder = "jj/mm/aaaa";
+  txt.setAttribute("aria-label", el.getAttribute("aria-label") || "Date");
+  const sync = () => { try{ if(document.activeElement !== txt) txt.value = el.value ? isoToFR(el.value) : ""; }catch(e){} };
+  txt.value = el.value ? isoToFR(el.value) : "";
+  const commit = () => {
+    const iso = dateFRVersISO(txt.value);
+    if(!iso){ txt.value = el.value ? isoToFR(el.value) : ""; return; }
+    txt.value = isoToFR(iso);
+    if(iso !== el.value){
+      el.value = iso;
+      try{ el.dispatchEvent(new Event("input", { bubbles:true })); }catch(e){}
+      try{ el.dispatchEvent(new Event("change", { bubbles:true })); }catch(e){}
+    }
+  };
+  txt.addEventListener("change", commit);
+  txt.addEventListener("blur", commit);
+  txt.addEventListener("click", () => { try{ if(el.showPicker) el.showPicker(); }catch(e){} });
+  el.addEventListener("change", sync);
+  el.addEventListener("input", sync);
+  box.appendChild(txt);
+  setInterval(sync, 600);
+}
+function franciserDates(root){
+  const r = root || document;
+  if(!r.querySelectorAll) return;
+  try{ r.querySelectorAll('input[type="date"]').forEach(franciserDate); }catch(e){}
+}
+try{
+  franciserDates(document);
+  new MutationObserver(muts => {
+    for(const m of muts){ for(const n of (m.addedNodes || [])){ if(n && n.nodeType === 1) franciserDates(n); } }
+  }).observe(document.body, { childList:true, subtree:true });
+}catch(e){}
+
 (async function init(){
   try{ await hydratePhotos(); }catch(e){ NO_IDB = true; }
   const draft = lsGet(K_DRAFT, null);
@@ -11057,6 +11126,10 @@ $("btnDash").onclick = async () => {
       if(!id || id.tech !== API.tech) return;
       API.roles = id.roles; API.nom = id.nom || API.nom;
       apiSave(); updateRespChip();
+      try{
+        const brouillon = !!(typeof F !== "undefined" && F && (((F.entries || []).length) || ((F.travaux || []).length)));
+        if(!RESP && aRole(API, "directeur") && !aRole(API, "magasin") && !brouillon && screen === "home" && $("btnDash")) $("btnDash").click();
+      }catch(e){}
     }).catch(() => {});
   }
   try{ supprReprise(); }catch(e){}
@@ -11073,7 +11146,14 @@ $("btnDash").onclick = async () => {
   if(!MOI || !MOI.nom){
     if(estDirecteurSeul() && apiActif()){ go("dash"); }   /* PDG / directeur : le tableau de bord d'abord */
     else openQui();
-  } else { go("home"); }
+  } else {
+    go("home");
+    /* un directeur ouvre le tableau de bord, sauf s'il a une fiche en cours ici */
+    try{
+      const brouillon = !!(typeof F !== "undefined" && F && (((F.entries || []).length) || ((F.travaux || []).length)));
+      if(!RESP && aRole(API, "directeur") && !aRole(API, "magasin") && !brouillon && $("btnDash")) $("btnDash").click();
+    }catch(e){}
+  }
   window.addEventListener("resize", () => { if(screen === "close" && F) resetSig(F.visa); });
 })();
 
