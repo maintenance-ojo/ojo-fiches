@@ -2286,7 +2286,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "117";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "118";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "29/12/2026"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -10114,6 +10114,7 @@ async function travCharger(){
       const l = travParId(t.id);
       if(!l || String(t.maj || "") >= String(l.maj || "")) travMaj(t);
     });
+    progTous().forEach(t => { const pe = progEtatDe(t); if(pe && pe.retire) progRetireNoter(t.id); });
     if(typeof updateRespChip === "function") updateRespChip();
     return true;
   }catch(e){ return false; }
@@ -13079,10 +13080,18 @@ function progPlanifier(){
   if(PROG_T) clearTimeout(PROG_T);
   PROG_T = setTimeout(() => { PROG_T = null; progSauver(); }, 700);
 }
+function progRetires(){ try{ const l = JSON.parse(localStorage.getItem("ojo.progRetires.v1") || "[]"); return Array.isArray(l) ? l : []; }catch(e){ return []; } }
+function progRetireNoter(id){ if(!id) return; const l = progRetires(); if(l.indexOf(id) < 0){ l.push(id); try{ localStorage.setItem("ojo.progRetires.v1", JSON.stringify(l)); }catch(e){} } }
+function progRetireOublier(id){ if(!id) return; try{ localStorage.setItem("ojo.progRetires.v1", JSON.stringify(progRetires().filter(x => x !== id))); }catch(e){} }
 async function progSauver(){
   if(!PROG_ETAT || !PROG_CONT) return false;
   if(!apiActif() || !API.code){ PROG_MSG = "Service non relié : rien n'a été envoyé."; progMajEtatTxt(); return false; }
   if(blocApercu()) return false;
+  if(PROG_CONT && estProg(PROG_CONT) && !(PROG_ETAT && PROG_ETAT.retire) && progRetires().indexOf(PROG_CONT.id) >= 0){
+    PROG_MSG = "Ce programme a été retiré par le responsable.";
+    progMajEtatTxt();
+    return false;
+  }
   const c = PROG_CONT, etat = PROG_ETAT;
   etat.maj = new Date().toISOString();
   etat.majBy = (MOI && MOI.nom) || "";
@@ -13196,10 +13205,13 @@ function progRenderTech(host){
     return;
   }
   let e = progEtatDe(c);
-  if(e && e.retire) e = null;
+  const retire = !!(e && e.retire);
+  if(retire) e = null;
   if(!e){
     host.innerHTML = '<div class="sec"><div class="h">Mon programme du jour</div>' +
-      '<div class="hint">Le programme du ' + esc(isoToFR(date)) + ' est arrivé sans son détail. Demandez au responsable de le publier de nouveau.</div></div>';
+      (retire
+        ? '<div class="hint">Aucun programme pour aujourd\'hui (' + esc(isoToFR(date)) + ') : le responsable l\'a retiré.</div>'
+        : '<div class="hint">Le programme du ' + esc(isoToFR(date)) + ' est arrivé sans son détail. Demandez au responsable de le publier de nouveau.</div>') + '</div>';
     return;
   }
   if(PROG_ETAT && PROG_CONT && PROG_CONT.id === c.id && PROG_ETAT.date === e.date) e = PROG_ETAT;
@@ -13412,6 +13424,7 @@ async function progRetirer(e){
   e.retireBy = (MOI && MOI.nom) || "";
   PROG_CONT = c; PROG_ETAT = e;
   const ok = await progSauver();
+  if(ok) progRetireNoter(c.id);
   toast(ok ? "Programme retiré." : "Retrait gardé sur ce téléphone : il partira au prochain réseau.");
   PROG_DATE = e.date;
   setStack(["home", "prog"], "prog");
@@ -13626,6 +13639,7 @@ async function progPublier(){
   let n = 0, ko = 0;
   for(const lot of lots){
     const id = progId(date, lot.nom);
+    progRetireOublier(id);
     const anc = progParId(id);
     const ancE = anc ? progEtatDe(anc) : null;
     const etat = ancE || progEtatVide(date, PROG_NEW.poste, lot.nom, lot.titre);
