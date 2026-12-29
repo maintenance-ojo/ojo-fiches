@@ -1511,6 +1511,16 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
     <div class="hint" id="travauxIntro"></div>
     <button class="btn primary" id="btnNewTravail" hidden style="margin-top:8px">+ Nouveau travail</button>
   </div>
+  <div class="sec" id="travRapSec" hidden>
+    <div class="h">Rapport des travaux <span id="travRapTitre"></span></div>
+    <div class="row" style="margin-bottom:6px"><input type="date" id="travRapDate" lang="fr-FR" aria-label="Date du rapport"></div>
+    <div class="seg c2" style="margin-bottom:8px">
+      <button type="button" id="travRapDet" class="on">Détaillé</button>
+      <button type="button" id="travRapLeg">Léger</button>
+    </div>
+    <div id="travRapBody"></div>
+    <div class="hint">Construit à partir du programme et des travaux de la journée : il suit les changements faits dans la journée.</div>
+  </div>
   <div class="sec" id="travauxFiltres" hidden>
     <div class="h">Filtrer</div>
     <div class="row" style="margin-bottom:6px">
@@ -2272,7 +2282,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "104";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "105";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "29/12/2026"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -6637,7 +6647,7 @@ function majRemiseVisible(){
 }
 function updateRespChip(){
   const c = $("respChip"); if(c) c.hidden = !RESP;
-  const mc = $("modeChip"); if(mc) mc.hidden = !(aDeuxMetiers(API) && !RESP);
+  const mc = $("modeChip"); if(mc) mc.hidden = !(aDeuxMetiers(API) && !RESP && aRole(API, "magasin"));
   renderNouvelles();
   const d = $("btnDash"); if(d) d.hidden = !(RESP || aRole(API, "directeur"));   /* tableau de bord : responsable et directeur */
   if($("homeLinkWarn")) $("homeLinkWarn").hidden = !(apiActif() && !API.code && !APERCU);
@@ -9929,6 +9939,12 @@ function peutMarquerTravail(t){
 }
 function travTypeTxt(t){ return TYPES_TRAV[(t || {}).type] || "Autre"; }
 function travFait(t){ return !!(t && t.etat === "fait"); }
+/* un programme du jour se lit comme un travail : il est fait quand tous ses travaux le sont */
+function travEstFait(t){
+  const p = (typeof estProg === "function" && estProg(t) && typeof progEtatDe === "function") ? progEtatDe(t) : null;
+  if(p){ const k = progCompte(p); return k.total > 0 && k.fait >= k.total; }
+  return travFait(t);
+}
 /* qui a fait le travail : celui qui a touché « Fait », plus les techniciens
    qu'il a désignés comme ayant travaillé avec lui */
 function travAvec(t){
@@ -10031,21 +10047,30 @@ async function travPousser(t){
 
 /* ---------- liste ---------- */
 function travCarte(t){
-  const fait = travFait(t);
+  const pg = (typeof estProg === "function" && estProg(t) && typeof progEtatDe === "function") ? progEtatDe(t) : null;
+  const pgK = pg ? progCompte(pg) : null;
+  const pgMach = pg ? (pg.travaux || []).map(x => String(x.machine || "").trim()).filter((x, i, a) => x && a.indexOf(x) === i) : [];
+  const fait = pg ? (pgK.total > 0 && pgK.fait >= pgK.total) : travFait(t);
   const ann = travAnnule(t);
   const b = document.createElement("button");
   b.className = "ent" + ((fait || ann) ? " tfait" : "");
   b.innerHTML =
     '<div class="l1"><span class="tm">' + esc(isoToFR(t.date || "")) + ' · ' + esc(t.poste || "—") + '</span>' +
-      '<span class="tv-etat ' + (fait ? "ok" : (ann ? "ann" : "ko")) + '">' +
-        (fait ? "FAIT" : (ann ? "ANNULÉ" : ((t.techs || []).length ? "À FAIRE" : "EN ATTENTE"))) + '</span></div>' +
-    '<div class="l2">' + esc(travTypeTxt(t)) + ' · ' + esc(t.machine || "—") + '</div>' +
+      '<span class="tv-etat ' + (fait ? "ok" : (ann ? "ann" : (pg ? "att" : "ko"))) + '">' +
+        (pg ? esc(pgK.fait + "/" + pgK.total + " FAIT")
+            : (fait ? "FAIT" : (ann ? "ANNULÉ" : ((t.techs || []).length ? "À FAIRE" : "EN ATTENTE")))) + '</span></div>' +
+    '<div class="l2">' + esc(pg ? "Programme du jour" : travTypeTxt(t)) + ' · ' + esc(pg ? (pgMach.join(" · ") || "—") : (t.machine || "—")) + '</div>' +
     '<div class="l2">' + ((t.techs || []).length ? 'Technicien(s) : ' + esc(techTxt(t.techs)) : 'Technicien(s) : à assigner') + '</div>' +
-    '<div class="l2">' + esc((t.taches || []).length + ((t.taches || []).length > 1 ? " tâches" : " tâche")) + '</div>' +
-    (fait && t.fait && t.fait.by ? '<div class="l2">' + esc(travFaitTxtSimple(t)) + '</div>' : '') +
+    (pg ? '<div class="l2">' + esc(pgK.total + (pgK.total > 1 ? " travaux" : " travail") + " · " + pgK.fait + " fait" + (pgK.fait > 1 ? "s" : "") + (pgK.reste ? " · " + pgK.reste + " à faire" : "")) + '</div>'
+        : '<div class="l2">' + esc((t.taches || []).length + ((t.taches || []).length > 1 ? " tâches" : " tâche")) + '</div>') +
+    (pg ? ((pg.majBy && pg.majBy !== pg.tech) ? '<div class="l2">Rempli par ' + esc(nomAff(pg.majBy)) + '</div>' : '')
+        : ((fait && t.fait && t.fait.by) ? '<div class="l2">' + esc(travFaitTxtSimple(t)) + '</div>' : '')) +
     (ann ? '<div class="l2">Annulé le ' + esc(atTxt(t.annuleAt || "")) + ' par ' + esc(nomAff(t.annulePar || "")) + ' · ' + esc(t.annuleMotif || "suivi annulé") + '</div>' : '') +
     (t.prog && t.prog.total ? '<div class="bad">PROGRAMME · POINT ' + esc(String(t.prog.n || "")) + ' SUR ' + esc(String(t.prog.total)) + '</div>' : '');
-  b.onclick = () => { TV = t; renderTravailVue(); go("travailvue"); };
+  b.onclick = () => {
+    if(pg){ PROG_VUE = { e:pg, t:t }; progVueRender(); go("progvue"); }
+    else { TV = t; renderTravailVue(); go("travailvue"); }
+  };
   return b;
 }
 /* ---------------- rapports et documents du niveau Travaux ----------------
@@ -10206,6 +10231,68 @@ async function txRapRetirer(d){
   }
   await txRapCharger();
 }
+/* ---------- rapport des travaux de la journee (responsable et directeur) ----------
+   Tout est construit a partir du programme du jour et des travaux deja charges :
+   rien n'est saisi a la main, donc une affectation changee dans la journee
+   apparait au rendu suivant. */
+let TRAP_MODE = "det";        /* det | leg */
+let TRAP_DATE = "";
+function travRapEtatTxt(e){ return e === "fait" ? "Fait" : (e === "nonfait" ? "Non fait" : (e === "annule" ? "Annulé" : "À faire")); }
+function travRapData(date){
+  const techs = {};
+  const slot = n => { const k = String(n || "").trim() || "—"; if(!techs[k]) techs[k] = { nom:k, items:[] }; return techs[k]; };
+  (typeof progDeDate === "function" ? progDeDate(date) : []).forEach(o => {
+    const e = o.e || {};
+    const sl = slot(e.tech);
+    (e.travaux || []).forEach(x => sl.items.push({ titre:x.titre || "", machine:x.machine || "",
+      etat:(x.etat === "fait" ? "fait" : (x.etat === "nonfait" ? "nonfait" : "attente")) }));
+  });
+  TRAVAUX.filter(t => !estProg(t) && String(t.date || "") === date).forEach(t => {
+    const titres = (t.taches || []).filter(Boolean);
+    const etat = travAnnule(t) ? "annule" : (travFait(t) ? "fait" : "attente");
+    (t.techs || []).forEach(nom => {
+      const sl = slot(nom);
+      (titres.length ? titres : ["Travail"]).forEach(x => sl.items.push({ titre:x, machine:t.machine || "", etat:etat }));
+    });
+  });
+  return Object.keys(techs).map(k => techs[k]).sort((a, b) => rangNom(a.nom) - rangNom(b.nom));
+}
+function travRapRender(){
+  const sec = $("travRapSec");
+  if(!sec) return;
+  const resp = !!(RESP || aRole(API, "directeur"));
+  sec.hidden = !resp;
+  if(!resp) return;
+  if(!TRAP_DATE) TRAP_DATE = todayISO();
+  if($("travRapDate")) $("travRapDate").value = TRAP_DATE;
+  if($("travRapTitre")) $("travRapTitre").textContent = isoToFR(TRAP_DATE);
+  if($("travRapDet")) $("travRapDet").classList.toggle("on", TRAP_MODE !== "leg");
+  if($("travRapLeg")) $("travRapLeg").classList.toggle("on", TRAP_MODE === "leg");
+  const b = $("travRapBody");
+  if(!b) return;
+  const data = travRapData(TRAP_DATE);
+  if(!data.length){ b.innerHTML = '<div class="hint">Aucun travail pour le ' + esc(isoToFR(TRAP_DATE)) + '.</div>'; return; }
+  let h = "";
+  if(TRAP_MODE === "leg"){
+    data.forEach(o => {
+      const n = o.items.length;
+      const f = o.items.filter(x => x.etat === "fait").length;
+      const titres = o.items.map(x => x.titre).filter(Boolean);
+      const court = titres.slice(0, 2).join(" · ") + (titres.length > 2 ? " (+" + (titres.length - 2) + ")" : "");
+      h += '<div class="l2" style="padding:7px 0; border-bottom:1px solid var(--bord)"><b>' + esc(nomAff(o.nom)) + '</b> — ' +
+           esc(court || "—") + ' — <b>' + esc(f + "/" + n + " fait") + '</b></div>';
+    });
+  }else{
+    data.forEach(o => {
+      h += '<div class="h" style="margin-top:10px">' + esc(nomAff(o.nom)) + '</div>';
+      o.items.forEach(x => {
+        h += '<div class="l2" style="padding:4px 0">' + esc(x.titre || "—") + (x.machine ? ' · ' + esc(x.machine) : '') +
+             ' — <b>' + esc(travRapEtatTxt(x.etat)) + '</b></div>';
+      });
+    });
+  }
+  b.innerHTML = h;
+}
 function renderTravaux(){
   const host = $("travauxList");
   if(!host) return;
@@ -10224,13 +10311,13 @@ function renderTravaux(){
       $("tvFTech").appendChild(o);
     });
   }
-  let list = (resp ? TRAVAUX.slice() : travMesTravaux()).filter(t => !estProg(t));
+  let list = (resp ? TRAVAUX.slice() : travMesTravaux()).filter(t => resp || !estProg(t));
   const fd = ($("tvFDate") || {}).value || "";
   const ft = ($("tvFTech") || {}).value || "";
   const fe = ($("tvFEtat") || {}).value || "";
   if(fd) list = list.filter(t => (t.date || "") === fd);
   if(ft) list = list.filter(t => (t.techs || []).indexOf(ft) >= 0);
-  if(fe) list = list.filter(t => (fe === "fait") === travFait(t));
+  if(fe) list = list.filter(t => (fe === "fait") === travEstFait(t));
   /* le plus proche d'abord : aujourd'hui et a venir, puis le passe */
   const auj = isoJour(new Date());
   const rang = t => (String(t.date || "") >= auj ? 0 : 1);
@@ -10253,10 +10340,11 @@ function renderTravaux(){
       host.appendChild(travCarte(t));
     });
   }
-  const nAfaire = (resp ? list : travMesTravaux()).filter(t => !travFait(t) && !travAnnule(t)).length;
+  const nAfaire = (resp ? list : travMesTravaux()).filter(t => !travEstFait(t) && !travAnnule(t)).length;
   $("travauxFoot").textContent = list.length
     ? (list.length + " travail(x) affiché(s) · " + nAfaire + " encore à faire")
     : "";
+  if(typeof travRapRender === "function") travRapRender();
 }
 
 /* ---------- un travail ---------- */
@@ -10778,6 +10866,9 @@ if($("btnHomeApercu")) $("btnHomeApercu").onclick = () => {
     if(b && !b.hidden) b.scrollIntoView({ block:"start" });
   }, 60);
 };
+if($("travRapDate")) $("travRapDate").onchange = () => { TRAP_DATE = $("travRapDate").value || todayISO(); travRapRender(); };
+if($("travRapDet")) $("travRapDet").onclick = () => { TRAP_MODE = "det"; travRapRender(); };
+if($("travRapLeg")) $("travRapLeg").onclick = () => { TRAP_MODE = "leg"; travRapRender(); };
 if($("btnTravaux")) $("btnTravaux").onclick = async () => {
   travLoad(); renderTravaux(); setStack(["home","travaux"], "travaux");
   await travCharger(); renderTravaux();
