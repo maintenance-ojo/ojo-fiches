@@ -2286,7 +2286,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "115";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "116";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "29/12/2026"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -3051,7 +3051,7 @@ function renderFiche(){
     /* le responsable peut remplir une fiche pour un autre technicien : le nom qui compte est
        celui des techniciens saisis, pas celui du téléphone qui sert à la saisie */
     (RESP ? '' : '<div class="r"><span class="k">Ce téléphone</span><span class="v">' + esc(MOI && MOI.nom ? nomCourt(MOI.nom) : "—") + '</span></div>') +
-    (F.modifs && F.modifs.length ? '<div class="d-mod">Corrigée : ' + esc(atTxt(F.modifs[F.modifs.length-1].at)) +
+    (F.modifs && F.modifs.length ? '<div class="d-mod">Modifié le ' + esc(atTxt(F.modifs[F.modifs.length-1].at)) +
       ' par ' + esc(nomAff(F.modifs[F.modifs.length-1].by)) + '</div>' : '');
   const ebh = $("btnEditFicheHead");
   if(ebh) ebh.onclick = () => openStart(true);
@@ -4372,7 +4372,7 @@ function saveEntry(){
    ============================================================ */
 const MAX_PHOTOS = 10;
 /* une photo peut être retirée tant que la fiche n'est pas envoyée ; après envoi, seul le responsable */
-function peutToucherPhotos(){ return RESP || !(F && F.envoye) || (dansFenetre(F) && estMon(F)); }
+function peutToucherPhotos(){ return RESP || !!(F && MOI && MOI.nom && estMon(F)); }   /* sa fiche : il change ses photos, meme apres envoi ; le retrait est date et garde */
 
 function shrinkPhotoFile(file){
   return new Promise((res, rej) => {
@@ -4446,7 +4446,18 @@ function photoStrip(cfg){
         b.type = "button";
         b.innerHTML = "&#215;";
         b.setAttribute("aria-label", "Retirer la photo " + (i + 1));
-        b.onclick = () => { const id = arr[i]; arr.splice(i, 1); dropPhoto(id); render(); if(cfg.onChange) cfg.onChange(arr); };
+        b.onclick = () => {
+          const id = arr[i];
+          arr.splice(i, 1);
+          /* rien ne s'efface : la photo retiree reste dans l'historique de la fiche */
+          if(F){
+            F.photosRetirees = F.photosRetirees || [];
+            if(isPhotoId(id) && F.photosRetirees.indexOf(id) < 0) F.photosRetirees.push(id);
+            logModif("photo retirée");
+          } else dropPhoto(id);
+          render();
+          if(cfg.onChange) cfg.onChange(arr);
+        };
         w.appendChild(b);
       }
       grid.appendChild(w);
@@ -5087,7 +5098,7 @@ function peutEditer(f){
   if(estDirecteur()) return false;      /* directeur : consultation seule */
   if(f.imp) return !!RESP;         /* fiche recue : seul le responsable la corrige, et la correction est signee */
   if(RESP) return true;
-  return estMon(f) && dansFenetre(f);
+  return estMon(f);   /* sa fiche, meme un autre jour : chaque changement est daté et gardé */
 }
 function markEnvoye(f){
   if(!f || f.envoye) return;
@@ -13085,6 +13096,15 @@ async function progSauver(){
   progMajEtatTxt();
   return ok;
 }
+function progMajRapEtat(){
+  const el = $("progRapEtat");
+  if(!el || typeof PROG_ETAT === "undefined" || !PROG_ETAT || !PROG_ETAT.rapport) return;
+  const r = PROG_ETAT.rapport;
+  let t = "";
+  if(r.envoye) t = "Rapport envoyé le " + atTxt(r.at) + ".";
+  if(r.modifie) t += (t ? " " : "") + "Modifié le " + atTxt(r.modifie.at) + " par " + (nomAff(r.modifie.by) || r.modifie.by || "") + ".";
+  el.textContent = t;
+}
 function progMajEtatTxt(){
   const el = $("progSave");
   if(el) el.textContent = PROG_MSG;
@@ -13227,13 +13247,14 @@ function progRenderTech(host){
     '<input type="file" id="fProgPj" accept="application/pdf" hidden>' +
     '<div id="progDocs"></div>' +
     '<button class="btn primary wide" id="btnProgEnvoyer" style="margin-top:12px">Envoyer mon rapport au responsable</button>' +
+    '<button class="btn wide" id="btnProgModifier" style="margin-top:8px" hidden>Modifier mon rapport</button>' +
     '<div class="hint" id="progRapEtat"></div>' +
     '<div class="hint" id="progSave"></div>' +
   '</div>';
   host.innerHTML = h;
   progBrancherTech();
   progRenderDocs();
-  if(e.rapport && e.rapport.envoye && $("progRapEtat")) $("progRapEtat").textContent = "Rapport envoyé le " + atTxt(e.rapport.at) + ".";
+  progMajRapEtat();
   PROG_MSG = "";
 }
 function progBrancherTech(){
@@ -13267,7 +13288,33 @@ function progBrancherTech(){
   Array.from(host.querySelectorAll("textarea[data-rem]")).forEach(t => {
     t.oninput = () => { e.travaux[+t.dataset.rem].remarque = t.value; progPlanifier(); };
   });
-  if($("progRap")) $("progRap").oninput = () => { e.rapport = e.rapport || {}; e.rapport.texte = $("progRap").value; progPlanifier(); };
+  if($("progRap")) $("progRap").oninput = () => {
+    e.rapport = e.rapport || {};
+    const avant = String(e.rapport.texte || "");
+    const apres = $("progRap").value;
+    if(avant === apres) return;
+    /* on garde la version precedente, datee et signee : rien ne s'efface */
+    if(avant.trim()){
+      e.rapport.hist = e.rapport.hist || [];
+      const der = e.rapport.hist[e.rapport.hist.length - 1];
+      if(!der || der.texte !== avant){
+        e.rapport.hist.push({ texte:avant, at:new Date().toISOString(), by:(MOI && MOI.nom) || "" });
+      }
+    }
+    e.rapport.modifie = { at:new Date().toISOString(), by:(MOI && MOI.nom) || "" };
+    e.rapport.texte = apres;
+    progPlanifier();
+    progMajRapEtat();
+  };
+  if($("btnProgModifier")){
+    const r0 = (PROG_ETAT && PROG_ETAT.rapport) || {};
+    $("btnProgModifier").hidden = !r0.envoye;
+    $("btnProgModifier").onclick = () => {
+      const t = $("progRap");
+      if(t){ t.focus(); t.scrollIntoView({ block:"center" }); }
+      toast("Corrigez votre rapport : la modification sera datée et gardée.");
+    };
+  }
   if($("btnProgPdf")) $("btnProgPdf").onclick = () => progPdfTelecharger(e);
   if($("btnProgWa")) $("btnProgWa").onclick = () => {
     const url = "https://wa.me/?text=" + encodeURIComponent(progTexteWa(e));
@@ -13413,6 +13460,8 @@ function progVueRender(){
   h += '<div class="sec"><div class="h">Rapport du technicien</div>' +
     ((e.rapport && e.rapport.texte) ? '<div class="card">' + esc(e.rapport.texte).replace(/\n/g, "<br>") + '</div>' : '<div class="hint">Pas encore de rapport.</div>') +
     ((e.rapport && e.rapport.envoye) ? '<div class="hint">Envoyé le ' + esc(atTxt(e.rapport.at)) + '.</div>' : '') +
+    ((e.rapport && e.rapport.modifie) ? '<div class="d-mod">Modifié le ' + esc(atTxt(e.rapport.modifie.at)) + ' par ' + esc(nomAff(e.rapport.modifie.by) || e.rapport.modifie.by || "") + '</div>' : '') +
+    ((((e.rapport && e.rapport.hist) || []).length) ? '<div class="hint"><b>Version(s) précédente(s) gardée(s) :</b><br>' + (e.rapport.hist || []).map(x => esc(atTxt(x.at)) + ' — ' + esc(nomAff(x.by) || x.by || '') + '<br><span style="white-space:pre-wrap">' + esc(x.texte) + '</span>').join('<br><br>') + '</div>' : '') +
     '</div>';
   h += '<div class="sec"><div class="h">Pièces jointes</div><div id="progDocs"></div>' +
     (RESP ? '<div class="row" style="margin-top:8px"><button class="btn sm" id="btnProgVuePhoto">Photo</button><button class="btn sm" id="btnProgVuePj">PDF</button></div>' +
