@@ -2285,7 +2285,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "107";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "108";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "29/12/2026"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -5201,7 +5201,7 @@ function renderTechSel(){
   if(!RESP){ FILTRE_TECH = ""; box.hidden = true; return; }
   box.hidden = false;
   const par = {};
-  fichesVues().forEach(f => { const k = techProprietaire(f); par[k] = (par[k] || 0) + 1; });
+  fichesRegistre().forEach(f => { const k = techProprietaire(f); par[k] = (par[k] || 0) + 1; });
   if(FILTRE_TECH && par[FILTRE_TECH] === undefined) FILTRE_TECH = "";
   host.innerHTML = "";
   const mk = (label, val, n) => {
@@ -5212,7 +5212,7 @@ function renderTechSel(){
     b.onclick = () => { FILTRE_TECH = val; renderList(); };
     host.appendChild(b);
   };
-  mk("Tous", "", fichesVues().length);
+  mk("Tous", "", fichesRegistre().length);
   Object.keys(par).sort().forEach(k => mk(nomCourt(k), k, par[k]));
   if($("techSelFoot")) $("techSelFoot").textContent = Object.keys(par).length > 1
     ? "Ce que chaque technicien a enregistré sur son téléphone. Lecture seule : une fiche se corrige sur son téléphone."
@@ -5222,12 +5222,16 @@ function renderList(){
   const host = $("recList");
   host.innerHTML = "";
   renderTechSel();
-  const VUES = fichesVues();
+  const equipe = !!(RESP || aRole(API, "directeur"));
+  const VUES = fichesRegistre();
   const liste = FILTRE_TECH ? VUES.filter(f => techProprietaire(f) === FILTRE_TECH) : VUES;
+  if($("listCount") && $("listCount").parentNode && $("listCount").parentNode.firstChild){
+    $("listCount").parentNode.firstChild.nodeValue = equipe ? "Fiches de l'équipe " : "Fiches terminées ";
+  }
   $("listCount").textContent = liste.length + (liste.length > 1 ? " fiches" : " fiche");
   if(!liste.length){
     host.innerHTML = '<div class="empty">' + (FILTRE_TECH
-      ? "Aucune fiche pour ce technicien." : "Aucune fiche terminée pour le moment.") +
+      ? "Aucune fiche pour ce technicien." : (equipe ? "Aucune fiche pour le moment." : "Aucune fiche terminée pour le moment.")) +
       (RESP && !FILTRE_TECH ? '<br>Sur cet appareil, touchez « Charger les fiches des autres téléphones ».' : '') + '</div>';
   } else {
     liste.slice().reverse().forEach(f => {
@@ -5249,6 +5253,7 @@ function renderList(){
       const bTxt = document.createElement("button"); bTxt.textContent = "Texte";
       bTxt.onclick = () => { lastSaved = f; copyText(ficheText(f)); };
       const bDel = document.createElement("button"); bDel.className = "del"; bDel.textContent = "Suppr.";
+      if(!FICHES.some(x => x && x.id === f.id)) bDel.style.display = "none";   /* fiche d'un autre telephone : on ne la supprime pas ici */
       bDel.onclick = () => {
         if(!confirm("Supprimer définitivement la fiche " + f.id + " ?\nEnvoyez-la d'abord au responsable.\nLa suppression reste notée dans le journal.")) return;
         supprLog(f, "supprimée");
@@ -5467,7 +5472,7 @@ function validationsLignes(EXP){
 function exportXlsx(){
   /* classeur d'archive : toutes les fiches, meme celles retirées de la liste du poste.
      Rien n'est jamais effacé : le classeur repart de l'historique complet à chaque export. */
-  const EXP = FICHES.slice();
+  const EXP = fichesExport();
   if(!EXP.length){ toast("Aucune fiche à exporter."); return; }
   const comp = exportLignes(EXP);
   const pdr = pdrLignesExport(EXP);
@@ -5523,7 +5528,7 @@ function exportLignes(EXP){
   return { head: head, rows: rows };
 }
 function exportCsv(){
-  const EXP = fichesVues();
+  const EXP = fichesRegistre();
   if(!EXP.length){ toast("Aucune fiche à exporter."); return; }
   const L = exportLignes(EXP);
   const rows = [L.head.map(csvCell).join(";")].concat(L.rows.map(r => r.map(csvCell).join(";")));
@@ -12680,6 +12685,36 @@ function openJournal(){
 function estCache(f){ return !!(f && f.imp && HIDE.indexOf(impCle(f)) >= 0); }
 function clePubliee(f){ return (((f && f.dev) ? f.dev : "x") + "|" + ((f && f.id) ? f.id : "")); }
 function fichesVues(){ return FICHES.filter(f => !estCache(f)); }
+/* le registre : pour un responsable ou un directeur, les fiches de toute l'equipe
+   telles que le service les publie ; pour un technicien, celles de ce telephone. */
+function fichesRegistre(){
+  const vues = fichesVues();
+  if(!(RESP || aRole(API, "directeur"))) return vues;
+  const vus = {};
+  const out = [];
+  vues.forEach(f => { if(f && f.id && !vus[f.id]){ vus[f.id] = 1; out.push(f); } });
+  (typeof pubFiches === "function" ? pubFiches() : []).forEach(o => {
+    const f = o && o.f;
+    if(!f || !f.id || vus[f.id]) return;
+    vus[f.id] = 1;
+    out.push(f);
+  });
+  out.sort((x, y) => (String(x.date || "") + String(x.poste || "")).localeCompare(String(y.date || "") + String(y.poste || "")));
+  return out;
+}
+function fichesExport(){
+  if(!(RESP || aRole(API, "directeur"))) return FICHES.slice();
+  const vus = {};
+  const out = [];
+  FICHES.forEach(f => { if(f && f.id && !vus[f.id]){ vus[f.id] = 1; out.push(f); } });
+  (typeof pubFiches === "function" ? pubFiches() : []).forEach(o => {
+    const f = o && o.f;
+    if(!f || !f.id || vus[f.id]) return;
+    vus[f.id] = 1;
+    out.push(f);
+  });
+  return out;
+}
 function cacherFiche(f){
   if(!f || !f.imp) return;
   const k = impCle(f);
