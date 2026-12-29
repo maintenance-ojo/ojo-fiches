@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="./icone-192.png">
 <meta name="application-name" content="OJO Fiches">
 <meta name="mobile-web-app-capable" content="yes">
-<title>Fiche de poste maintenance — OJO Industriel Settat</title>
+<title>Fiche de poste maintenance — OJO INDUSTRIES Settat</title>
 <style>
 :root{
   --vert:#0f4d33; --vert2:#14603f; --vert3:#e9efe9;
@@ -385,6 +385,10 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
   #printRoot table.d-tab tr{break-inside:avoid}
   #printRoot .d-sign{margin-top:8px}
 }
+/* programme du jour : rien ne depasse sur un telephone */
+#s-prog .card, #s-progvue .card, #s-prognw .card{overflow-wrap:anywhere}
+#s-prog .hint, #s-progvue .hint, #s-prognw .hint{overflow-wrap:anywhere}
+#s-prog .card b, #s-progvue .card b{flex:1 1 auto; min-width:0}
 </style>
 </head>
 
@@ -407,7 +411,7 @@ table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
 <header class="top">
   <button class="back" id="back" aria-label="Retour" disabled>&#8249;</button>
   <div class="blk">
-    <div class="site">OJO INDUSTRIEL — SETTAT</div>
+    <div class="site">OJO INDUSTRIES — SETTAT</div>
     <div class="ttl" id="ttl">Fiche de poste</div>
   </div>
   <button id="respChip" hidden>Responsable</button>
@@ -2268,7 +2272,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "100";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "101";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "29/12/2026"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -3398,7 +3402,7 @@ async function buildFichePDF(f){
   const bandH = 54;
   doc.rect(PM, y - bandH, PCW, bandH, CLR.vert);
   doc.text("RAPPORT JOURNALIER MAINTENANCE", PM + 14, y - 22, 13.5, true, CLR.blanc);
-  doc.text("OJO Industriel Settat — service maintenance", PM + 14, y - 37, 7.6, false, CLR.vertClair);
+  doc.text("OJO INDUSTRIES Settat — service maintenance", PM + 14, y - 37, 7.6, false, CLR.vertClair);
   doc.text("N° " + f.id + "   ·   " + CODE_MAN, PM + PCW - 14, y - 22, 9.5, true, CLR.blanc, "right", 0);
   doc.text("Poste " + f.poste + ((f.mode && f.mode !== "arret") ? "  ·  " + modeTxt(f.mode) : "") +
            "   ·   " + isoToFR(f.date), PM + PCW - 14, y - 37, 7.6, false, CLR.vertClair, "right", 0);
@@ -3818,7 +3822,7 @@ async function buildFichePDF(f){
   }
 
   /* --- pied de page --- */
-  const footG = "OJO Industriel Settat  ·  " + f.id + "  ·  " + CODE_MAN;
+  const footG = "OJO INDUSTRIES Settat  ·  " + f.id + "  ·  " + CODE_MAN;
   const footD = "établie le " + isoToFR((f.cree || "").slice(0, 10)) + " à " + (f.cree || "").slice(11, 16) +
     "  —  enregistrée sur le téléphone et envoyée au service OJO  ·  page ";
   doc.pages.forEach((p, i) => {
@@ -4621,7 +4625,7 @@ function ficheHTML(f){
   const tot = totalMin(f);
   p.push('<div class="doc">');
   p.push('<div class="d-head"><div>');
-  p.push('<div class="d-site">OJO INDUSTRIEL — SETTAT</div>');
+  p.push('<div class="d-site">OJO INDUSTRIES — SETTAT</div>');
   p.push('<div class="d-ttl">RAPPORT JOURNALIER MAINTENANCE</div>');
   p.push('</div><div class="d-meta">');
   p.push('N° <b>' + esc(f.id) + '</b> · <b>' + CODE_MAN + '</b><br>');
@@ -8968,7 +8972,7 @@ function dashPdfDoc(){
       '</tbody></table>'
     : '';
   return '<div class="doc">' +
-    '<div class="d-ttl">OJO INDUSTRIEL — SETTAT</div>' +
+    '<div class="d-ttl">OJO INDUSTRIES — SETTAT</div>' +
     '<div style="font-weight:700; font-size:13pt; margin-bottom:2px">TABLEAU DE BORD MAINTENANCE</div>' +
     '<div style="font-size:11pt; margin-bottom:10px">Période : ' + esc(dashPeriodeTxt(w)) + ' · ' + nFichesPdf + ' fiche(s) concernée(s)' +
       ' · édité le ' + esc(new Date().toLocaleDateString("fr-FR")) + '</div>' +
@@ -9236,7 +9240,7 @@ function bilanPdfDoc(){
   };
   const totMin = d.interv || 1;
   return '<div class="doc">' +
-    '<div class="d-ttl">OJO INDUSTRIEL — SETTAT</div>' +
+    '<div class="d-ttl">OJO INDUSTRIES — SETTAT</div>' +
     '<div style="font-weight:700; font-size:13pt; margin-bottom:2px">RAPPORT MENSUEL — ' + esc(d.nom.toUpperCase()) + '</div>' +
     '<div style="font-size:11pt; margin-bottom:4px">Responsable maintenance : Jamal Elbouamri · édité le ' + esc(new Date().toLocaleDateString("fr-FR")) + '</div>' +
     '<div style="font-size:9.5pt; margin-bottom:10px">Périmètre : ' +
@@ -12717,7 +12721,7 @@ function progEtatVide(date, poste, tech, titre){
 }
 function progDeDate(date){
   return progTous().map(t => ({ t:t, e:progEtatDe(t) }))
-    .filter(x => x.e && x.e.date === date)
+    .filter(x => x.e && x.e.date === date && !x.e.retire)
     .sort((a, b) => rangNom(a.e.tech) - rangNom(b.e.tech));
 }
 function progMien(date){
@@ -12858,6 +12862,7 @@ function progRenderTech(host){
     return;
   }
   let e = progEtatDe(c);
+  if(e && e.retire) e = null;
   if(!e){
     host.innerHTML = '<div class="sec"><div class="h">Mon programme du jour</div>' +
       '<div class="hint">Le programme du ' + esc(isoToFR(date)) + ' est arrivé sans son détail. Demandez au responsable de le publier de nouveau.</div></div>';
@@ -13032,6 +13037,22 @@ function progRenderResp(host){
   if($("btnProgRecapPdf")) $("btnProgRecapPdf").onclick = () => progRecapPdf(date);
   if($("btnProgRecapXls")) $("btnProgRecapXls").onclick = () => progRecapXlsx(date);
 }
+async function progRetirer(e){
+  if(!RESP || !e) return;
+  if(!confirm("Retirer le programme de " + nomAff(e.tech) + " du " + isoToFR(e.date) + " ?\n\nIl disparaît de la liste des techniciens et de son téléphone. Le détail reste gardé dans le service.")) return;
+  const c = progParId(progId(e.date, e.tech));
+  if(!c){ toast("Programme introuvable."); return; }
+  e.retire = true;
+  e.retireAt = new Date().toISOString();
+  e.retireBy = (MOI && MOI.nom) || "";
+  PROG_CONT = c; PROG_ETAT = e;
+  const ok = await progSauver();
+  toast(ok ? "Programme retiré." : "Retrait gardé sur ce téléphone : il partira au prochain réseau.");
+  PROG_DATE = e.date;
+  setStack(["home", "prog"], "prog");
+  progRender();
+  progAccueilTxt();
+}
 function progVueRender(){
   const host = $("progVueBody");
   if(!host || !PROG_VUE) return;
@@ -13040,7 +13061,9 @@ function progVueRender(){
   let h = '<div class="sec"><div class="h">' + esc(nomAff(e.tech)) + ' <span>' + esc(isoToFR(e.date)) + '</span></div>' +
     '<div class="hint">' + k.total + ' travail' + (k.total > 1 ? 'x' : '') + ' · ' + k.fait + ' fait' + (k.fait > 1 ? 's' : '') +
     ' · ' + k.non + ' non fait' + (k.non > 1 ? 's' : '') + ' · ' + k.reste + ' à faire</div>' +
-    '<div class="row" style="margin-top:10px"><button class="btn sm" id="btnProgVuePdf">Sa page (PDF)</button></div></div>';
+    '<div class="row" style="margin-top:10px"><button class="btn sm" id="btnProgVuePdf">Sa page (PDF)</button></div>' +
+    (RESP ? '<button class="btn sm wide" id="btnProgRetirer" style="margin-top:8px;color:var(--rouge)">Retirer ce programme</button>' : '') +
+    '</div>';
   h += '<div class="sec"><div class="h">Les travaux</div>';
   (e.travaux || []).forEach((x, i) => {
     h += '<div class="card" style="margin-bottom:8px">' +
@@ -13067,6 +13090,7 @@ function progVueRender(){
   PROG_CONT = t; PROG_DOCS = [];
   progDocsCharger(t.id);
   if($("btnProgVuePdf")) $("btnProgVuePdf").onclick = () => progPdfTelecharger(e);
+  if($("btnProgRetirer")) $("btnProgRetirer").onclick = () => progRetirer(e);
   if($("btnProgVuePhoto")) $("btnProgVuePhoto").onclick = () => { const f = $("fProgVuePhoto"); if(f){ f.value = ""; f.click(); } };
   if($("btnProgVuePj")) $("btnProgVuePj").onclick = () => { const f = $("fProgVuePj"); if(f){ f.value = ""; f.click(); } };
   if($("fProgVuePhoto")) $("fProgVuePhoto").onchange = ev => { if(ev.target.files && ev.target.files[0]) progDocJoindre(ev.target.files[0]); };
@@ -13212,6 +13236,7 @@ async function progPublier(){
         fin:(meme ? (vieux.fin || "") : ""), remarque:(meme ? (vieux.remarque || "") : "") };
     });
     etat.rapport = etat.rapport || { texte:"", at:"", envoye:false };
+    etat.retire = false;
     etat.publie = { at:new Date().toISOString(), by:(MOI && MOI.nom) || "" };
     const t = anc || { id:id, type:"autre", machine:"Programme du jour",
       taches:["Programme du " + isoToFR(date) + " — " + lot.nom], date:date, poste:PROG_NEW.poste || "Normal",
