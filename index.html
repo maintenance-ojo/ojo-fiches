@@ -2285,7 +2285,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "111";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "112";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "29/12/2026"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -2551,6 +2551,7 @@ function go(s, push){
   /* pas de nom sur ce telephone : rien d'autre ne s'ouvre.
      En mode service, c'est le code personnel qui donne le nom : on ouvre l'ecran du code. */
   const consultation = estDirecteurSeul() && (s === "dash" || s === "rap" || s === "jour" || s === "preview" || s === "aide" || s === "prog" || s === "progvue");
+  if(lectureSeule() && (s === "fiche" || s === "entry" || s === "travail" || s === "close" || s === "sig" || s === "mag" || s === "travailLibre")) s = "dash";
   if((!MOI || !MOI.nom) && !consultation) s = apiActif() ? "moi" : "qui";
   if(s === "dash" && !RESP && !aRole(API, "directeur")) return;   /* tableau de bord : responsable et directeur */
   if(s === "rap" && !RESP && !aRole(API, "directeur")) return;     /* rapports : responsable et directeur */
@@ -2908,6 +2909,7 @@ function majStartWarn(){
 }
 if($("btnStartReprendre")) $("btnStartReprendre").onclick = () => { renderFiche(); setStack(["home","fiche"], "fiche"); };
 $("btnStart").onclick = () => {
+  if(refusLecture()) return;
   const date = $("fDate").value || todayISO();
   const techs = pickFiche.get();
   if(!selPoste){ toast("Choisissez le poste."); return; }
@@ -4312,6 +4314,7 @@ function parBaremeRender(){
 }
 function saveEntry(){
   if(blocApercu()) return;
+  if(refusLecture()) return;
   syncCur();
   if(PDR.some(p => p.qte === "" || p.qte == null)){
     QTE_ERR = true; renderPdr();
@@ -4576,6 +4579,7 @@ function entryDiff(o, n, i){
 }
 function validateFiche(){
   if(!F) return;
+  if(refusLecture()) return;
   if(!F.visa && !confirm("Pas de visa (signature). Valider la fiche quand même ?")) return;
   F.visa = F.visa || null;
   const k = FICHES.findIndex(x => x.id === F.id);
@@ -5042,6 +5046,7 @@ function peutEditer(f){
 }
 function markEnvoye(f){
   if(!f || f.envoye) return;
+  if(lectureSeule()) return;
   f.envoye = new Date().toISOString();
   f.envoyePar = quiTxt();
   const k = FICHES.findIndex(x => x.id === f.id);
@@ -6089,6 +6094,7 @@ function mSelTravail(){
 }
 function saveTravail(){
   if(!F) return;
+  if(refusLecture()) return;
   let LIBRE = false;
   if(TLIBRE){
     const m = $("tLibreMach") ? String($("tLibreMach").value || "").trim() : "";
@@ -10035,7 +10041,7 @@ function travLoad(){
 function travTrier(){
   TRAVAUX.sort((a, b) => (String(a.date || "") + String(a.poste || "")).localeCompare(String(b.date || "") + String(b.poste || "")));
 }
-function travSave(){ lsSet(K_TRAV, TRAVAUX); }
+function travSave(){ if(lectureSeule()) return; lsSet(K_TRAV, TRAVAUX); }
 function travMaj(t){
   const i = TRAVAUX.findIndex(x => x.id === t.id);
   if(i >= 0) TRAVAUX[i] = t; else TRAVAUX.push(t);
@@ -11855,6 +11861,15 @@ function estDirecteurSeul(o){
   const a = o || API;
   return aRole(a, "directeur") && !aRole(a, "technicien") && !aRole(a, "magasin") && !aRole(a, "responsable");
 }
+/* compte de consultation pure (directeur sans metier de terrain) : il ne remplit pas,
+   ne corrige pas, ne valide pas, n'envoie pas et n'efface rien, meme sur un telephone
+   apparie a un technicien. Un directeur qui est aussi technicien (Anas) n'est pas vise. */
+function lectureSeule(){ return (typeof estDirecteurSeul === "function") && estDirecteurSeul(); }
+function refusLecture(){
+  if(!lectureSeule()) return false;
+  toast("Compte de consultation : lecture seule. Rien n'a été enregistré.");
+  return true;
+}
 let API = Object.assign({}, API_VIDE, lsGet(K_API, null) || {});
 let API_CACHE = { at:0, fichiers:null, err:"" };
 function apiUrl(){ return String(API.url || API_URL_DEFAUT || "").replace(/\/+$/, ""); }
@@ -12745,6 +12760,7 @@ function fichesExport(){
   return fichesRegistre();
 }
 function cacherFiche(f){
+  if(refusLecture()) return;
   if(!f || !f.imp) return;
   const k = impCle(f);
   if(HIDE.indexOf(k) < 0){ HIDE.push(k); lsSet(K_HIDE, HIDE); }
@@ -12753,6 +12769,7 @@ function cacherFiche(f){
   renderList();
 }
 function remettreFiche(k){
+  if(refusLecture()) return;
   HIDE = HIDE.filter(x => x !== k);
   lsSet(K_HIDE, HIDE);
   supprRemis(k);
