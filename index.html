@@ -557,6 +557,8 @@ input:focus, textarea:focus, select:focus{
     <div class="h">Envoi au responsable</div>
     <div class="hint" id="homePubEtat" style="margin-bottom:8px">—</div>
     <button class="btn sm" id="btnHomePub" hidden>Envoyer mes fiches maintenant</button>
+    <button class="btn sm" id="btnRecupFiches" style="margin-top:8px" hidden>Récupérer mes fiches</button>
+    <div class="hint" id="recupFoot" hidden></div>
   </div>
 
   <div class="sec">
@@ -2364,8 +2366,8 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "122";          /* affichee en pied d'accueil, a changer a chaque version */
-const APP_DATE = "29/12/2026"; /* date de la version, a changer a chaque version */
+const APP_VER = "123";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_DATE = "30/12/2026"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -5088,7 +5090,9 @@ function renderPreview(f, from){
         ? " <b style=\"color:#a12b2b\">Attention : cette fiche est arrivée dans le fichier du téléphone de " +
           esc(nomProprietaire) + ", qui n'est pas le technicien écrit sur la fiche.</b>"
         : "";
-      $("previewImp").innerHTML = (proprietaire
+      $("previewImp").innerHTML = f.recup
+        ? ("Fiche <b>récupérée du service</b> : elle est ici en lecture seule. Elle se corrige sur le téléphone qui l'a enregistrée, ou par le responsable maintenance." + (np ? " <b>" + np + " photo(s)</b> récupérées avec elle." : ""))
+        : (proprietaire
           ? "Fiche reçue du téléphone de <b>" + esc(nomProprietaire) + "</b>."
           : "Fiche reçue d'un téléphone technicien.") +
         " Technicien écrit sur la fiche : <b>" + esc(declare || "non précisé") + "</b>." +
@@ -5405,7 +5409,7 @@ function renderList(){
         '<div class="l2">' + esc(techTxt(fTechs(f))) + ' · ' + f.entries.length + ' arrêt(s) · ' + esc(f.id) + ' · ' + CODE_MAN +
         (f.modifs && f.modifs.length ? '<span class="mod">corrigée</span>' : '') +
         (f.envoye ? '<span class="mod">envoyée</span>' : '') +
-        (f.imp ? '<span class="mod">reçue</span>' : '') +
+        (f.recup ? '<span class="mod">récupérée</span>' : (f.imp ? '<span class="mod">reçue</span>' : '')) +
         (f.pour ? '<span class="mod">pour ' + esc(nomCourt(f.pour)) + '</span>' : '') +
         (ficheDoublon(f) ? '<span class="mod dup">doublon</span>' : '') + '</div>';
       const bar = document.createElement("div");
@@ -12229,6 +12233,7 @@ function pubAfficher(){
   pubAfficherLien();
   if($("homePubEtat")) $("homePubEtat").textContent = pubEtatCourt();
   if($("btnHomePub")) $("btnHomePub").hidden = !pubPret();
+  if($("btnRecupFiches")) $("btnRecupFiches").hidden = !(apiActif() && !!API.code);
   if(!$("pubEtat")) return;
   $("pubEtat").textContent = "Fiches publiées : " + pubEtatTxt();
   const t = pubPret();
@@ -13104,6 +13109,102 @@ function impAuto(){
   impSync(true);
 }
 if($("btnImpLoad")) $("btnImpLoad").onclick = () => impSync(false);
+
+/* ============================================================
+   RECUPERER MES FICHES (v123)
+   Un telephone neuf ou repare repart avec une liste vide : les fiches
+   d'un technicien ne vivent que sur son telephone, l'envoi ne fait que
+   pousser vers le service. Ce bouton relit au service les fiches qui
+   portent son nom et les remet dans la liste du telephone.
+   Lecture seule : rien n'est envoye, rien n'est efface, ni ici ni au
+   service. Une fiche deja presente (meme numero) n'est jamais touchee.
+   ============================================================ */
+let RECUP_BUSY = false;
+function recupPresente(o){
+  const num = String((o && o.id) || "");
+  if(!num) return true;
+  const dev = String((o && o.dev) || "");
+  return FICHES.some(f => {
+    if(String(f.id || "") === num) return true;                       /* meme numero : on saute */
+    const kf = ((f.imp ? (f.impDev || "") : (f.dev || "")) + "|" + (f.id || ""));
+    return kf === (dev + "|" + num);                                  /* meme ligne de telephone */
+  });
+}
+async function recupPhotosDe(o){
+  const cle = String((o && o.dev) || "") + "|" + String((o && o.id) || "");
+  let n = 0;
+  try{
+    const r = await apiFetch("/v1/photos/" + encodeURIComponent(cle));
+    for(const p of ((r && r.photos) || [])){
+      if(!p || !p.id) continue;
+      if(!PHOTOS[p.id]){
+        const d = photoDataUrl(p);
+        PHOTOS[p.id] = d;
+        try{ await idbPut(p.id, d); }catch(e){}
+      }
+      n++;
+    }
+  }catch(e){ /* pas de photo au service, ou lecture refusee : la fiche reste lisible sans */ }
+  return n;
+}
+async function recupMesFiches(){
+  if(RECUP_BUSY) return null;
+  if(!apiActif() || !API.code){
+    toast("Entrez d'abord votre code personnel.");
+    try{ openMoi("home"); }catch(e){}
+    return null;
+  }
+  const tech = String(API.tech || "");
+  if(!tech){ toast("Ce téléphone n'a pas encore de nom : entrez votre code personnel."); return null; }
+  RECUP_BUSY = true;
+  const b = $("btnRecupFiches"), txt = b ? b.textContent : "";
+  if(b){ b.disabled = true; b.textContent = "Récupération..."; }
+  const foot = $("recupFoot");
+  if(foot){ foot.hidden = false; foot.textContent = "Lecture des fiches de " + (API.nom || tech) + " au service…"; }
+  let ajout = 0, deja = 0, nph = 0;
+  try{
+    const j = await apiFetch("/v1/fiches/" + encodeURIComponent(tech));
+    const liste = ((j && j.fiches) || []).slice();
+    liste.sort((a, c) => String(a.date || "").localeCompare(String(c.date || "")) ||
+                         String(a.id || "").localeCompare(String(c.id || "")));
+    for(const o of liste){
+      if(!o || !o.id) continue;
+      if(recupPresente(o)){ deja++; continue; }
+      const f = impFiche(o, tech);
+      f.recup = true;                              /* reprise du service, pas saisie sur ce telephone */
+      f.techs = (Array.isArray(o.techs) && o.techs.length) ? o.techs.slice() : [tech];
+      /* les numeros de photos publies, remis sur les bonnes lignes */
+      const phE = (o.entries || []).map(e => ((e.ph || []).filter(isPhotoId)));
+      const phT = (o.travaux || []).map(t => ((t.ph || []).filter(isPhotoId)));
+      f.entries.forEach((e, i) => { if(phE[i] && phE[i].length) e.photos = phE[i].slice(); });
+      f.travaux.forEach((t, i) => { if(phT[i] && phT[i].length) t.photos = phT[i].slice(); });
+      nph += await recupPhotosDe(o);
+      FICHES.push(f);
+      ajout++;
+    }
+    if(ajout){
+      FICHES.sort((a, c) => String(a.date || "").localeCompare(String(c.date || "")) ||
+                            String(a.id || "").localeCompare(String(c.id || "")));
+      lsSet(K_F, FICHES);
+    }
+    const msg = ajout + " fiche(s) récupérée(s), " + deja + " déjà présente(s)" +
+      (ajout ? (nph ? " · " + nph + " photo(s)" : " · aucune photo au service") : "");
+    if(foot) foot.textContent = msg + ".";
+    toast(msg + ".");
+    renderHome();
+    if(screen === "list") renderList();
+    return { ajout:ajout, deja:deja, photos:nph };
+  }catch(e){
+    const m = String((e && e.message) || "service injoignable");
+    if(foot) foot.textContent = "Récupération impossible : " + m + ".";
+    toast("Récupération impossible : " + m + ".");
+    return { ajout:0, deja:deja, photos:nph, err:m };
+  }finally{
+    RECUP_BUSY = false;
+    if(b){ b.disabled = false; b.textContent = txt; }
+  }
+}
+if($("btnRecupFiches")) $("btnRecupFiches").onclick = () => recupMesFiches();
 
 /* ============================================================
    PROGRAMME DU JOUR (v100)
