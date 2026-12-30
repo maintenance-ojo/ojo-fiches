@@ -6425,6 +6425,7 @@ $("btnMoiOk").onclick = async () => {
       $("moiCode").value = "";
       updateRespChip();
       applyMoi(id.nom, true);
+      try{ pubAfficher(); }catch(e){}   /* le bouton "Recuperer mes fiches" apparait tout de suite */
       TACHES_LU = false;              /* avec un code, on relit la liste partagée */
       try{ tachesLire(); }catch(e){}
       if(!RESP && aRole(API, "directeur") && !aRole(API, "magasin")){ renderHome(); updateRespChip(); if($("btnDash")) $("btnDash").click(); return; }
