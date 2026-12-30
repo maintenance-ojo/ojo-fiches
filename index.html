@@ -562,12 +562,15 @@ input:focus, textarea:focus, select:focus{
   </div>
 
   <div class="sec">
-    <div class="h">Aide</div>
-    <button class="btn" id="btnAide">Aide et diagnostic<span class="arw">&#8250;</span></button>
-    <a class="btn" id="btnGuide" href="./Guide_technicien_OJO.pdf" target="_blank" rel="noopener" style="margin-top:8px">Guide du technicien (PDF)<span class="arw">&#8250;</span></a>
-    <a class="btn" id="btnGuideDl" href="./Guide_technicien_OJO.pdf" download="Guide_technicien_OJO.pdf" style="margin-top:8px">Télécharger le guide (PDF)<span class="arw">&#8250;</span></a>
-    <a class="btn" id="btnGuideMag" href="./Guide_magasin_OJO.pdf" target="_blank" rel="noopener" style="margin-top:8px" hidden>Guide du magasin (PDF)<span class="arw">&#8250;</span></a>
-    <a class="btn" id="btnGuideMagDl" href="./Guide_magasin_OJO.pdf" download="Guide_magasin_OJO.pdf" style="margin-top:8px" hidden>Télécharger le guide du magasin<span class="arw">&#8250;</span></a>
+    <button class="btn" id="btnAideSec" aria-expanded="false" aria-controls="aideBox">AIDE<span class="arw">&#8250;</span></button>
+    <div id="aideBox" hidden>
+      <button class="btn" id="btnAide" style="margin-top:8px">Aide et diagnostic<span class="arw">&#8250;</span></button>
+      <a class="btn" id="btnGuide" href="./Guide_technicien_OJO.pdf" target="_blank" rel="noopener" style="margin-top:8px">Guide du technicien (PDF)<span class="arw">&#8250;</span></a>
+      <a class="btn" id="btnGuideDl" href="./Guide_technicien_OJO.pdf" download="Guide_technicien_OJO.pdf" style="margin-top:8px">Télécharger le guide (PDF)<span class="arw">&#8250;</span></a>
+      <a class="btn" id="btnGuideMag" href="./Guide_magasin_OJO.pdf" target="_blank" rel="noopener" style="margin-top:8px" hidden>Guide du magasin (PDF)<span class="arw">&#8250;</span></a>
+      <a class="btn" id="btnGuideMagDl" href="./Guide_magasin_OJO.pdf" download="Guide_magasin_OJO.pdf" style="margin-top:8px" hidden>Télécharger le guide du magasin<span class="arw">&#8250;</span></a>
+      <button class="btn" id="btnAideRetour" style="margin-top:10px">Retour<span class="arw">&#8249;</span></button>
+    </div>
     <div class="hint">Le guide s'ouvre dans le téléphone, même sans Internet après la première ouverture.</div>
     <div class="hint" id="homeVerTxt" style="margin-top:10px"></div>
     <button class="btn sm" id="btnHomeMaj" style="margin-top:8px">Forcer la mise à jour</button>
@@ -575,13 +578,16 @@ input:focus, textarea:focus, select:focus{
   </div>
 
   <div class="sec" id="secResponsable">
-    <div class="h">Responsable</div>
-    <button class="btn" id="btnResp">Mode responsable<span class="arw">&#8250;</span></button>
-    <button class="btn" id="btnDash" style="margin-top:8px" hidden>Tableau de bord<span class="arw">&#8250;</span></button>
-    <button class="btn" id="btnTravaux" style="margin-top:8px" hidden>Travaux<span class="arw">&#8250;</span></button>
-    <button class="btn" id="btnHomeApercu" style="margin-top:8px" hidden>Aperçu<span class="arw">&#8250;</span></button>
-    <button class="btn" id="btnHomeParam" style="margin-top:8px" hidden>Paramètres<span class="arw">&#8250;</span></button>
-    <button class="btn" id="btnHomeSuivi" style="margin-top:8px" hidden>Suivi machine<span class="arw">&#8250;</span></button>
+    <button class="btn" id="btnRespSec" aria-expanded="false" aria-controls="respBox">RESPONSABLE<span class="arw">&#8250;</span></button>
+    <div id="respBox" hidden>
+      <button class="btn" id="btnResp" style="margin-top:8px">Mode responsable<span class="arw">&#8250;</span></button>
+      <button class="btn" id="btnDash" style="margin-top:8px" hidden>Tableau de bord<span class="arw">&#8250;</span></button>
+      <button class="btn" id="btnTravaux" style="margin-top:8px" hidden>Travaux<span class="arw">&#8250;</span></button>
+      <button class="btn" id="btnHomeApercu" style="margin-top:8px" hidden>Aperçu<span class="arw">&#8250;</span></button>
+      <button class="btn" id="btnHomeParam" style="margin-top:8px" hidden>Paramètres<span class="arw">&#8250;</span></button>
+      <button class="btn" id="btnHomeSuivi" style="margin-top:8px" hidden>Suivi machine<span class="arw">&#8250;</span></button>
+      <button class="btn" id="btnRespRetour" style="margin-top:10px">Retour<span class="arw">&#8249;</span></button>
+    </div>
     <div class="hint" id="newFiches" hidden style="margin-top:6px; font-weight:700; color:#1c1c1c"></div>
     <div class="hint">Supprimer une fiche, une photo ou une tâche de la liste demande le code du responsable.
     Chaque téléphone publie ses fiches ; le tableau de bord additionne celles de toute l'équipe.</div>
@@ -13205,6 +13211,34 @@ async function recupMesFiches(){
   }
 }
 if($("btnRecupFiches")) $("btnRecupFiches").onclick = () => recupMesFiches();
+
+/* ============================================================
+   SECTIONS REPLIEES (v123)
+   L'accueil ne montre qu'un bouton par section : AIDE et RESPONSABLE.
+   On touche le bouton, les lignes de la section apparaissent.
+   ============================================================ */
+function secPlier(idBouton, idBoite){
+  const b = $(idBouton), box = $(idBoite);
+  if(!b || !box) return;
+  const ouvrir = !!box.hidden;
+  box.hidden = !ouvrir;
+  b.setAttribute("aria-expanded", ouvrir ? "true" : "false");
+  const a = b.querySelector(".arw");
+  if(a) a.style.transform = ouvrir ? "rotate(90deg)" : "";
+}
+function secFermer(idBouton, idBoite){
+  const b = $(idBouton), box = $(idBoite);
+  if(!b || !box) return;
+  box.hidden = true;
+  b.setAttribute("aria-expanded", "false");
+  const a = b.querySelector(".arw");
+  if(a) a.style.transform = "";
+  try{ b.scrollIntoView({ block:"center" }); }catch(e){}
+}
+if($("btnAideSec")) $("btnAideSec").onclick = () => secPlier("btnAideSec", "aideBox");
+if($("btnRespSec")) $("btnRespSec").onclick = () => secPlier("btnRespSec", "respBox");
+if($("btnAideRetour")) $("btnAideRetour").onclick = () => secFermer("btnAideSec", "aideBox");
+if($("btnRespRetour")) $("btnRespRetour").onclick = () => secFermer("btnRespSec", "respBox");
 
 /* ============================================================
    PROGRAMME DU JOUR (v100)
