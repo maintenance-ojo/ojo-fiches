@@ -20,6 +20,7 @@
 }
 *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
 [hidden]{display:none !important}
+input.fhidden{position:absolute !important;left:-9999px !important;top:auto !important;width:1px !important;height:1px !important;opacity:0 !important;overflow:hidden !important}
 html,body{margin:0;padding:0}
 body{
   font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
@@ -772,7 +773,7 @@ input:focus, textarea:focus, select:focus{
     <div class="h">Recevoir une liste</div>
     <button class="btn primary" id="btnPrePaste">Coller la liste (WhatsApp)</button>
     <button class="btn" id="btnPrePickFile" style="margin-top:8px">Choisir le fichier .txt</button>
-    <input type="file" id="preFileIn" accept="text/plain,.txt,application/json,.json" hidden>
+    <input type="file" id="preFileIn" accept="text/plain,.txt,application/json,.json" class="fhidden">
     <div id="preImportBox" hidden style="margin-top:10px">
       <label class="lb" for="prePaste">Coller ici le message du responsable</label>
       <textarea id="prePaste" placeholder="OJO-ARRETS/1 ..." style="min-height:90px"></textarea>
@@ -932,8 +933,8 @@ input:focus, textarea:focus, select:focus{
   <div class="phgrid" id="ePhotoGrid"></div>
   <button class="btn sm wide" id="btnPhoto">Ajouter une photo</button>
   <button class="btn sm wide" id="btnGallery" style="margin-top:6px">Choisir une photo déjà prise</button>
-  <input type="file" id="fPhoto" accept="image/*" capture="environment" hidden>
-  <input type="file" id="fGallery" accept="image/*" multiple hidden>
+  <input type="file" id="fPhoto" accept="image/*" capture="environment" class="fhidden">
+  <input type="file" id="fGallery" accept="image/*" multiple class="fhidden">
   <div class="hint" id="ePhotoHint"></div>
 
   <button class="btn sm" id="btnChangeMachine" style="margin-top:14px">Changer la machine ou la panne</button>
@@ -1036,8 +1037,8 @@ input:focus, textarea:focus, select:focus{
   <div class="phgrid" id="tPhotoGrid"></div>
   <button class="btn sm wide" id="btnPhotoT">Ajouter une photo</button>
   <button class="btn sm wide" id="btnGalleryT" style="margin-top:6px">Choisir une photo déjà prise</button>
-  <input type="file" id="fPhotoT" accept="image/*" capture="environment" hidden>
-  <input type="file" id="fGalleryT" accept="image/*" multiple hidden>
+  <input type="file" id="fPhotoT" accept="image/*" capture="environment" class="fhidden">
+  <input type="file" id="fGalleryT" accept="image/*" multiple class="fhidden">
   <div class="hint" id="tPhotoHint"></div>
 
   <button class="btn sm" id="btnChangeTache" style="margin-top:14px">Changer la tâche</button>
@@ -1585,7 +1586,7 @@ input:focus, textarea:focus, select:focus{
     <button class="btn primary" id="btnXlsx" style="margin-top:8px">Exporter le classeur Excel (.xlsx) — arrêts + PDR</button>
     <button class="btn" id="btnBackup" style="margin-top:8px">Sauvegarde de sécurité (.json)</button>
     <button class="btn" id="btnRestore" style="margin-top:8px">Restaurer une sauvegarde</button>
-    <input type="file" id="fRestore" accept="application/json,.json" hidden>
+    <input type="file" id="fRestore" accept="application/json,.json" class="fhidden">
     <button class="btn" id="btnImpLoad" style="margin-top:8px" hidden>Charger les fiches des autres téléphones</button>
     <div class="hint" id="impFoot" hidden></div>
     <div class="hint" id="listFoot"></div>
@@ -1629,7 +1630,7 @@ input:focus, textarea:focus, select:focus{
     <div class="h" id="txRapHead">Rapports et documents</div>
     <div id="txRap"></div>
     <button class="btn wide" id="btnTxRap" style="margin-top:8px" hidden>Joindre un PDF ou une photo</button>
-    <input type="file" id="fTxRap" accept="application/pdf,image/*" hidden>
+    <input type="file" id="fTxRap" accept="application/pdf,image/*" class="fhidden">
     <div class="hint" id="txRapFoot"></div>
   </div>
   <div id="travauxList"></div>
@@ -1651,7 +1652,7 @@ input:focus, textarea:focus, select:focus{
     <div class="h">Documents joints</div>
     <div id="tvDocs"></div>
     <button class="btn wide" id="btnTvDoc" style="margin-top:8px" hidden>Joindre un PDF ou une photo</button>
-    <input type="file" id="fTvDoc" accept="application/pdf,image/*" hidden>
+    <input type="file" id="fTvDoc" accept="application/pdf,image/*" class="fhidden">
     <div class="hint" id="tvDocsFoot"></div>
   </div>
   <div class="sec" id="tvHistSec" hidden>
@@ -1668,8 +1669,8 @@ input:focus, textarea:focus, select:focus{
     <label class="lb">Photo (facultatif)</label>
     <div class="phgrid" id="tvPhotoGrid"></div>
     <button class="btn sm wide" id="btnTvPhoto">Ajouter une photo</button>
-    <input type="file" id="fTvPhoto" accept="image/*" capture="environment" hidden>
-    <input type="file" id="fTvGal" accept="image/*" multiple hidden>
+    <input type="file" id="fTvPhoto" accept="image/*" capture="environment" class="fhidden">
+    <input type="file" id="fTvGal" accept="image/*" multiple class="fhidden">
     <button class="btn primary wide" id="btnTvFait" style="margin-top:10px">Marquer « Fait »</button>
   </div>
   <div class="sec">
@@ -1794,8 +1795,8 @@ input:focus, textarea:focus, select:focus{
     <button class="btn sm" id="btnSvAddAction" style="margin-top:8px">+ Ajouter une action</button>
     <div class="hint">Les actions partent dans Travaux « en attente » : le responsable décide qui les fait.</div>
     <label class="lb">Photos</label>
-    <input type="file" id="svPhoto" accept="image/*" capture="environment" hidden>
-    <input type="file" id="svGalerie" accept="image/*" multiple hidden>
+    <input type="file" id="svPhoto" accept="image/*" capture="environment" class="fhidden">
+    <input type="file" id="svGalerie" accept="image/*" multiple class="fhidden">
     <div class="row">
       <button class="btn sm" id="btnSvPhoto">Ajouter une photo</button>
       <button class="btn sm" id="btnSvGalerie" hidden>Galerie</button>
@@ -2372,7 +2373,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "124";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "125";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "31/12/2026"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -4499,6 +4500,64 @@ function shrinkPhotoFile(file){
 /* une seule entree « Photo » partout : soit l'appareil, soit une photo deja prise.
    La galerie remplit l'entree de l'appareil photo : le traitement (reduction,
    enregistrement, miniature) reste exactement le meme. */
+/* --- camera directe : sur certains telephones elle ne s'ouvre pas. On ne laisse
+   jamais un bouton sans effet : on previent et on passe par le choix de photo
+   du telephone, qui marche partout, sans reglage a faire. --- */
+const K_PHCAM = "ojo.phcam.v1";
+function phCamKO(){ try{ return lsGet(K_PHCAM,0) === 1; }catch(e){ return false; } }
+function phCamSetKO(){ try{ lsSet(K_PHCAM,1); }catch(e){} }
+function phMessage(galId, txt){
+  const g = galId && $(galId); const m = g && g.__msg;
+  if(!m){ if(txt) toast(txt); return; }
+  m.querySelector(".phtxt").textContent = txt || "";
+  m.hidden = !txt;
+}
+let PH_WATCH = null;
+function phAttendre(camId, galId){
+  if(PH_WATCH){ clearTimeout(PH_WATCH); PH_WATCH = null; }
+  const cam = $(camId); if(!cam) return;
+  let vu = !!document.hidden;
+  const onVis = () => { if(document.hidden) vu = true; };
+  const onBlur = () => { vu = true; };
+  const onCh = () => { vu = true; };
+  document.addEventListener("visibilitychange", onVis);
+  window.addEventListener("blur", onBlur);
+  cam.addEventListener("change", onCh);
+  PH_WATCH = setTimeout(() => {
+    document.removeEventListener("visibilitychange", onVis);
+    window.removeEventListener("blur", onBlur);
+    cam.removeEventListener("change", onCh);
+    PH_WATCH = null;
+    if(vu || document.hidden) return;
+    phCamSetKO();
+    diagSavePhoto("appareil photo : ne s'est pas ouvert");
+    phMessage(galId, "L'appareil photo ne s'ouvre pas sur ce téléphone. Touchez le bouton ci-dessous : prenez la photo avec l'appareil photo du téléphone, elle s'ajoutera à la fiche comme les autres.");
+  }, 2000);
+}
+/* la feuille de choix est ecrite APRES le script dans la page : elle n'existe pas
+   encore quand le script s'execute. On la branche donc au moment ou on l'ouvre,
+   sinon ses boutons ne font rien. */
+function phSheetBrancher(){
+  const cam = $("phChoixCam"), gal = $("phChoixGal"), non = $("phChoixNon");
+  if(non && !non.__lie){ non.__lie = 1; non.onclick = choixPhotoFermer; }
+  if(gal && !gal.__lie){ gal.__lie = 1; gal.onclick = () => {
+    const t = PH_CIBLE; choixPhotoFermer();
+    if(!t) return;
+    const g = $(t.gal); if(g){ g.value = ""; g.click(); }
+  }; }
+  if(cam && !cam.__lie){ cam.__lie = 1; cam.onclick = () => {
+    const t = PH_CIBLE; choixPhotoFermer();
+    if(!t) return;
+    const c = $(t.cam), g = $(t.gal);
+    if(phCamKO()){
+      /* deja constate sur ce telephone : on ouvre directement le choix du telephone */
+      phMessage(t.gal, "Sur ce téléphone, la caméra directe ne s'ouvre pas. Prenez la photo avec l'appareil photo du téléphone, puis choisissez-la ici.");
+      if(g){ g.value = ""; g.click(); }
+      return;
+    }
+    if(c){ c.value = ""; c.click(); phAttendre(t.cam, t.gal); }
+  }; }
+}
 let PH_CIBLE = null;
 function brancherGalerie(camId, galId){
   const g = $(galId), c = $(camId);
@@ -4520,6 +4579,7 @@ function brancherGalerie(camId, galId){
 function choixPhoto(camId, galId){
   PH_CIBLE = { cam:camId, gal:galId };
   brancherGalerie(camId, galId);
+  phSheetBrancher();
   const m = $("phChoix");
   if(m) m.hidden = false;
 }
@@ -4564,6 +4624,18 @@ function photoStrip(cfg){
                     : MAX_PHOTOS + " photos maximum. Chaque photo est réduite automatiquement.")
         + (detectEnv().bad ? " Si « Prendre une photo » ouvre la galerie, la page n'est pas ouverte dans Chrome : voir Accueil → Aide et diagnostic." : "");
   }
+  /* message clair si la camera directe ne s'ouvre pas : jamais de bouton muet */
+  const msgBox = document.createElement("div");
+  msgBox.hidden = true;
+  const msgTxt = document.createElement("div");
+  msgTxt.className = "hint phtxt"; msgTxt.style.color = "var(--rouge)";
+  const msgBtn = document.createElement("button");
+  msgBtn.type = "button"; msgBtn.className = "btn sm wide"; msgBtn.style.marginTop = "6px";
+  msgBtn.textContent = "Choisir la photo dans la galerie";
+  msgBtn.onclick = () => { const g = $(cfg.inputGal); if(g){ g.value = ""; g.click(); } };
+  msgBox.appendChild(msgTxt); msgBox.appendChild(msgBtn);
+  if($(cfg.cam) && $(cfg.cam).parentNode) $(cfg.cam).parentNode.insertBefore(msgBox, $(cfg.cam).nextSibling);
+  if($(cfg.inputGal)) $(cfg.inputGal).__msg = msgBox;
   const dejaVu = {};
   async function addFiles(files){
     const list = Array.prototype.slice.call(files || []);
@@ -4580,6 +4652,7 @@ function photoStrip(cfg){
         const d = await shrinkPhotoFile(f);
         const id = await storePhoto(d);
         arr.push(id); render();
+        phMessage(cfg.inputGal, "");
       }catch(e){ toast("Photo impossible à lire."); }
     }
     if(cfg.onChange) cfg.onChange(arr);
@@ -4600,15 +4673,7 @@ function photoStrip(cfg){
   return { get: () => arr, set: v => { arr = (v || []).slice(0, MAX_PHOTOS); render(); }, render };
 }
 
-if($("phChoixCam")) $("phChoixCam").onclick = () => {
-  const t = PH_CIBLE; choixPhotoFermer();
-  if(t && $(t.cam)){ $(t.cam).value = ""; $(t.cam).click(); }
-};
-if($("phChoixGal")) $("phChoixGal").onclick = () => {
-  const t = PH_CIBLE; choixPhotoFermer();
-  if(t && $(t.gal)){ $(t.gal).value = ""; $(t.gal).click(); }
-};
-if($("phChoixNon")) $("phChoixNon").onclick = choixPhotoFermer;
+phSheetBrancher();   /* feuille absente ici : branchee a l'ouverture, voir choixPhoto */
 
 const stripEntry = photoStrip({
   grid:"ePhotoGrid", count:"ePhotoCount", hint:"ePhotoHint",
@@ -13532,9 +13597,9 @@ function progRenderTech(host){
       '<button class="btn sm" id="btnProgPhoto">Photo</button>' +
       '<button class="btn sm" id="btnProgPj">PDF</button>' +
     '</div>' +
-    '<input type="file" id="fProgPhoto" accept="image/*" capture="environment" hidden>' +
-    '<input type="file" id="fProgGal" accept="image/*" multiple hidden>' +
-    '<input type="file" id="fProgPj" accept="application/pdf" hidden>' +
+    '<input type="file" id="fProgPhoto" accept="image/*" capture="environment" class="fhidden">' +
+    '<input type="file" id="fProgGal" accept="image/*" multiple class="fhidden">' +
+    '<input type="file" id="fProgPj" accept="application/pdf" class="fhidden">' +
     '<div id="progDocs"></div>' +
     '<button class="btn primary wide" id="btnProgEnvoyer" style="margin-top:12px">Envoyer mon rapport au responsable</button>' +
     '<button class="btn wide" id="btnProgModifier" style="margin-top:8px" hidden>Modifier mon rapport</button>' +
@@ -13758,9 +13823,9 @@ function progVueRender(){
     '</div>';
   h += '<div class="sec"><div class="h">Pièces jointes</div><div id="progDocs"></div>' +
     (RESP ? '<div class="row" style="margin-top:8px"><button class="btn sm" id="btnProgVuePhoto">Photo</button><button class="btn sm" id="btnProgVuePj">PDF</button></div>' +
-    '<input type="file" id="fProgVuePhoto" accept="image/*" capture="environment" hidden>' +
-    '<input type="file" id="fProgVueGal" accept="image/*" multiple hidden>' +
-    '<input type="file" id="fProgVuePj" accept="application/pdf" hidden>' : '') +
+    '<input type="file" id="fProgVuePhoto" accept="image/*" capture="environment" class="fhidden">' +
+    '<input type="file" id="fProgVueGal" accept="image/*" multiple class="fhidden">' +
+    '<input type="file" id="fProgVuePj" accept="application/pdf" class="fhidden">' : '') +
     '</div>';
   host.innerHTML = h;
   PROG_CONT = t; PROG_DOCS = []; PROG_DOC_FP = {};
