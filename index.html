@@ -2379,7 +2379,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "128";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "129";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "31/12/2026"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -2657,7 +2657,7 @@ function go(s, push){
   if(s === "journal" && !RESP) return; /* journal des suppressions : responsable seulement */
   if(s === "travaux" && !peutVoirTravaux()) return;     /* travaux : tout le monde sauf le magasin */
   if(s === "travailvue" && !peutVoirTravaux()) return;
-  if(s === "travailnew" && !(RESP || aRole(API, "directeur"))) return;                /* creer un travail : responsable seulement */
+  if(s === "travailnew" && !(RESP || aRole(API, "directeur") || estCreateurTravauxAnas())) return;                /* creer un travail : responsable seulement */
   if(s === "suivi" && !suiviVisible()) return;           /* suivi machine : selon le réglage */
   if(s === "suivivue" && !suiviVisible()) return;
   if(s === "suivinew" && !suiviVisible()) return;
@@ -10211,7 +10211,14 @@ let TN_TECHS = [];        /* techniciens choisis pour un nouveau travail */
 let TN_EDIT = null;       /* null = nouveau travail, sinon l'id du travail modifie */
 
 function peutVoirTravaux(){ return !!(RESP || aRole(API, "directeur") || (MOI && MOI.nom)); }
-function peutCreerTravail(){ return !!RESP || aRole(API, "directeur"); }
+/* Anas (directeur industriel) : son compte est un compte technicien ; il cree des travaux
+   avec son propre code, sans mode responsable (demande de Jamal, 31/12/2026). */
+function estCreateurTravauxAnas(){
+  const t = String((API && API.tech) || "").toLowerCase();
+  const n = String((API && API.nom) || "").toLowerCase();
+  return t === "anas" || n === "anas";
+}
+function peutCreerTravail(){ return !!RESP || aRole(API, "directeur") || estCreateurTravauxAnas(); }
 function peutMarquerTravail(t){
   if(!t) return false;
   if(travAnnule(t)) return false;
