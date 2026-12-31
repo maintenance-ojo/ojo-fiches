@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1c1c1c">
+<title>Schémas L1 &amp; L2 — Maintenance OJO</title>
+<style>
+:root{
+  --vert:#1c1c1c; --vert2:#000000; --vert3:#eeeeee;
+  --bord:#c9d2cb; --bord2:#e4e8e5;
+  --txt:#1a211c; --txt2:#5a675f; --gris:#f2f4f2;
+  --rouge:#9b2318; --rouge2:#f7ecea; --ocre:#a35a10;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+[hidden]{display:none !important}
+input.fhidden{position:absolute !important;left:-9999px !important;top:auto !important;width:1px !important;height:1px !important;opacity:0 !important;overflow:hidden !important}
+html,body{margin:0;padding:0}
+body{
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  font-size:16px; line-height:1.4; color:var(--txt); background:var(--gris);
+  padding-bottom:calc(84px + env(safe-area-inset-bottom));
+  -webkit-text-size-adjust:100%;
+}
+/* ---------- bandeau ---------- */
+.top{
+  position:sticky; top:0; z-index:30; display:flex; align-items:center; gap:10px;
+  background:var(--vert); color:#fff;
+  padding:calc(9px + env(safe-area-inset-top)) 12px 9px;
+  border-bottom:3px solid #000000;
+}
+.top .back{
+  width:42px;height:42px;flex:0 0 42px;border:1px solid rgba(255,255,255,.35);
+  background:transparent;color:#fff;font-size:24px;line-height:1;border-radius:3px;
+  display:flex;align-items:center;justify-content:center;padding:0
+}
+.top .back[disabled]{opacity:.25}
+.top .blk{flex:1 1 auto; min-width:0}
+.top .site{font-size:11.5px; letter-spacing:.6px; font-weight:700; opacity:.9; display:flex; align-items:center; gap:5px}
+.top .site .gear{width:13px; height:13px; fill:currentColor; flex:0 0 auto}
+.brand{display:flex; align-items:center; gap:12px; margin:2px 0 16px}
+.brand .gear{width:42px; height:42px; flex:0 0 auto; fill:#1f4a3a}
+.brand .bn{font-size:22px; font-weight:800; letter-spacing:.2px; line-height:1.1}
+.brand .bs{font-size:11px; letter-spacing:1.1px; font-weight:600; color:var(--txt2); margin-top:3px}
+.top .ttl{font-size:16px; font-weight:700; letter-spacing:.3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+main{max-width:660px; margin:0 auto; padding:14px 12px 10px}
+.screen{display:none}
+.screen.on{display:block}
+/* ---------- blocs ---------- */
+.sec{margin:0 0 14px}
+.sec > .h{
+  font-size:11px; letter-spacing:1px; font-weight:700; color:var(--vert);
+  text-transform:uppercase; padding:0 0 6px; border-bottom:1px solid var(--bord); margin-bottom:8px;
+  display:flex; justify-content:space-between; align-items:baseline
+}
+.sec > .h span{color:var(--txt2); font-weight:600; letter-spacing:0; text-transform:none; font-size:12px; flex:0 0 auto; text-align:right}
+.card{background:#fff; border:1px solid var(--bord); border-radius:3px; padding:12px}
+.card + .card{margin-top:8px}
+.hint{font-size:13.5px; color:var(--txt2); margin:6px 0 0}
+.pwrow{display:flex; gap:8px; align-items:stretch; width:100%}
+.pwrow input{flex:1 1 auto; width:auto; min-width:0}
+.pwrow .btn{flex:0 0 auto; width:auto; min-height:auto; padding:0 14px; white-space:nowrap}
+.calc{margin-top:16px; border-top:1px solid var(--bord2); padding-top:10px}
+.calc .ct{font-size:13px; font-weight:700; color:var(--vert); margin-bottom:6px}
+.calc .cl{font-size:12.5px; color:var(--txt2); line-height:1.38; margin:0 0 5px}
+.calc .cl b{color:#222}
+.note{font-size:12.5px; color:var(--txt2)}
+/* ---------- boutons ---------- */
+button{font-family:inherit}
+.btn{
+  display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%;
+  min-height:56px; padding:10px 14px; border:1px solid var(--bord); border-radius:3px;
+  background:#fff; color:var(--txt); font-size:16.5px; font-weight:600; text-align:left;
+}
+.btn:active{background:#eef2ef}
+a.btn{text-decoration:none}
+.btn:disabled{opacity:.45}
+.btn .arw{color:var(--txt2); font-size:20px; line-height:1; font-weight:400}
+.btn.primary{background:var(--vert); border-color:var(--vert); color:#fff; justify-content:center}
+.btn.primary:active{background:var(--vert2)}
+.btn.primary .arw{color:#fff}
+.btn.line{justify-content:center}
+.btn.sm{min-height:46px; font-size:15px}
+.btn.wide{justify-content:center}
+.grid2{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+.grid3{display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px}
+#modeGrid .btn{font-size:15px; padding-left:6px; padding-right:6px; white-space:nowrap}
+.grid2 .btn{justify-content:center; min-height:64px; font-size:18px}
+.sel{border-color:var(--vert); background:var(--vert3); box-shadow:inset 0 0 0 1px var(--vert)}
+.mach{justify-content:flex-start}
+.mach .code{
+  flex:0 0 34px; width:34px; height:34px; border:1px solid var(--bord); border-radius:2px;
+  display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; color:var(--vert);
+  background:var(--vert3)
+}
+.mach .nm{flex:1 1 auto; padding-left:2px}
+.panne .lb{flex:1 1 auto; font-size:16px; line-height:1.3}
+.panne .ct{flex:0 0 auto; font-size:11.5px; font-weight:700; color:var(--txt2); border:1px solid var(--bord); border-radius:2px; padding:2px 6px}
+.panne .nw{flex:0 0 auto; font-size:10.5px; font-weight:700; letter-spacing:.5px; color:var(--ocre); border:1px solid #e0c9ad; background:#fbf3e9; border-radius:2px; padding:2px 6px}
+/* ---------- champs ---------- */
+label.lb .req{color:var(--rouge); font-size:13px; margin-left:2px}
+label.lb{display:block; font-size:11.5px; letter-spacing:.9px; text-transform:uppercase; font-weight:700; color:var(--vert); margin:14px 0 5px}
+input[type=text], input[type=date], input[type=time], textarea, select{
+  width:100%; font-family:inherit; font-size:17px; color:var(--txt); background:#fff;
+  border:1px solid var(--bord); border-radius:3px; padding:11px 10px; min-height:52px; appearance:none
+}
+textarea{min-height:88px; line-height:1.35; resize:vertical}
+input:focus, textarea:focus, select:focus{outline:2px solid #9a9a9a; outline-offset:0; border-color:var(--vert)}
+.row{display:flex; gap:8px}
+.row > input{flex:1 1 auto; min-width:0; width:auto}
+.row > .fix{flex:0 0 auto; width:auto}
+.dur{
+  display:flex; align-items:baseline; gap:8px; border:1px solid var(--bord); background:#fff;
+  padding:10px 12px; margin-top:8px; border-radius:3px; font-size:14px; color:var(--txt2)
+}
+.dur b{font-size:20px; color:var(--vert); font-variant-numeric:tabular-nums}
+.dur.warn{border-color:#e0c9ad; background:#fbf3e9}
+.dur.warn b{color:var(--ocre)}
+/* ---------- fiche ---------- */
+.fh{background:#fff; border:1px solid var(--bord); border-top:3px solid var(--vert); border-radius:3px; padding:10px 12px}
+.fh .r{display:flex; justify-content:space-between; gap:10px; padding:3px 0; font-size:14.5px}
+.fh .r + .r{border-top:1px solid var(--bord2)}
+.fh .k{color:var(--txt2); font-size:12px; text-transform:uppercase; letter-spacing:.7px; font-weight:600}
+.fh .v{font-weight:600; text-align:right}
+.tot{display:flex; border:1px solid var(--bord); border-radius:3px; margin-top:8px; background:#fff}
+.tot > div{flex:1 1 0; padding:10px 12px; text-align:center}
+.tot > div + div{border-left:1px solid var(--bord)}
+.tot .n{font-size:22px; font-weight:700; color:var(--vert); font-variant-numeric:tabular-nums; line-height:1.1}
+.tot .l{font-size:11px; text-transform:uppercase; letter-spacing:.8px; color:var(--txt2); font-weight:600; margin-top:2px}
+.ent{background:#fff; border:1px solid var(--bord); border-radius:3px; padding:10px 12px; margin-bottom:8px; width:100%; text-align:left; display:block; color:var(--txt)}
+.ent:active{background:#f6f8f6}
+.ent .l1{display:flex; justify-content:space-between; gap:8px; font-size:14.5px; font-weight:700; align-items:flex-start}
+.ent .tk{flex:1 1 auto; min-width:0; overflow-wrap:anywhere}
+.ent .tm{font-variant-numeric:tabular-nums; color:var(--vert); white-space:nowrap}
+.ent .l2{font-size:13.5px; color:var(--txt2); margin-top:2px}
+.ent .l3{font-size:13.5px; margin-top:4px; color:var(--txt)}
+.ent .bad{margin-top:5px; font-size:11px; letter-spacing:.5px; color:var(--ocre); font-weight:700}
+.ent .mod{display:inline-block; margin-top:7px; font-size:11.5px; letter-spacing:.5px; font-weight:700;
+  color:var(--vert); border:1px solid #cfdcd4; background:#f4f8f5; padding:4px 9px; border-radius:2px}
+.fh .man{font-size:11.5px; font-weight:700; letter-spacing:.6px; color:var(--vert); border:1px solid #cfdcd4;
+  background:#f4f8f5; padding:1px 5px; border-radius:2px; margin-left:4px; vertical-align:1px}
+.fh .lnk{background:none; border:0; color:var(--vert); font-size:12px; font-weight:700; text-decoration:underline;
+  padding:2px 0 2px 8px; font-family:inherit}
+.d-cor{background:#8b5c0b; color:#fff; font-size:10.5px; letter-spacing:.4px; padding:5px 7px; margin-top:8px; border-radius:2px; line-height:1.4}
+.d-mod{font-size:10.5px; color:#555; border-top:1px solid #ddd; margin-top:7px; padding-top:5px; line-height:1.4}
+.rec .mod.dup{background:#fff4d6; color:#6b4b00; border:1px solid #d9a300}
+#startWarn{background:#fff4d6; border-color:#d9a300; color:#6b4b00; font-weight:700}
+.rec .mod{display:inline-block; margin-left:6px; font-size:10px; font-weight:700; letter-spacing:.6px;
+  color:#8a5a00; text-transform:uppercase}
+.warnline{background:#fdf4f3; border:1px solid #e2c4c0; color:#7d2b22; font-size:13px; line-height:1.35;
+  padding:9px 11px; border-radius:3px; margin-bottom:10px}
+/* ---------- photo / signature ---------- */
+#respChip{background:#fff; color:var(--vert); border:1px solid #fff; font-size:10.5px; font-weight:700;
+  letter-spacing:.7px; text-transform:uppercase; padding:6px 8px; border-radius:2px; align-self:center; margin-left:auto}
+#modeChip{background:#fff; color:var(--vert); border:1px solid #fff; font-size:10.5px; font-weight:700;
+  letter-spacing:.7px; text-transform:uppercase; padding:6px 8px; border-radius:2px; align-self:center; margin-left:auto}
+.tgrid{display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin-top:2px}
+.tname{position:relative; background:#fff; border:1px solid var(--bord); border-radius:2px; color:var(--txt);
+  font-size:13.5px; padding:10px 6px; text-align:center; font-family:inherit}
+.tname.sel{background:var(--vert); border-color:var(--vert); color:#fff; font-weight:700}
+.tname.tfunc{grid-column:1 / -1; text-align:left; padding:7px 10px 8px; line-height:1.25}
+.tname.tfunc .fn{display:block; font-size:9px; letter-spacing:.05em; text-transform:uppercase; opacity:.72; margin-bottom:1px}
+.tname.tfunc.sel .fn{opacity:.85}
+.tname .ord{position:absolute; top:2px; right:3px; font-size:9.5px; font-weight:700; opacity:.85}
+/* --- v2 : choix par boutons, pieces, historique, tableau de bord --- */
+.seg{display:grid; gap:6px; margin-top:2px}
+.seg.c2{grid-template-columns:1fr 1fr}
+.seg.c3{grid-template-columns:repeat(3,1fr)}
+.seg.c4{grid-template-columns:repeat(4,1fr)}
+.seg.c5{grid-template-columns:repeat(5,1fr)}
+/* travaux assignes (v70) */
+.tv-jour{font-size:12px; font-weight:700; color:var(--vert); text-transform:uppercase; letter-spacing:.03em; margin:12px 0 6px}
+.tv-etat{font-size:11px; font-weight:700; padding:2px 7px; border-radius:2px; white-space:nowrap}
+.tv-etat.ko{background:#fdece9; color:#9b2318}
+.tv-etat.ok{background:#e7f1ea; color:#1c1c1c}
+.tv-etat.ann{background:#eceff1; color:#54636b}
+.tv-etat.att{background:#fdf3e2; color:#8a5a12}
+.det-tab{width:100%; border-collapse:collapse; font-size:11.5px; line-height:1.35}
+.det-tab th{text-align:left; font-size:10.5px; letter-spacing:.3px; text-transform:uppercase; color:var(--txt2);
+  font-weight:700; padding:4px 3px; border-bottom:1px solid var(--bord)}
+.det-tab td{padding:6px 3px; border-bottom:1px solid var(--bord2); vertical-align:top; overflow-wrap:anywhere}
+.det-tab td.n{font-variant-numeric:tabular-nums; white-space:nowrap}
+.det-tab .oui{color:var(--rouge); font-weight:700}
+.det-tab .non{color:var(--vert); font-weight:600}
+.ent.tfait{background:#f4f7f4}
+.tv-taches{margin:0; padding-left:20px}
+.tv-taches li{margin-bottom:6px; line-height:1.35}
+.tv-fait{font-weight:700; color:var(--vert)}
+.tv-photo{width:100%; border:1px solid var(--bord); border-radius:3px; margin-top:8px}
+.tv-hist{font-size:12.5px; color:#3d4a42; padding:6px 0; border-top:1px solid var(--bord2)}
+.tv-hist:first-child{border-top:0}
+#apercuBar{position:fixed; top:0; left:0; right:0; z-index:9998; background:#8a5a00; color:#fff;
+  display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 10px;
+  font-size:12.5px; font-weight:700; line-height:1.25}
+#apercuBar button{background:#fff; color:#8a5a00; border:0; border-radius:2px; padding:6px 8px;
+  font-size:12px; font-weight:700; font-family:inherit}
+body.apercu main{padding-top:34px}
+/* plage de dates : deux champs cote a cote sur le telephone */
+.plage{border:1px solid var(--bord); border-radius:3px; background:#fff; padding:8px; margin-bottom:8px}
+.plage.on{border-color:var(--vert); box-shadow:inset 0 0 0 1px var(--vert)}
+.plage-t{font-size:11.5px; font-weight:700; color:var(--vert); text-transform:uppercase; letter-spacing:.03em; margin-bottom:6px}
+.plage-sep{color:var(--gris2); font-weight:700}
+.plage input{flex:1 1 0; min-width:0}
+.seg button{min-height:50px; padding:8px 4px; border:1px solid var(--bord); border-radius:2px; background:#fff;
+  color:var(--txt); font-size:14px; font-weight:600; font-family:inherit; line-height:1.15}
+.seg button.on{background:var(--vert); border-color:var(--vert); color:#fff; font-weight:700}
+.datefr{position:relative}
+.datefr-native{position:absolute !important; left:0; bottom:0; width:1px; height:1px; opacity:0; pointer-events:none; border:0; padding:0; margin:0}
+.datefr-txt{font-variant-numeric:tabular-nums}
+.seg button:active{background:#eef2ef}
+.dur .dl{display:flex; justify-content:space-between; align-items:baseline; gap:8px}
+.dur .dl + .dl{margin-top:5px; padding-top:5px; border-top:1px solid var(--bord2)}
+.pdr{background:#fff; border:1px solid var(--bord); border-radius:3px; padding:10px; margin-bottom:8px}
+/* pieces de rechange de la fiche (ligne OFF / CF) : en rouge des qu'il y en a */
+#pdrFicheSec.rouge{border:2px solid var(--rouge); border-radius:3px; padding:10px 10px 12px; background:#fff}
+#pdrFicheSec.rouge .h{color:var(--rouge)}
+.pdrqte{flex:0 0 auto; min-width:56px; text-align:center; font-size:18px; font-weight:700;
+  border:1px solid var(--bord); border-radius:2px; padding:12px 8px; background:#fff}
+.pdr .pt{display:flex; justify-content:space-between; align-items:center; font-size:11px; letter-spacing:.8px;
+  text-transform:uppercase; font-weight:700; color:var(--vert); margin-bottom:2px}
+.pdr .del{border:0; background:transparent; color:var(--rouge); font-size:22px; line-height:1; padding:0 6px; font-family:inherit}
+.pdr .row{margin-top:6px}
+.pdr .qte{display:flex; align-items:center; border:1px solid var(--bord); border-radius:3px; background:#fff; flex:0 0 auto}
+.pdr .qte button{width:42px; height:50px; border:0; background:transparent; font-size:21px; font-weight:700;
+  color:var(--vert); font-family:inherit; padding:0}
+.pdr .qte span{min-width:34px; text-align:center; font-size:17px; font-weight:700; font-variant-numeric:tabular-nums}
+.pdr .pick{justify-content:space-between; font-weight:600}
+.pdr .pl{font-size:10.5px; letter-spacing:.7px; text-transform:uppercase; font-weight:700; color:var(--txt2); margin:8px 0 4px}
+.pdr .plrow{display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-size:10.5px;
+  letter-spacing:.7px; text-transform:uppercase; font-weight:700; color:var(--txt2); margin:8px 0 4px}
+.pdr .req{color:var(--rouge); font-size:13px; line-height:1}
+.pdr .qte.err{border-color:var(--rouge); background:#fdf3f3}
+.pdr .qte span.vide{color:var(--rouge)}
+.pdr .qte .z{width:34px; font-size:15px; color:var(--txt2); border-left:1px solid var(--bord)}
+.pdr .perr{color:var(--rouge); font-size:12px; font-weight:700; margin-top:5px; line-height:1.3}
+.mrow{display:flex; justify-content:space-between; align-items:baseline; gap:10px; padding:7px 0; border-bottom:1px solid var(--bord); font-size:14px}
+.mrow:last-child{border-bottom:0}
+.mrow b{font-variant-numeric:tabular-nums}
+.mut{color:var(--txt2); font-weight:400}
+.mday{font-size:11px; letter-spacing:.8px; text-transform:uppercase; font-weight:700; color:var(--txt2); margin:14px 0 6px}
+.mcard{background:#fff; border:1px solid var(--bord); border-radius:3px; padding:10px; margin-bottom:8px}
+.mcard .mt{font-weight:700; font-size:14px}
+.mcard .mp{font-size:15px; margin-top:3px}
+.mcard .ms{font-size:12px; color:var(--txt2); margin-top:3px}
+.nw{white-space:nowrap}
+.exban{background:#fff4d6; border:1px solid #d9a300; color:#6b4b00; border-radius:3px; padding:10px; font-size:13px; font-weight:700; line-height:1.35}
+.exbadge{display:inline-block; background:#d9a300; color:#3a2800; font-size:10px; font-weight:700; letter-spacing:.6px;
+  padding:2px 6px; border-radius:2px; margin-right:6px; vertical-align:2px}
+.mcard.demo{background:#fffdf5; border-color:#d9a300; border-style:dashed}
+.hist .hrow{border-top:1px solid var(--bord2); padding:7px 0; font-size:13px; line-height:1.35}
+.hist .hrow:first-child{border-top:0}
+.hist .hw{color:var(--txt2); font-size:11.5px; font-weight:600; letter-spacing:.3px}
+.dcard{background:#fff; border:1px solid var(--bord); border-radius:3px; padding:10px 12px; margin-bottom:8px}
+.dcard .dl1{display:flex; justify-content:space-between; gap:8px; font-size:14.5px; font-weight:700}
+.dcard .dl2{display:flex; justify-content:space-between; gap:8px; font-size:13px; color:var(--txt2); margin-top:3px}
+.dbig{display:flex; flex-wrap:wrap; border:1px solid var(--bord); border-radius:3px; background:#fff; margin-top:8px}
+.dbig > div{flex:1 1 28%; min-width:0; padding:10px 6px; text-align:center}
+.dbig > div:nth-child(3n+2), .dbig > div:nth-child(3n){border-left:1px solid var(--bord)}
+.dbig > div:nth-child(n+4){border-top:1px solid var(--bord)}
+.dbig .n{font-size:22px; font-weight:700; color:var(--vert); font-variant-numeric:tabular-nums; line-height:1.1; white-space:nowrap}
+.ttab{width:100%; table-layout:fixed; border-collapse:collapse; background:#fff; border:1px solid var(--bord); font-size:10px}
+.ttab th{background:var(--vert); color:#fff; font-size:7.5px; letter-spacing:0; text-transform:uppercase;
+  font-weight:700; padding:5px 3px; text-align:left; vertical-align:bottom; line-height:1.15; white-space:nowrap}
+.ttab td{padding:4px 2px; border-top:1px solid var(--bord2); vertical-align:top; line-height:1.25;
+  overflow-wrap:break-word; word-break:break-word}
+.ttab td.num, .ttab th.num{text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums}
+.ttab td.ok{color:var(--vert); font-weight:700}
+.ttab td.ko{color:var(--rouge); font-weight:700}
+.ttab .sub{color:var(--txt2); font-size:10px}
+.ttot{display:flex; justify-content:space-between; align-items:baseline; gap:10px; background:var(--vert3);
+  border:1px solid var(--bord); border-top:2px solid var(--vert); padding:7px 8px; font-size:12px; font-weight:700}
+.ttot b{font-size:15px; color:var(--vert); font-variant-numeric:tabular-nums}
+.dbig .l{font-size:10.5px; text-transform:uppercase; letter-spacing:.6px; color:var(--txt2); font-weight:600; margin-top:2px}
+/* --- v9 : arrets par jour et evolution --- */
+.jrow{display:flex; align-items:baseline; gap:8px; width:100%; padding:9px 2px; border:0; border-bottom:1px solid var(--bord2);
+  background:none; font-family:inherit; font-size:14px; color:var(--txt); text-align:left; -webkit-tap-highlight-color:transparent}
+.jrow:last-child{border-bottom:0}
+.jrow .d{flex:1 1 auto; font-weight:700}
+.jrow .c{flex:0 0 auto; font-size:12.5px; color:var(--txt2)}
+.jrow .t{flex:0 0 64px; text-align:right; font-weight:700; color:var(--vert); font-variant-numeric:tabular-nums}
+.jrow.jvide .d{font-weight:400; color:var(--txt2)}
+.dcard.up{border-left:3px solid var(--rouge)}
+.dcard.down{border-left:3px solid var(--vert)}
+.dcard.neuf{border-left:3px solid var(--ocre)}
+.dcard .dp{font-weight:700; font-size:14px; margin-top:4px; line-height:1.3}
+/* --- v74 : graphiques en colonnes (par machine, par cause) --- */
+.colchart{background:#fff; border:1px solid var(--bord); border-radius:3px; padding:10px 8px 8px}
+.colin{display:flex; align-items:flex-end; gap:6px; overflow-x:auto; -webkit-overflow-scrolling:touch; padding-bottom:2px}
+.colin > .col{flex:1 0 62px; min-width:62px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end}
+.colin .colv{font-size:10px; font-weight:700; color:var(--txt2); font-variant-numeric:tabular-nums; line-height:1.1; margin-bottom:3px; white-space:nowrap}
+.colin .colb{width:100%; max-width:52px; min-height:3px; background:var(--vert); border-radius:2px 2px 0 0}
+.colin > .col:first-child .colb{background:#0b3d2a}
+.colin .coll{height:34px; margin-top:6px; font-size:9.5px; line-height:1.15; text-align:center; color:var(--txt); overflow:hidden; word-break:break-word; hyphens:auto}
+.badge-new{font-size:10px; font-weight:700; letter-spacing:.5px; color:var(--ocre); border:1px solid #e0c9ad;
+  background:#fbf3e9; border-radius:2px; padding:1px 5px; margin-left:6px; vertical-align:1px; white-space:nowrap}
+.drow{display:flex; justify-content:space-between; gap:12px; padding:9px 0; border-bottom:1px solid var(--bord2); font-size:14px; line-height:1.3}
+.drow:last-child{border-bottom:0}
+.drow .dk{color:var(--txt2); flex:0 0 auto}
+.drow .dv{font-weight:700; text-align:right}
+.drow .dv.ok{color:var(--vert)}
+.drow .dv.ko{color:var(--rouge)}
+.adv{border-left:3px solid var(--vert); background:#f4f6f4; padding:9px 11px; margin-bottom:8px; font-size:13.5px; line-height:1.35; border-radius:2px; overflow-wrap:anywhere}
+.adv.bad{border-left-color:var(--rouge); background:#fbf1ef}
+.adv b{color:var(--vert)}
+.adv.bad b{color:var(--rouge)}
+.pdfsteps{margin:8px 0 0; padding-left:20px; font-size:13.5px; line-height:1.45}
+.pdfsteps li{margin-bottom:4px}
+.phgrid{display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin-top:2px}
+.phgrid:empty{display:none}
+.ph{position:relative; border:1px solid var(--bord); border-radius:2px; background:#fff; overflow:hidden}
+.ph img{width:100%; height:82px; object-fit:cover; display:block}
+.ph button{
+  position:absolute; top:2px; right:2px; width:28px; height:28px; border:0; border-radius:2px;
+  background:rgba(20,25,22,.78); color:#fff; font-size:16px; line-height:1; padding:0
+}
+.phcount{color:var(--txt2); font-weight:400; letter-spacing:0; text-transform:none}
+.pdfdone{margin-top:10px; border:1px solid var(--vert); border-left:4px solid var(--vert); background:#f2f7f3;
+  padding:10px 12px; font-size:13.5px; line-height:1.35; border-radius:2px}
+.sigwrap{position:relative; margin-top:8px}
+#sigCanvas{width:100%; height:150px; background:#fff; border:1px solid var(--bord); border-radius:2px; touch-action:none; display:block}
+.sigph{position:absolute; left:12px; top:10px; color:#9aa69f; font-size:14px; pointer-events:none}
+/* ---------- barre basse ---------- */
+.bar{
+  position:fixed; left:0; right:0; bottom:0; z-index:25; background:#fff; border-top:1px solid var(--bord);
+  padding:9px 12px calc(9px + env(safe-area-inset-bottom)); max-width:660px; margin:0 auto
+}
+/* ---------- avertissements ---------- */
+.envwarn{background:var(--rouge2); border-bottom:3px solid var(--rouge); color:#3f110c; padding:12px 14px; font-size:14.5px; line-height:1.35}
+.envwarn .et{font-size:16px; font-weight:700; color:var(--rouge); margin-bottom:4px}
+.envwarn .ec{margin-bottom:9px}
+.envwarn button{min-height:44px; padding:8px 16px; border-radius:3px; border:1px solid var(--rouge); background:#fff; color:var(--rouge); font-weight:700; font-size:14px}
+.warnbar{background:var(--rouge); color:#fff; padding:9px 14px; font-size:13.5px; line-height:1.3; font-weight:600}
+/* ---------- document ---------- */
+.doc{background:#fff; border:1px solid var(--bord); padding:16px; font-size:14px; color:#111; border-radius:2px}
+.d-head{border-bottom:2px solid var(--vert); padding-bottom:8px; margin-bottom:10px; display:flex; justify-content:space-between; gap:12px}
+.d-site{font-size:11px; letter-spacing:1.1px; font-weight:700; color:var(--vert)}
+.d-ttl{font-size:17px; font-weight:700; margin-top:2px; letter-spacing:.2px}
+.d-meta{font-size:12px; text-align:right; line-height:1.45; color:#333; white-space:nowrap}
+.d-meta b{color:#111}
+table.d-tab{width:100%; border-collapse:collapse; margin:0 0 8px}
+table.d-tab th, table.d-tab td{border:1px solid #c9d2cb; padding:4px 6px; text-align:left; font-size:12px; vertical-align:top}
+table.d-tab th{background:#eef2ef; font-weight:700; color:#1c1c1c; font-size:11px; letter-spacing:.4px; text-transform:uppercase}
+table.d-tab td.num{font-variant-numeric:tabular-nums; white-space:nowrap}
+table.d-tab td.work{font-size:11.5px; line-height:1.3}
+table.d-tab tr.sum td{background:#eef2ef; font-weight:700; font-size:12px}
+.d-thumb{max-width:74px; max-height:56px; display:block; border:1px solid #c9d2cb}
+.d-sign{display:flex; gap:10px; margin-top:10px; break-inside:avoid}
+.d-sign > div{flex:1 1 0; border:1px solid #c9d2cb; padding:6px 8px; min-height:74px; font-size:10.5px; color:#444}
+.d-sign img{max-height:48px; max-width:100%; display:block; margin-top:4px}
+.d-foot{margin-top:10px; border-top:1px solid #c9d2cb; padding-top:5px; font-size:9.5px; color:#666}
+/* ---------- liste ---------- */
+.rec{background:#fff; border:1px solid var(--bord); border-radius:3px; padding:10px 12px; margin-bottom:8px}
+.rec .l1{display:flex; justify-content:space-between; font-size:15px; font-weight:700}
+.rec .l2{font-size:13.5px; color:var(--txt2); margin-top:2px}
+.rec .l3{display:flex; gap:6px; margin-top:8px}
+.rec .l3 button{flex:1 1 0; min-height:42px; font-size:14px; border:1px solid var(--bord); background:#f7f9f7; border-radius:3px; font-weight:600; color:var(--txt)}
+.rec .l3 .del{color:var(--rouge); border-color:#e2c4c0; background:#fdf4f3}
+.empty{text-align:center; color:var(--txt2); padding:34px 10px; font-size:15px}
+/* ---------- toast ---------- */
+#toast{
+  position:fixed; left:50%; bottom:92px; transform:translateX(-50%) translateY(14px);
+  background:#1a211c; color:#fff; font-size:14.5px; padding:10px 16px; border-radius:3px;
+  opacity:0; pointer-events:none; transition:opacity .15s, transform .15s; z-index:60; max-width:90vw; text-align:center
+}
+#toast.on{opacity:1; transform:translateX(-50%) translateY(0)}
+
+.chips{display:flex; gap:6px; margin-top:8px; flex-wrap:wrap}
+.chip{flex:1 1 0; min-width:50px; min-height:46px; border:1px solid var(--bord); background:#fff; border-radius:3px; font-size:15px; font-weight:600; color:var(--txt)}
+.chip:active{background:var(--vert3)}
+.trow{background:#fff; border:1px solid var(--bord); border-radius:3px; padding:8px 10px; margin-bottom:8px}
+.trow .tl{font-size:15px; font-weight:600; line-height:1.3}
+.trow .ta{display:flex; gap:6px; margin-top:7px}
+.trow .ta button{flex:1 1 0; min-height:38px; font-size:13px; border:1px solid var(--bord); background:#f7f9f7; border-radius:3px; color:var(--txt); font-weight:600}
+.trow .ta .del{color:var(--rouge); border-color:#e2c4c0; background:#fdf4f3}
+.d-sub{font-size:10.5px; font-weight:700; letter-spacing:.9px; color:#1c1c1c; text-transform:uppercase; margin:12px 0 4px; border-top:1px solid #c9d2cb; padding-top:7px}
+/* ---------- impression ---------- */
+#printRoot{display:none}
+@page{size:A4; margin:12mm}
+@media print{
+  body{background:#fff; padding:0}
+  body > *:not(#printRoot){display:none !important}
+  #printRoot{display:block !important}
+  #printRoot .doc{border:0; padding:0; font-size:11pt}
+  #printRoot .d-ttl{font-size:15pt}
+  #printRoot table.d-tab th, #printRoot table.d-tab td{padding:3px 5px; font-size:9.5pt}
+  #printRoot table.d-tab td.work{font-size:9pt}
+  #printRoot .d-thumb{max-width:22mm; max-height:18mm}
+  #printRoot table.d-tab tr{break-inside:avoid}
+  #printRoot .d-sign{margin-top:8px}
+}
+/* programme du jour : rien ne depasse sur un telephone */
+#s-prog .card, #s-progvue .card, #s-prognw .card{overflow-wrap:anywhere}
+#s-prog .hint, #s-progvue .hint, #s-prognw .hint{overflow-wrap:anywhere}
+#s-prog .card b, #s-progvue .card b{flex:1 1 auto; min-width:0}
+</style>
+<style id="habillage120">
+/* ===== Maintenance OJO - habillage v120 : vert OJO dominant, cartes blanches, filets fins ===== */
+:root{
+  --vert:#1f4a3a; --vert2:#143327; --vert3:#e7efe9;
+  --bord:#d3e0d6; --bord2:#e8f0ea;
+  --txt:#16241d; --txt2:#5b6f63; --gris:#f5f8f5;
+  --rouge:#a02a1c; --rouge2:#fbeeeb; --ocre:#9a6410;
+}
+body{font-size:16px; line-height:1.45}
+.top{
+  background:linear-gradient(180deg,#1f4a3a 0%,#1a4031 100%);
+  border-bottom:0; box-shadow:0 2px 6px rgba(20,51,39,.18);
+  padding:calc(10px + env(safe-area-inset-top)) 14px 10px;
+}
+.top .ttl{font-size:16.5px; letter-spacing:.2px}
+.top .site{opacity:.95; letter-spacing:.8px}
+.top .back{border-radius:9px; border-color:rgba(255,255,255,.3)}
+main{max-width:760px; padding:18px 14px 14px}
+.sec{margin:0 0 18px}
+.sec > .h{
+  font-size:11.5px; letter-spacing:1.3px; color:#1f4a3a;
+  border-bottom:2px solid var(--vert3); padding-bottom:8px; margin-bottom:10px;
+}
+.sec > .h span{color:#6b7f72}
+.card{
+  background:#fff; border:1px solid var(--bord); border-radius:10px; padding:14px;
+  box-shadow:0 1px 2px rgba(22,36,29,.05);
+}
+.card + .card{margin-top:10px}
+.hint{color:#5b6f63; font-size:13.5px; line-height:1.45}
+.btn{border-radius:10px; border-color:var(--bord); min-height:54px; background:#fff; font-size:16.5px}
+.btn:active{background:#eef4ef}
+.btn.primary{background:#1f4a3a; border-color:#1f4a3a; box-shadow:0 1px 3px rgba(20,51,39,.22)}
+.btn.primary:active{background:#143327}
+.btn.sm{min-height:44px}
+.sel{border-color:#1f4a3a; background:var(--vert3); box-shadow:inset 0 0 0 1px #1f4a3a}
+.mach .code{border-radius:7px; background:var(--vert3); color:#1f4a3a; border-color:#cfe0d4}
+.panne .ct{border-radius:6px}
+.panne .nw{border-radius:6px}
+label.lb{color:#1f4a3a; letter-spacing:1px; margin:16px 0 6px}
+input[type=text], input[type=date], input[type=time], textarea, select{
+  border-radius:9px; border-color:var(--bord); background:#fff; font-size:16.5px;
+}
+input:focus, textarea:focus, select:focus{
+  outline:2px solid #a9c9b5; outline-offset:0; border-color:#1f4a3a;
+}
+.dur{border-radius:9px; border-color:var(--bord); background:#fff}
+.calc{border-top:1px solid var(--bord2); padding-top:12px}
+.calc .ct{color:#1f4a3a; letter-spacing:.6px; text-transform:uppercase; font-size:11.5px}
+.ph{border-radius:8px}
+/* chiffres et cartes du tableau de bord */
+.dbig{border-radius:12px; overflow:hidden; border:1px solid var(--bord); background:#fff; box-shadow:0 1px 2px rgba(22,36,29,.05)}
+.dbig > div{border-color:var(--bord2) !important}
+.dbig .n{color:#1f4a3a; font-size:30px; letter-spacing:.2px}
+.dbig .l{color:#6b7f72; letter-spacing:1px}
+.dcard{background:#fff; border:1px solid var(--bord); border-radius:10px; padding:12px 14px; box-shadow:0 1px 2px rgba(22,36,29,.05)}
+.dcard.neuf{border-left:3px solid #c98a2e}
+.dcard .dl1{font-weight:700}
+.badge-new{border-radius:6px; letter-spacing:.8px}
+#dashEvo .dcard + .dcard{margin-top:8px}
+
+</style>
+<style>
+/* ---------- écran Schémas L1 & L2 ---------- */
+.pick{display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%;
+  min-height:68px; padding:12px 14px; border:1px solid var(--bord); border-radius:10px; box-shadow:0 1px 2px rgba(22,36,29,.05);
+  background:#fff; color:var(--txt); text-decoration:none; text-align:left;
+  font-family:inherit; font-size:17px; font-weight:700; line-height:1.25; cursor:pointer}
+.pick + .pick{margin-top:8px}
+.pick:active{background:#eef2ef}
+.pick .bl{flex:1 1 auto; min-width:0}
+.pick .sub{display:block; font-size:12.5px; font-weight:400; color:var(--txt2); margin-top:3px; letter-spacing:0}
+.pick .arw{flex:0 0 auto; color:var(--txt2); font-size:20px; line-height:1; font-weight:400}
+.pick .st{flex:0 0 auto; font-size:10.5px; font-weight:700; letter-spacing:.6px; padding:3px 6px;
+  border:1px solid var(--bord); border-radius:6px; color:var(--txt2); background:#fff; text-transform:uppercase}
+.pick .st.ok{color:#14563F; border-color:#c2d5c9; background:#f1f6f3}
+.pick .st.part{color:#a35a10; border-color:#e4cdb2; background:#fdf7ef}
+.pick .st.no{color:#7b8580; border-color:#d8ded9; background:#f7f8f7}
+.doc{border:1px solid var(--bord); background:#fff; border-radius:10px; overflow:hidden; box-shadow:0 1px 2px rgba(22,36,29,.05)}
+.doc .top2{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 12px; border-bottom:1px solid var(--bord2)}
+.doc .nm{font-size:14.5px; font-weight:700; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.doc .dt{font-size:12px; color:var(--txt2); flex:0 0 auto}
+.doc .im{display:block; background:#f2f4f2; padding:8px; text-align:center}
+.doc .im img{max-width:100%; max-height:420px; border:1px solid var(--bord); background:#fff}
+.doc .pd{display:flex; align-items:center; gap:12px; padding:16px 14px; background:#f7f8f7}
+.doc .pd .ic{width:38px; height:46px; flex:0 0 38px; border:1px solid #cfd6d1; background:#fff; border-radius:2px;
+  display:flex; align-items:center; justify-content:center; font-size:10.5px; font-weight:800; letter-spacing:.5px; color:var(--rouge)}
+.doc .pd .tx{font-size:13.5px; color:var(--txt2); line-height:1.35}
+.doc .meta{padding:10px 12px; border-top:1px solid var(--bord2)}
+.doc .meta b{display:block; font-size:14.5px; line-height:1.3}
+.doc .meta span{display:block; font-size:12px; color:var(--txt2); margin-top:2px}
+.doc .acts{display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:10px 12px; border-top:1px solid var(--bord2)}
+.doc .acts .btn{min-height:46px; font-size:15px; justify-content:center}
+.doc .acts .one{grid-column:1 / -1}
+.doc .acts.deux{grid-template-columns:1fr 1fr}
+.vide{border:1px dashed #c2cbc5; border-radius:10px; background:#fbfcfb; padding:20px 14px; text-align:center}
+.vide .t{font-size:15px; font-weight:700; color:var(--txt)}
+.vide .s{font-size:13px; color:var(--txt2); margin:5px 0 12px}
+.vide .btn{justify-content:center; max-width:340px; margin:0 auto}
+.zoom{position:fixed; inset:0; background:#111; z-index:200; display:none; overflow:auto}
+.zoom.on{display:block}
+.zoom img{display:block; width:100%; height:auto}
+.zoom .cl{position:fixed; top:calc(8px + env(safe-area-inset-top)); right:10px; z-index:201; width:44px; height:44px;
+  border:1px solid rgba(255,255,255,.45); background:rgba(0,0,0,.55); color:#fff; font-size:22px; border-radius:9px}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <button class="back" id="back" aria-label="Retour">&#8249;</button>
+  <div class="blk">
+    <div class="site"><svg class="gear" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><path d="M50 26a24 24 0 100 48 24 24 0 000-48zm0 15a9 9 0 110 18 9 9 0 010-18z"/><rect x="44" y="6" width="12" height="16" rx="1"/><rect x="44" y="78" width="12" height="16" rx="1"/><rect x="6" y="44" width="16" height="12" rx="1"/><rect x="78" y="44" width="16" height="12" rx="1"/><g transform="rotate(45 50 50)"><rect x="44" y="6" width="12" height="16" rx="1"/><rect x="44" y="78" width="12" height="16" rx="1"/><rect x="6" y="44" width="16" height="12" rx="1"/><rect x="78" y="44" width="16" height="12" rx="1"/></g></svg>OJO INDUSTRIES &middot; SETTAT</div>
+    <div class="ttl" id="ttl">Schémas L1 &amp; L2</div>
+  </div>
+</header>
+
+<main>
+
+<!-- ============ LIGNES ============ -->
+<section class="screen on" id="s-lignes">
+  <div class="sec">
+    <div class="h">Ligne de production</div>
+    <div id="lignesList"></div>
+    <div class="hint">Chaque machine a deux schémas : électrique et mécanique.</div>
+  </div>
+  <div class="sec">
+    <div class="h">Comment ça marche</div>
+    <div class="hint">Les techniciens consultent les schémas depuis leur téléphone, sans les imprimer. Les documents sont ajoutés machine par machine, et remplacés quand une version change.</div>
+  </div>
+  <div class="sec">
+    <div class="hint" id="verTxt"></div>
+  </div>
+</section>
+
+<!-- ============ MACHINES D'UNE LIGNE ============ -->
+<section class="screen" id="s-machines">
+  <div class="sec">
+    <div class="h" id="machHead">Machines</div>
+    <div id="machList"></div>
+    <div class="hint" id="machHint"></div>
+  </div>
+</section>
+
+<!-- ============ UNE MACHINE ============ -->
+<section class="screen" id="s-machine">
+  <div class="sec">
+    <div class="h" id="mcHead">Ligne</div>
+    <div class="seg c2" id="mcTabs">
+      <button type="button" data-p="elec">Électrique</button>
+      <button type="button" data-p="mec">Mécanique</button>
+    </div>
+  </div>
+  <div class="sec" id="mcSec">
+    <div class="h" id="mcPart">Schéma électrique <span id="mcSt"></span></div>
+    <div id="mcDoc"></div>
+  </div>
+  <div class="sec" id="mcAutreSec">
+    <div class="h">Autre schéma de la machine</div>
+    <button class="pick" id="mcAutre" type="button"><span class="bl" id="mcAutreTxt"></span><span class="arw">&#8250;</span></button>
+  </div>
+</section>
+
+</main>
+
+<div class="zoom" id="zoom"><button class="cl" id="zoomCl" aria-label="Fermer">&times;</button><img id="zoomImg" alt=""></div>
+<input type="file" id="fileDepot" accept="application/pdf,image/*" hidden>
+
+<script>
+/* =====================================================================
+   SCHÉMAS DES LIGNES 1 ET 2
+   Deux fichiers à modifier pour faire vivre la page :
+     1) LIGNES  : les machines de chaque ligne, dans l'ordre de la ligne.
+     2) DOCS    : les schémas ajoutés, une ligne par document.
+   ===================================================================== */
+var LIGNES = {
+  L1: { nom:"Ligne 1", machines:[
+    { id:"souffleuse-l1",          nom:"Souffleuse Blomax 16" },
+    { id:"convoyeur-air-l1",       nom:"Convoyeur à air" },
+    { id:"soutireuse-l1",          nom:"Soutireuse KHS" },
+    { id:"convoyeur-bouteilles-l1",nom:"Convoyeur bouteilles" },
+    { id:"etiqueteuse-l1",         nom:"Étiqueteuse Krones" },
+    { id:"fardeleuse-l1",          nom:"Fardeleuse" },
+    { id:"convoyeur-pack-l1",      nom:"Convoyeur pack" },
+    { id:"palettiseur-l1",         nom:"Palettiseur" }
+  ]},
+  L2: { nom:"Ligne 2", machines:[
+    { id:"souffleuse-l2",          nom:"Souffleuse Blomax 24" },
+    { id:"convoyeur-air-l2",       nom:"Convoyeur à air" },
+    { id:"soutireuse-l2",          nom:"Soutireuse KHS" },
+    { id:"convoyeur-bouteilles-l2",nom:"Convoyeur bouteilles" },
+    { id:"etiqueteuse-l2",         nom:"Étiqueteuse Sacmi" },
+    { id:"fardeleuse-l2",          nom:"Fardeleuse" },
+    { id:"convoyeur-pack-l2",      nom:"Convoyeur pack" },
+    { id:"palettiseur-l2",         nom:"Palettiseur SIPA" }
+  ]}
+};
+
+/* Clé : "<ligne>/<machine>/<elec|mec>".
+   fichier : le PDF ou la photo du schéma ; apercu : une image de la première page
+   (facultatif) ; nom : le nom affiché ; date : jour du dépôt ; pages : nombre de pages. */
+var DOCS = {};
+
+var DEPOT_ACTIF = false;   /* false : les schémas sont ajoutés au site par le responsable ; true : dépôt depuis le téléphone */
+var PART_NOM = { elec:"Schéma électrique", mec:"Schéma mécanique" };
+var PART_COURT = { elec:"Électrique", mec:"Mécanique" };
+var APP_VER = "1", APP_DATE = "01/01/2027";
+var LS = "ojo.schemas.v1";
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c];}); }
+function pad2(n){ return (n<10?"0":"")+n; }
+function todayFR(){ var d=new Date(); return pad2(d.getDate())+"/"+pad2(d.getMonth()+1)+"/"+d.getFullYear(); }
+
+function locaux(){ try{ return JSON.parse(localStorage.getItem(LS) || "{}") || {}; }catch(e){ return {}; } }
+function locauxSet(o){ try{ localStorage.setItem(LS, JSON.stringify(o)); }catch(e){} }
+function docDe(ligne, mach, part){
+  var l = locaux(), k = ligne+"/"+mach+"/"+part;
+  if(l[k]) return l[k];
+  if(DOCS[k]) return DOCS[k];
+  return null;
+}
+function nbDocs(ligne, mach){
+  var n=0; ["elec","mec"].forEach(function(p){ if(docDe(ligne,mach,p)) n++; }); return n;
+}
+function nbDocsLigne(ligne){
+  var n=0; LIGNES[ligne].machines.forEach(function(m){ n += nbDocs(ligne, m.id); }); return n;
+}
+
+/* ---------------- routage : #/L2/convoyeur-bouteilles-l2/mec ---------------- */
+function route(){
+  var h = String(location.hash || "").replace(/^#\/?/, "");
+  var a = h.split("/").filter(function(x){ return x; });
+  var ligne = (a[0]||"").toUpperCase(), mach = a[1]||"", part = a[2]||"elec";
+  if(!LIGNES[ligne]){ ecran("lignes"); return; }
+  var m = LIGNES[ligne].machines.filter(function(x){ return x.id===mach; })[0];
+  if(!m){ ecran("machines", ligne); return; }
+  ecran("machine", ligne, m, (part==="mec"?"mec":"elec"));
+}
+function ecran(nom, ligne, mach, part){
+  ["s-lignes","s-machines","s-machine"].forEach(function(id){ $(id).classList.toggle("on", id==="s-"+nom); });
+  if(nom==="lignes"){ $("ttl").textContent = "Schémas L1 & L2"; renderLignes(); }
+  if(nom==="machines"){ $("ttl").textContent = "Schémas " + ligne; renderMachines(ligne); }
+  if(nom==="machine"){ $("ttl").textContent = mach.nom; renderMachine(ligne, mach, part); }
+  window.scrollTo(0,0);
+}
+
+/* ---------------- écran 1 : les deux lignes ---------------- */
+function renderLignes(){
+  var h = $("lignesList"); h.innerHTML = "";
+  ["L1","L2"].forEach(function(l){
+    var n = LIGNES[l].machines.length, d = nbDocsLigne(l);
+    var a = document.createElement("a");
+    a.className = "pick"; a.href = "#/"+l;
+    var dTxt = d ? (d+' schéma'+(d>1?"s":"")+' ajouté'+(d>1?"s":"")) : "aucun schéma ajouté";
+    a.innerHTML = '<span class="bl">'+esc(LIGNES[l].nom)+
+      '<span class="sub">'+n+' machines &middot; '+dTxt+'</span></span>'+
+      '<span class="arw">&#8250;</span>';
+    h.appendChild(a);
+  });
+  $("verTxt").textContent = "Schémas L1 & L2 — version " + APP_VER + " du " + APP_DATE;
+}
+
+/* ---------------- écran 2 : les machines d'une ligne ---------------- */
+function renderMachines(ligne){
+  var L = LIGNES[ligne];
+  $("machHead").innerHTML = esc(L.nom) + ' <span>'+L.machines.length+' machines</span>';
+  var h = $("machList"); h.innerHTML = "";
+  L.machines.forEach(function(m){
+    var n = nbDocs(ligne, m.id);
+    var cls = n===2 ? "ok" : (n===1 ? "part" : "no");
+    var txt = n===2 ? "2 / 2" : (n===1 ? "1 / 2" : "à faire");
+    var a = document.createElement("a");
+    a.className = "pick"; a.href = "#/"+ligne+"/"+m.id+"/elec";
+    a.innerHTML = '<span class="bl">'+esc(m.nom)+
+      '<span class="sub">Électrique &middot; Mécanique</span></span>'+
+      '<span class="st '+cls+'">'+txt+'</span><span class="arw">&#8250;</span>';
+    h.appendChild(a);
+  });
+  $("machHint").textContent = "Ouvrez une machine pour voir son schéma électrique et son schéma mécanique.";
+}
+
+/* ---------------- écran 3 : une machine ---------------- */
+function renderMachine(ligne, mach, part){
+  var n = nbDocs(ligne, mach.id);
+  $("mcHead").innerHTML = esc(LIGNES[ligne].nom) + ' <span>'+n+' / 2 schémas ajoutés</span>';
+  document.querySelectorAll("#mcTabs button").forEach(function(b){ b.classList.toggle("on", b.dataset.p===part); });
+  var d = docDe(ligne, mach.id, part);
+  $("mcPart").innerHTML = esc(PART_NOM[part]) + ' <span>'+(d ? "ajouté le "+(d.date||"") : "à ajouter")+'</span>';
+
+  var h = $("mcDoc"); h.innerHTML = "";
+  if(d){
+    var isImg = String(d.mime||"").indexOf("image")===0;
+    var apercu = d.apercu ? '<div class="im"><img src="'+esc(d.apercu)+'" alt="Aperçu du schéma"></div>' : "";
+    var bloc = (!d.apercu && !isImg)
+      ? '<div class="pd"><div class="ic">PDF</div><div class="tx">'+(d.pages? d.pages+" page"+(d.pages>1?"s":"") : "Document PDF")+'</div></div>' : "";
+    var meta = (isImg ? "Photo" : "PDF") + (d.pages && d.pages>1 ? " &middot; "+d.pages+" pages" : "") + (d.date ? " &middot; ajouté le "+esc(d.date) : "");
+    var box = document.createElement("div"); box.className = "doc";
+    box.innerHTML = apercu + bloc +
+      '<div class="meta"><b>'+esc(d.nom || "Schéma")+'</b><span>'+meta+'</span></div>'+
+      '<div class="acts'+(DEPOT_ACTIF ? "" : " deux")+'">'+
+        '<button class="btn primary" id="btnOpen">Ouvrir</button>'+
+        '<button class="btn" id="btnDl">Télécharger</button>'+
+        (DEPOT_ACTIF ? '<button class="btn one" id="btnRep">Remplacer ce schéma</button>' : '')+
+      '</div>';
+    h.appendChild(box);
+    $("btnOpen").onclick = function(){ ouvrir(d); };
+    $("btnDl").onclick = function(){ telecharger(d); };
+    if(DEPOT_ACTIF) $("btnRep").onclick = function(){ demanderFichier(ligne, mach, part, true); };
+  }else{
+    var v = document.createElement("div"); v.className = "vide";
+    v.innerHTML = '<div class="t">Aucun schéma ajouté</div>'+
+      '<div class="s">'+(DEPOT_ACTIF
+        ? 'Une photo ou un PDF du '+esc(PART_NOM[part].toLowerCase())+'.'
+        : 'Le '+esc(PART_NOM[part].toLowerCase())+' de cette machine sera ajouté ici dès qu\'il sera disponible.')+'</div>'+
+      (DEPOT_ACTIF ? '<button class="btn primary" id="btnDep">Déposer le schéma</button>' : '');
+    h.appendChild(v);
+    if(DEPOT_ACTIF) $("btnDep").onclick = function(){ demanderFichier(ligne, mach, part, false); };
+  }
+
+  var autre = part==="elec" ? "mec" : "elec";
+  var da = docDe(ligne, mach.id, autre);
+  $("mcAutreTxt").innerHTML = esc(PART_NOM[autre]) + '<span class="sub">'+(da ? "ajouté le " + esc(da.date||"") : "pas encore ajouté")+'</span>';
+  $("mcAutre").onclick = function(){ location.hash = "#/"+ligne+"/"+mach.id+"/"+autre; };
+}
+
+/* ---------------- ouvrir / télécharger ---------------- */
+function lienDoc(d){
+  if(d.url) return d.url;
+  return d.data || "";
+}
+function ouvrir(d){
+  var u = lienDoc(d);
+  if(!u) return;
+  if(d.mime && d.mime.indexOf("image")===0 || (d.data && String(d.data).indexOf("data:image")===0)){
+    $("zoomImg").src = u; $("zoom").classList.add("on"); return;
+  }
+  window.open(u, "_blank", "noopener");
+}
+function telecharger(d){
+  var u = lienDoc(d); if(!u) return;
+  var a = document.createElement("a");
+  a.href = u; a.download = d.nom ? (d.nom.replace(/[^A-Za-z0-9À-ÿ _-]/g,"")+".pdf") : "schema.pdf";
+  a.target = "_blank"; a.rel = "noopener";
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){ try{ document.body.removeChild(a); }catch(e){} }, 4000);
+}
+$("zoomCl").onclick = function(){ $("zoom").classList.remove("on"); $("zoomImg").src=""; };
+$("zoom").onclick = function(e){ if(e.target.id==="zoom"){ $("zoom").classList.remove("on"); $("zoomImg").src=""; } };
+
+/* ---------------- dépôt d'un document ---------------- */
+var DEPOT = null;
+function demanderFichier(ligne, mach, part, remplace){
+  DEPOT = { ligne:ligne, mach:mach, part:part, remplace:remplace };
+  var f = $("fileDepot"); f.value = ""; f.click();
+}
+$("fileDepot").onchange = function(e){
+  var f = e.target.files && e.target.files[0];
+  if(!f || !DEPOT) return;
+  var mime = String(f.type || "").toLowerCase();
+  var bon = mime==="application/pdf" || mime.indexOf("image/")===0 || /\.(pdf|jpe?g|png)$/i.test(f.name||"");
+  if(!bon){ alert("Seuls les PDF et les photos sont acceptés."); return; }
+  if(f.size > 3*1024*1024){ alert("Fichier trop lourd : 3 Mo au maximum."); return; }
+  var r = new FileReader();
+  r.onload = function(){
+    var l = locaux();
+    l[DEPOT.ligne+"/"+DEPOT.mach.id+"/"+DEPOT.part] = {
+      data: String(r.result || ""),
+      mime: mime || (/\.pdf$/i.test(f.name) ? "application/pdf" : "image/jpeg"),
+      nom: String(f.name || "Schéma").replace(/\.[A-Za-z0-9]{1,6}$/, ""),
+      date: todayFR(), local:true
+    };
+    locauxSet(l);
+    renderMachine(DEPOT.ligne, DEPOT.mach, DEPOT.part);
+    var d = DEPOT; DEPOT = null;
+    ecran("machine", d.ligne, d.mach, d.part);
+  };
+  r.readAsDataURL(f);
+};
+
+/* ---------------- barre du haut : retour ---------------- */
+$("back").onclick = function(){
+  var h = String(location.hash || "").replace(/^#\/?/, "");
+  var a = h.split("/").filter(function(x){ return x; });
+  if(a.length >= 2){ location.hash = "#/" + a[0].toUpperCase(); }
+  else if(a.length === 1){ location.hash = "#/"; }
+  else { location.href = "./index.html"; }
+};
+
+document.querySelectorAll("#mcTabs button").forEach(function(b){
+  b.onclick = function(){
+    var h = String(location.hash || "").replace(/^#\/?/, "");
+    var a = h.split("/").filter(function(x){ return x; });
+    if(a.length >= 2) location.hash = "#/"+a[0].toUpperCase()+"/"+a[1]+"/"+b.dataset.p;
+  };
+});
+
+window.addEventListener("hashchange", route);
+route();
+</script>
+</body>
+</html>
