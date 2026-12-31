@@ -547,6 +547,12 @@ input:focus, textarea:focus, select:focus{
     <div class="hint">Une fiche par poste. Tous les arrêts du poste se notent dedans.</div>
   </div>
 
+  <div class="sec" id="secSchemas">
+    <div class="h">Schémas</div>
+    <div id="schemasList"></div>
+    <div class="hint" id="schemasHint">Les schémas de l'usine. Les techniciens consultent ; le responsable complète les références.</div>
+  </div>
+
   <div class="sec" id="secRegistre">
     <div class="h"><span id="regHeadTxt">Registre</span> <span id="cntTxt">0 fiche</span></div>
     <button class="btn" id="btnList">Fiches terminées<span class="arw">&#8250;</span></button>
@@ -2373,7 +2379,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "125";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "127";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "31/12/2026"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -14269,5 +14275,35 @@ if($("pnDate")) $("pnDate").onchange = () => { if(PROG_NEW) PROG_NEW.date = $("p
     <button class="btn wide" id="phChoixNon" style="margin-top:8px">Annuler</button>
   </div>
 </div>
+<script>
+/* ---------- Schémas de l'usine ----------
+   Un seul endroit, une liste : on ajoute un schéma en ajoutant une ligne ici. */
+const SCHEMAS = [
+  { id:"convoyeurs", titre:"Convoyeurs du pack",
+    sous:"13 convoyeurs C1 à C13 · moteurs, réducteurs, photocellules",
+    url:"./schema-convoyeurs.html" }
+];
+function schemasRender(){
+  const host = $("schemasList");
+  if(!host) return;
+  host.innerHTML = "";
+  if(!SCHEMAS.length){ $("schemasHint").hidden = true; return; }
+  $("schemasHint").hidden = false;
+  SCHEMAS.forEach(function(s, i){
+    const a = document.createElement("a");
+    a.className = "btn";
+    a.href = s.url;
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.style.cssText = "margin-top:" + (i ? 8 : 8) + "px;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;text-decoration:none";
+    a.innerHTML = '<span style="min-width:0"><b style="display:block">' + esc(s.titre) + '</b>' +
+                  '<span style="display:block;font-size:12.5px;font-weight:400;color:#6B7570;margin-top:2px">' + esc(s.sous) + '</span></span>' +
+                  '<span class="arw">&#8250;</span>';
+    a.setAttribute("aria-label", s.titre + " — " + s.sous);
+    host.appendChild(a);
+  });
+}
+schemasRender();
+</script>
 </body>
 </html>
