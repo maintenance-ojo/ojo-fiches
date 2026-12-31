@@ -531,7 +531,7 @@ input:focus, textarea:focus, select:focus{
   </div>
 
   <div class="sec" id="moiCard">
-    <div class="h">Technicien de ce téléphone</div>
+    <div class="h" id="moiHead">Technicien de ce téléphone</div>
     <div id="moiLine" style="font-size:15px; line-height:1.35; margin-bottom:10px"></div>
     <button class="btn sm" id="btnMoiChange" style="justify-content:center">Entrer mon code</button>
     <button class="btn sm" id="btnMoiSwitch" style="justify-content:center; margin-top:8px" hidden>Changer de compte sur ce téléphone</button>
@@ -546,14 +546,14 @@ input:focus, textarea:focus, select:focus{
     <div class="hint">Une fiche par poste. Tous les arrêts du poste se notent dedans.</div>
   </div>
 
-  <div class="sec">
-    <div class="h">Registre <span id="cntTxt">0 fiche</span></div>
+  <div class="sec" id="secRegistre">
+    <div class="h"><span id="regHeadTxt">Registre</span> <span id="cntTxt">0 fiche</span></div>
     <button class="btn" id="btnList">Fiches terminées<span class="arw">&#8250;</span></button>
     <button class="btn" id="btnCsv" style="margin-top:8px">Exporter pour Excel (.csv)</button>
     <div class="hint" id="homeFoot"></div>
   </div>
 
-  <div class="sec">
+  <div class="sec" id="secEnvoi">
     <div class="h">Envoi au responsable</div>
     <div class="hint" id="homePubEtat" style="margin-bottom:8px">—</div>
     <button class="btn sm" id="btnHomePub" hidden>Envoyer mes fiches maintenant</button>
@@ -589,7 +589,7 @@ input:focus, textarea:focus, select:focus{
       <button class="btn" id="btnRespRetour" style="margin-top:10px">Retour<span class="arw">&#8249;</span></button>
     </div>
     <div class="hint" id="newFiches" hidden style="margin-top:6px; font-weight:700; color:#1c1c1c"></div>
-    <div class="hint">Supprimer une fiche, une photo ou une tâche de la liste demande le code du responsable.
+    <div class="hint" id="respHint">Supprimer une fiche, une photo ou une tâche de la liste demande le code du responsable.
     Chaque téléphone publie ses fiches ; le tableau de bord additionne celles de toute l'équipe.</div>
   </div>
 </section>
@@ -2372,8 +2372,8 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "123";          /* affichee en pied d'accueil, a changer a chaque version */
-const APP_DATE = "30/12/2026"; /* date de la version, a changer a chaque version */
+const APP_VER = "124";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_DATE = "31/12/2026"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -2664,6 +2664,7 @@ function go(s, push){
   document.querySelectorAll(".screen").forEach(el => el.classList.remove("on"));
   $("s-" + s).classList.add("on");
   $("ttl").textContent = TITLES[s] || "";
+  if(s === "list" && (typeof estDirecteurSeul === "function") && estDirecteurSeul()) $("ttl").textContent = "Fiches de l'équipe";
   $("back").disabled = (stack.length <= 1);
   $("bar").hidden = !(s === "entry" || s === "close" || s === "travail");
   if(s === "entry") $("btnNext").textContent = "Enregistrer l'arrêt";
@@ -2815,7 +2816,7 @@ function renderHome(){
   if(typeof progAccueilTxt === "function") progAccueilTxt();
   if($("storageBlock")){
     $("storageBlock").hidden = storeOK || DEGRADE;
-    $("secNew").hidden = !storeOK && !DEGRADE;
+    $("secNew").hidden = (!storeOK && !DEGRADE) || ((typeof estDirecteurSeul === "function") && estDirecteurSeul());
     $("degradeWarn").hidden = !DEGRADE;
   }
   const n = FICHES.length;
@@ -5387,8 +5388,8 @@ function renderTechSel(){
   mk("Tous", "", fichesRegistre().length);
   Object.keys(par).sort().forEach(k => mk(nomCourt(k), k, par[k]));
   if($("techSelFoot")) $("techSelFoot").textContent = Object.keys(par).length > 1
-    ? "Ce que chaque technicien a enregistré sur son téléphone. Lecture seule : une fiche se corrige sur son téléphone."
-    : "Ce que ce technicien a enregistré sur son téléphone. Lecture seule.";
+    ? "Ce que chaque technicien a enregistré sur son téléphone. Une fiche se corrige sur son téléphone."
+    : "Ce que ce technicien a enregistré sur son téléphone.";
 }
 function renderList(){
   const host = $("recList");
@@ -6849,14 +6850,31 @@ function updateRespChip(){
   if($("parSuiviSec")) $("parSuiviSec").hidden = !RESP;     /* suivi machine : réglage responsable */
   if($("btnHomeSuivi")) $("btnHomeSuivi").hidden = !suiviVisible();
   majDiffBox();                                              /* la notation peut être réservée au responsable */
+  /* Parametres et Apercu ne servent qu'au responsable : pour un directeur ils ne font rien */
   const ap = $("btnHomeApercu"), pm = $("btnHomeParam");
-  if(ap) ap.hidden = !(RESP || aRole(API, "directeur"));
-  if(pm) pm.hidden = !(RESP || aRole(API, "directeur"));
+  if(ap) ap.hidden = !RESP;
+  if(pm) pm.hidden = !RESP;
+  /* un directeur ne voit que ce qui marche pour lui (v124) :
+     un directeur simple (PDG, lecture seule) n'a rien a faire des fiches de poste ;
+     un directeur qui remplit aussi des fiches (Anas) garde son poste de travail. */
+  const dir = aRole(API, "directeur") && !RESP;
+  const dirSeul = (typeof estDirecteurSeul === "function") && estDirecteurSeul();
+  if($("btnResp")) $("btnResp").hidden = dir;                 /* pas de code responsable pour un directeur */
+  if($("moiCard")) $("moiCard").hidden = dirSeul;             /* pas de code technicien a saisir */
+  if($("secNew")) $("secNew").hidden = dirSeul;              /* poste de travail */
+  /* registre : un directeur y trouve la liste des fiches de l'equipe (avec le choix du
+     technicien) et l'export Excel ; on masque seulement le compteur du telephone */
+  if($("regHeadTxt")) $("regHeadTxt").textContent = dirSeul ? "Fiches de l'équipe" : "Registre";
+  if($("cntTxt")) $("cntTxt").hidden = dirSeul;
+  if($("homeFoot")) $("homeFoot").hidden = dirSeul;          /* compteur du telephone : toujours 0 chez lui */
+  if($("secEnvoi")) $("secEnvoi").hidden = dirSeul;          /* envoi et recuperation de fiches */
+  if($("respHint")) $("respHint").hidden = dirSeul;          /* phrase sur le code du responsable */
+  if($("btnHomeSuivi")) $("btnHomeSuivi").hidden = !suiviVisible() || dirSeul;   /* suivi machine : il ne peut rien y creer */
   const tv = $("btnTravaux");
   if(tv){
     const tech = !!(MOI && MOI.nom);
     tv.hidden = !(RESP || aRole(API, "directeur") || tech);
-    tv.textContent = RESP ? "Travaux" : (aRole(API, "directeur") ? "Travaux (lecture seule)" : "Mes travaux");
+    tv.textContent = RESP ? "Travaux" : (aRole(API, "directeur") ? "Travaux" : "Mes travaux");
     const n = (typeof travAFairePour === "function") ? travAFairePour() : 0;
     if(!RESP && n) tv.textContent = "Mes travaux (" + n + " à faire)";
   }
@@ -8688,6 +8706,11 @@ function dashSources(){
   const at = dist.at ? syncHeure(dist.at) : "";
   $("dashSrcFoot").textContent = at ? ("Dernière lecture des fiches des autres téléphones : " + at)
                                     : "Les fiches des autres téléphones n'ont pas encore été lues.";
+  /* v124 : relire les fiches est le travail du responsable ; un compte de consultation
+     (PDG, directeur) ne voit ni le bouton ni l'heure de la derniere lecture */
+  const consulte = (typeof estDirecteur === "function") && estDirecteur();
+  if($("btnDashReload")) $("btnDashReload").hidden = consulte;
+  if($("dashSrcFoot")) $("dashSrcFoot").hidden = consulte;
 }
 /* v74 : graphiques en colonnes — une colonne par machine / par cause.
    Hauteur = temps d'arret sur la periode, valeur au-dessus, nom en dessous. */
@@ -8948,7 +8971,7 @@ function dashRender(){
     fTechs(f).forEach(t => parPoste[k].techs[t] = 1);
   });
   const doubles = Object.keys(parPoste).filter(k => parPoste[k].n > 1);
-  if($("dashDoublesBox")) $("dashDoublesBox").hidden = !doubles.length;
+  if($("dashDoublesBox")) $("dashDoublesBox").hidden = !doubles.length || ((typeof estDirecteur === "function") && estDirecteur());
   if($("dashDoubles")){
     $("dashDoubles").hidden = !doubles.length;
     $("dashDoubles").innerHTML = doubles.length
@@ -9113,7 +9136,7 @@ function renderRap(){
     d.onclick = () => { RAP_RETOUR = true; renderPreview(f, "rap"); go("preview"); };
     host.appendChild(d);
   });
-  if($("rapFoot")) $("rapFoot").textContent = "Lecture seule : touchez une fiche pour la lire ou l'exporter en PDF.";
+  if($("rapFoot")) $("rapFoot").textContent = "Touchez une fiche pour la lire ou l'exporter en PDF.";
 }
 let RAP_RETOUR = false;
 function openRap(){
@@ -10056,7 +10079,9 @@ function entrerApercu(tech, nom, role, roles){
   updateRespChip();
   setStack(["home"], "home");
   renderHome();
-  if(rl.indexOf("directeur") >= 0) go("dash");
+  /* le tableau de bord doit s'ouvrir par le meme chemin que le bouton,
+     sinon il s'affiche vide (aucun chiffre) : c'est le defaut vu en apercu */
+  if(rl.indexOf("directeur") >= 0 && $("btnDash")) $("btnDash").click();
   toast("Aperçu de " + (nom || tech) + ". Lecture seule.");
 }
 function quitterApercu(){
@@ -10524,7 +10549,7 @@ function renderTravaux(){
   $("travauxHead").textContent = resp ? "Travaux" : "Mes travaux";
   $("travauxIntro").textContent = RESP
     ? "Vous donnez le travail, il arrive sur le téléphone des techniciens. Ici vous voyez qui a fait quoi. Les actions d'un suivi machine arrivent ici sans technicien : c'est vous qui choisissez qui les fait."
-    : (aRole(API, "directeur") ? "Lecture seule : ce que le responsable a donné aux techniciens." : "Ce que le responsable vous a donné.");
+    : (aRole(API, "directeur") ? "Ce que le responsable a donné aux techniciens." : "Ce que le responsable vous a donné.");
   if($("btnNewTravail")) $("btnNewTravail").hidden = !peutCreerTravail();
   if($("travauxFiltres")) $("travauxFiltres").hidden = !resp;
   if(resp && $("tvFTech") && $("tvFTech").options.length <= 1){
