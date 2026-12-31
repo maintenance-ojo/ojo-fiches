@@ -1646,6 +1646,10 @@ input:focus, textarea:focus, select:focus{
 <!-- ============ UN TRAVAIL ============ -->
 <section class="screen" id="s-travailvue">
   <div class="sec" id="tvHeadSec"></div>
+  <div class="sec" id="tvPhotoSec" hidden>
+    <div class="h">Photo du travail</div>
+    <div id="tvPhotoTrav"></div>
+  </div>
   <div class="sec">
     <div class="h">Ce qu'il y a à faire</div>
     <div id="tvTaches"></div>
@@ -1715,6 +1719,14 @@ input:focus, textarea:focus, select:focus{
 
       <label class="lb" for="tnTaches">Ce qu'il y a à faire (une tâche par ligne)</label>
       <textarea id="tnTaches" placeholder="Exemple :&#10;Démonter le capot de la souffleuse&#10;Changer les pinces de mandrin&#10;Régler les guides d'entrée" style="min-height:110px"></textarea>
+
+      <label class="lb">Photo du travail (facultatif)</label>
+      <div class="hint" style="margin-bottom:8px">La machine ou la pièce à changer : le technicien voit cette photo avec le travail, sur son téléphone.</div>
+      <div class="phgrid" id="tnPhotoGrid"></div>
+      <button class="btn sm wide" id="btnTnPhoto" style="margin-top:6px">Ajouter une photo</button>
+      <div class="hint" id="tnPhotoHint" style="margin-top:6px"></div>
+      <input type="file" id="fTnPhoto" accept="image/*" capture="environment" class="fhidden">
+      <input type="file" id="fTnGal" accept="image/*" multiple class="fhidden">
     </div>
 
     <div id="tnProg" hidden>
@@ -2379,7 +2391,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "129";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "130";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "31/12/2026"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -10206,8 +10218,10 @@ const TYPES_TRAV = { preventive:"Préventive", curative:"Curative", format:"Chan
 let TRAVAUX = [];
 let TV = null;            /* le travail ouvert */
 let TV_PHOTO = "";        /* photo du travail ouvert */
-let TV_FAIT_PHOTO = "";   /* photo ajoutee en marquant fait */
+let TV_FAIT_PHOTOS = [];  /* photos ajoutees en marquant fait (4 au maximum) */
 let TN_TECHS = [];        /* techniciens choisis pour un nouveau travail */
+let TN_PHOTOS = [];       /* photos jointes au travail (data URL redimensionnees), 4 au maximum */
+const MAX_PHOTOS_TRAVAIL = 4;
 let TN_EDIT = null;       /* null = nouveau travail, sinon l'id du travail modifie */
 
 function peutVoirTravaux(){ return !!(RESP || aRole(API, "directeur") || (MOI && MOI.nom)); }
@@ -10351,7 +10365,7 @@ function travCarte(t){
     '<div class="l2">' + esc(pg ? "Programme du jour" : travTypeTxt(t)) + ' · ' + esc(pg ? (pgMach.join(" · ") || "—") : (t.machine || "—")) + '</div>' +
     '<div class="l2">' + ((t.techs || []).length ? 'Technicien(s) : ' + esc(techTxt(t.techs)) : 'Technicien(s) : à assigner') + '</div>' +
     (pg ? '<div class="l2">' + esc(pgK.total + (pgK.total > 1 ? " travaux" : " travail") + " · " + pgK.fait + " fait" + (pgK.fait > 1 ? "s" : "") + (pgK.reste ? " · " + pgK.reste + " à faire" : "")) + '</div>'
-        : '<div class="l2">' + esc((t.taches || []).length + ((t.taches || []).length > 1 ? " tâches" : " tâche")) + '</div>') +
+        : '<div class="l2">' + esc((t.taches || []).length + ((t.taches || []).length > 1 ? " tâches" : " tâche")) + ((t.photos && t.photos.length) ? " · " + t.photos.length + " photo" + (t.photos.length > 1 ? "s" : "") : (t.photo ? " · photo jointe" : "")) + '</div>') +
     (pg ? ((pg.majBy && pg.majBy !== pg.tech) ? '<div class="l2">Rempli par ' + esc(nomAff(pg.majBy)) + '</div>' : '')
         : ((fait && t.fait && t.fait.by) ? '<div class="l2">' + esc(travFaitTxtSimple(t)) + '</div>' : '')) +
     (ann ? '<div class="l2">Annulé le ' + esc(atTxt(t.annuleAt || "")) + ' par ' + esc(nomAff(t.annulePar || "")) + ' · ' + esc(t.annuleMotif || "suivi annulé") + '</div>' : '') +
@@ -10684,6 +10698,12 @@ function renderTravailVue(){
       '<div class="r"><span class="k">État</span><span class="v">' + (travAnnule(t) ? "Annulé" : (fait ? "Fait" : "À faire")) + '</span></div>' +
       ((t.prog && t.prog.total) ? '<div class="r"><span class="k">Programme</span><span class="v">point ' + esc(String(t.prog.n || "")) + ' sur ' + esc(String(t.prog.total)) + '</span></div>' : '') +
     '</div>';
+  if($("tvPhotoSec")){
+    const phs = (t.photos && t.photos.length) ? t.photos : (t.photo ? [t.photo] : []);
+    $("tvPhotoSec").hidden = !phs.length;
+    if($("tvPhotoTrav")) $("tvPhotoTrav").innerHTML = phs.map((d, i) =>
+      '<img class="tv-photo" src="' + d + '" alt="photo du travail ' + (i + 1) + '" style="margin-top:6px">').join("");
+  }
   $("tvTaches").innerHTML = (t.taches || []).length
     ? '<ol class="tv-taches">' + t.taches.map(x => '<li>' + esc(x) + '</li>').join("") + '</ol>'
     : '<div class="empty">Aucune tâche écrite.</div>';
@@ -10693,7 +10713,8 @@ function renderTravailVue(){
     : fait
     ? ('<div class="tv-fait">' + travFaitTxt(t) + '</div>' +
        ((t.fait || {}).remarque ? '<div class="hint">Remarque : ' + esc(t.fait.remarque) + '</div>' : '') +
-       ((t.fait || {}).photo ? '<img class="tv-photo" src="' + t.fait.photo + '" alt="photo du travail">' : ''))
+       (((t.fait || {}).photos || ((t.fait || {}).photo ? [t.fait.photo] : [])).map((d, i) =>
+          '<img class="tv-photo" src="' + d + '" alt="photo du travail fait ' + (i + 1) + '" style="margin-top:6px">').join("")))
     : '<div class="hint">Pas encore marqué fait.</div>';
   const peut = peutMarquerTravail(t);
   $("tvFaireSec").hidden = fait || !peut;
@@ -10711,7 +10732,7 @@ function renderTravailVue(){
     ? h.map(m => '<div class="tv-hist">Modifié le ' + esc(atTxt(m.at)) + ' par <b>' + esc(nomAff(m.by || "")) + '</b> — ' + esc(m.txt) + '</div>').join("")
     : "";
   $("tvRemarque").value = "";
-  TV_FAIT_PHOTO = "";
+  TV_FAIT_PHOTOS = [];
   renderTvPhoto();
   $("btnTvWhatsapp").hidden = !peutVoirTravaux();
   renderTvDocs();
@@ -10882,7 +10903,22 @@ function fichierBase64(f){
 function renderTvPhoto(){
   const g = $("tvPhotoGrid");
   if(!g) return;
-  g.innerHTML = TV_FAIT_PHOTO ? '<img src="' + TV_FAIT_PHOTO + '" alt="photo" style="width:100%; border-radius:3px">' : "";
+  g.innerHTML = "";
+  TV_FAIT_PHOTOS.forEach((d, i) => {
+    const w = document.createElement("div");
+    w.style.cssText = "position:relative; display:block; width:100%; margin:0 0 8px 0";
+    const im = document.createElement("img");
+    im.src = d; im.alt = "photo " + (i + 1);
+    im.style.cssText = "width:100%; border-radius:3px; display:block";
+    const x = document.createElement("button");
+    x.type = "button"; x.textContent = "×";
+    x.setAttribute("aria-label", "Retirer la photo " + (i + 1));
+    x.style.cssText = "position:absolute; top:2px; right:2px; width:26px; height:26px; border:0; border-radius:50%; background:rgba(0,0,0,.65); color:#fff; font:700 16px/1 system-ui; cursor:pointer";
+    x.onclick = () => { TV_FAIT_PHOTOS.splice(i, 1); renderTvPhoto(); };
+    w.appendChild(im); w.appendChild(x);
+    g.appendChild(w);
+  });
+  if($("btnTvPhoto")) $("btnTvPhoto").hidden = TV_FAIT_PHOTOS.length >= MAX_PHOTOS_TRAVAIL;
 }
 async function marquerFait(){
   if(blocApercu()) return;
@@ -10894,7 +10930,7 @@ async function marquerFait(){
   if(moi && avec.indexOf(moi) < 0) avec.unshift(moi);
   if(!avec.length){ toast("Touchez au moins un nom : qui a travaillé sur ce travail ?"); return; }
   t.etat = "fait";
-  t.fait = { at:new Date().toISOString(), by:moi || avec[0], avec:avec, remarque:r, photo:TV_FAIT_PHOTO || "" };
+  t.fait = { at:new Date().toISOString(), by:moi || avec[0], avec:avec, remarque:r, photo:(TV_FAIT_PHOTOS[0] || ""), photos:TV_FAIT_PHOTOS.slice(0, MAX_PHOTOS_TRAVAIL) };
   const ok = await travPousser(t);
   toast(ok ? "Travail marqué fait." : "Marqué fait sur ce téléphone. Il partira au service dès qu'il répondra.");
   renderTravailVue();
@@ -10912,6 +10948,38 @@ async function rouvrirTravail(){
 }
 
 /* ---------- nouveau travail ---------- */
+function renderTnPhoto(){
+  const g = $("tnPhotoGrid");
+  if(!g) return;
+  g.innerHTML = "";
+  TN_PHOTOS.forEach((d, i) => {
+    const w = document.createElement("div");
+    w.style.cssText = "position:relative; display:block; width:100%; margin:0 0 8px 0";
+    const im = document.createElement("img");
+    im.src = d; im.alt = "photo " + (i + 1);
+    im.style.cssText = "width:100%; border-radius:3px; display:block";
+    const x = document.createElement("button");
+    x.type = "button"; x.textContent = "×";
+    x.setAttribute("aria-label", "Retirer la photo " + (i + 1));
+    x.style.cssText = "position:absolute; top:2px; right:2px; width:26px; height:26px; border:0; border-radius:50%; background:rgba(0,0,0,.65); color:#fff; font:700 16px/1 system-ui; cursor:pointer";
+    x.onclick = () => { TN_PHOTOS.splice(i, 1); renderTnPhoto(); };
+    w.appendChild(im); w.appendChild(x);
+    g.appendChild(w);
+  });
+  if($("btnTnPhoto")) $("btnTnPhoto").hidden = TN_PHOTOS.length >= MAX_PHOTOS_TRAVAIL;
+  if($("tnPhotoHint")) $("tnPhotoHint").textContent = TN_PHOTOS.length
+    ? TN_PHOTOS.length + " photo" + (TN_PHOTOS.length > 1 ? "s" : "") + " sur " + MAX_PHOTOS_TRAVAIL
+    : "";
+}
+async function tnPhotoLue(list){
+  const fs = Array.prototype.slice.call(list || []).filter(Boolean);
+  for(const f of fs){
+    if(TN_PHOTOS.length >= MAX_PHOTOS_TRAVAIL){ toast("4 photos au maximum."); break; }
+    try{ TN_PHOTOS.push(await shrinkPhotoFile(f)); }
+    catch(e){ toast("Photo illisible."); }
+  }
+  renderTnPhoto();
+}
 function openTravailNew(){
   if(blocApercu()) return;
   if(!peutCreerTravail()){ toast("Créer un travail : responsable seulement."); return; }
@@ -11008,6 +11076,8 @@ async function saveTravailNew(){
     t.type = type; t.machine = machine; t.taches = taches; t.date = date;
     t.poste = segGet("tnPoste") || "Normal";
     t.techs = TN_TECHS.slice();
+    t.photos = TN_PHOTOS.length ? TN_PHOTOS.slice(0, MAX_PHOTOS_TRAVAIL) : (ancien.photos || (ancien.photo ? [ancien.photo] : []));
+    t.photo = t.photos[0] || "";
     if(avant !== apres){
       t.modifs = (ancien.modifs || []).slice();
       let quoi = "texte du travail modifié";
@@ -11021,7 +11091,7 @@ async function saveTravailNew(){
   } else {
     t = { id:"T" + Date.now().toString(36).toUpperCase(), type:type, machine:machine,
           taches:taches, date:date, poste:(segGet("tnPoste") || "Normal"),
-          techs:TN_TECHS.slice(), etat:"afaire", fait:null,
+          techs:TN_TECHS.slice(), etat:"afaire", fait:null, photo:(TN_PHOTOS[0] || ""), photos:TN_PHOTOS.slice(0, MAX_PHOTOS_TRAVAIL),
           cree:{ at:new Date().toISOString(), by:(MOI && MOI.nom) || "" } };
   }
   const ok = await travPousser(t);
@@ -11135,7 +11205,7 @@ async function tnEnregistrer(){
     const t = { id:"T" + Date.now().toString(36).toUpperCase() + rang, type:type, machine:p.l.machine,
       taches:(p.l.taches || "").split("\n").map(x => x.trim()).filter(Boolean),
       date:date, poste:poste, techs:TN_TECHS.slice(), etat:"afaire", fait:null,
-      prog:{ id:pid, n:rang, total:total },
+      prog:{ id:pid, n:rang, total:total }, photo:(TN_PHOTOS[0] || ""), photos:TN_PHOTOS.slice(0, MAX_PHOTOS_TRAVAIL),
       cree:{ at:new Date().toISOString(), by:(MOI && MOI.nom) || "" } };
     if(!(await travPousser(t))) ko++;
     nT++;
@@ -11195,6 +11265,9 @@ if($("btnTravaux")) $("btnTravaux").onclick = async () => {
 };
 if($("btnNewTravail")) $("btnNewTravail").onclick = () => openTravailNew();
 if($("btnTnSave")) $("btnTnSave").onclick = () => tnEnregistrer();
+if($("btnTnPhoto")) $("btnTnPhoto").onclick = () => choixPhoto("fTnPhoto", "fTnGal");
+if($("fTnPhoto")) $("fTnPhoto").addEventListener("change", async ev => { const fs = ev.target.files; ev.target.value = ""; await tnPhotoLue(fs); });
+if($("fTnGal")) $("fTnGal").addEventListener("change", async ev => { const fs = ev.target.files; ev.target.value = ""; await tnPhotoLue(fs); });
 if($("btnTnAddLigne")) $("btnTnAddLigne").onclick = () => tnAjouterLigne();
 if($("tnMode")) $("tnMode").addEventListener("click", ev => {
   const b = ev.target.closest ? ev.target.closest("button[data-v]") : null;
@@ -11237,7 +11310,8 @@ if($("fTvPhoto")) $("fTvPhoto").addEventListener("change", async ev => {
   ev.target.value = "";
   if(!f) return;
   try{
-    TV_FAIT_PHOTO = await shrinkPhotoFile(f);
+    if(TV_FAIT_PHOTOS.length >= MAX_PHOTOS_TRAVAIL){ toast("4 photos au maximum."); return; }
+    TV_FAIT_PHOTOS.push(await shrinkPhotoFile(f));
     renderTvPhoto();
   }catch(e){ toast("Photo illisible."); }
 });
