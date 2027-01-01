@@ -512,7 +512,7 @@ input:focus, textarea:focus, select:focus{
   window.__ojoSecours = montrer;
   window.addEventListener("error", function(e){ if(!window.__OJO_PRET) montrer("Une erreur est survenue au d\u00e9marrage : " + ((e && e.message) || "inconnue") + "."); });
   window.addEventListener("unhandledrejection", function(){ if(!window.__OJO_PRET) montrer("Une erreur est survenue au d\u00e9marrage."); });
-  setTimeout(function(){ if(!window.__OJO_PRET) montrer("L\'application met trop de temps \u00e0 d\u00e9marrer sur ce t\u00e9l\u00e9phone."); }, 15000);
+  setTimeout(function(){ if(!window.__OJO_PRET) montrer("L\'application met trop de temps \u00e0 d\u00e9marrer sur ce t\u00e9l\u00e9phone."); }, 20000);
 })();
 </script>
 
@@ -2437,7 +2437,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "146";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "147";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "01/01/2027"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -11699,6 +11699,9 @@ try{
   if(apiActif() && API.code){ baremeCharger(); suiviCharger(); }   /* barème et suivi viennent du service */
   majDiffBox();
   renderHome();
+  /* l'ecran d'accueil est affiche : l'application a demarre, le filet de securite ne doit plus apparaitre */
+  window.__OJO_PRET = true;
+  try{ const sc0 = document.getElementById("secours"); if(sc0) sc0.parentNode.removeChild(sc0); }catch(e){}
   $("homeFoot").textContent = "Fonctionne sans Internet.";
   if($("homeVerTxt")) $("homeVerTxt").innerHTML = "Version <b>" + esc(APP_VER) + "</b> — " + esc(APP_DATE);
   if(typeof syncLire === "function") syncLire(true);
