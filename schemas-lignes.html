@@ -840,7 +840,8 @@ function renderMachine(ligne, mach, part){
 }
 
 function renderDoc(ligne, mach, part){
-  var list = docsDe(ligne, mach, part);
+  var mid = (mach && mach.id) ? mach.id : mach;
+  var list = docsDe(ligne, mid, part);
   $("mcPart").innerHTML = esc(PART_NOM[part]) + ' <span>' +
     (list.length ? (list.length + (list.length > 1 ? " documents" : " document")) : "à ajouter") + '</span>';
   var h = $("mcDoc"); h.innerHTML = "";
