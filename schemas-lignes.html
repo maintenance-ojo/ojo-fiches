@@ -648,7 +648,7 @@ var LIGNES = {
 var PARTIES = ["elec","mec","grais"];
 var PART_NOM = { elec:"Schéma électrique", mec:"Schéma mécanique", grais:"Schéma de graissage" };
 var PART_COURT = { elec:"Électrique", mec:"Mécanique", grais:"Graissage" };
-var APP_VER = "2", APP_DATE = "01/01/2027";
+var APP_VER = "142", APP_DATE = "01/01/2027";   /* doit suivre la version de l'application */
 
 /* ---------- accès au service (même code que l'application) ---------- */
 var K_API = "ojo.api.v1";
@@ -686,6 +686,20 @@ async function apiBlob(chemin){
 }
 
 /* ---------- données ---------- */
+var PAGE_V = 142;                  /* version de CETTE page ; l'app publie la sienne dans version.json */
+async function verifierPage(){
+  try{
+    var r = await fetch("./version.json?t=" + Date.now(), { cache:"no-store" });
+    if(!r.ok) return;
+    var j = await r.json();
+    var v = parseInt(j && j.v, 10);
+    if(v && v > PAGE_V) location.replace(location.pathname + "?v=" + Date.now() + (location.hash || ""));
+  }catch(e){}
+}
+verifierPage();
+setInterval(verifierPage, 60 * 1000);
+document.addEventListener("visibilitychange", function(){ if(!document.hidden) verifierPage(); });
+
 async function charger(){
   if(window.__DEMO){
     DOCS = {}; (window.__DEMO.docs || []).forEach(function(d){ DOCS[d.id] = d; });
@@ -694,7 +708,7 @@ async function charger(){
   }
   if(!CODE){ ERR = "code"; return; }
   try{
-    var j = await api("/v1/schemas");
+    var j = await api("/v1/schemas?t=" + Date.now());
     DOCS = {}; (j.docs || []).forEach(function(d){ DOCS[d.id] = d; });
     var g = await api("/v1/graissage");
     POINTS = (g.points || []);
