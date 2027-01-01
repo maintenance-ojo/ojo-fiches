@@ -1013,14 +1013,28 @@ async function docRecu(e){
     for(var i = 0; i < morceaux; i++){
       var part = f.slice(i * TAILLE_MORCEAU, (i + 1) * TAILLE_MORCEAU);
       var b64 = await blobBase64(part);
-      await api("/v1/schemas/" + encodeURIComponent(j.id) + "/part", { method:"POST", body: JSON.stringify({ i:i, data:b64 }) });
+      var essai = 0;
+      for(;;){
+        try{
+          await api("/v1/schemas/" + encodeURIComponent(j.id) + "/part", { method:"POST", body: JSON.stringify({ i:i, data:b64 }) });
+          break;
+        }catch(errPart){
+          essai++;
+          if(essai >= 3) throw new Error("envoi interrompu au morceau " + (i + 1) + " sur " + morceaux + ". Vérifiez la connexion et réessayez.");
+          if(btn) btn.textContent = "Nouvelle tentative " + (i + 1) + "/" + morceaux + "…";
+          await new Promise(function(r){ setTimeout(r, 1500 * essai); });
+        }
+      }
       if(btn) btn.textContent = "Envoi " + (i + 1) + "/" + morceaux + "…";
     }
     await charger();
     ecran("machine", d.ligne, d.mach, d.part);
     alert("Document ajouté. Il est maintenant visible sur tous les téléphones.");
   }catch(err){
-    alert("Document non ajouté : " + ((err && err.message) || "service injoignable"));
+    /* un envoi interrompu ne doit pas laisser une fiche vide dans le service */
+    if(j && j.id){ try{ await api("/v1/schemas/" + encodeURIComponent(j.id), { method:"DELETE" }); }catch(e2){} }
+    alert("Document non ajouté : " + ((err && err.message) || "service injoignable") + " Rien n'a été enregistré.");
+    await charger();
     ecran("machine", d.ligne, d.mach, d.part);
   }
 }
