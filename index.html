@@ -2437,7 +2437,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "151";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "152";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "01/01/2027"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -14614,7 +14614,9 @@ function schemasRender(){
   SCHEMAS.forEach(function(s, i){
     const a = document.createElement("a");
     a.className = "btn";
-    a.href = s.url;
+    /* l'adresse porte la version de l'application : aucune copie gardee en cache
+       par le navigateur ou l'ancien service worker ne peut plus etre servie */
+    a.href = s.url + (s.url.indexOf("?") >= 0 ? "&" : "?") + "v=" + encodeURIComponent(APP_VER);
     a.target = "_blank";
     a.rel = "noopener";
     a.style.cssText = "margin-top:" + (i ? 8 : 8) + "px;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;text-decoration:none";
