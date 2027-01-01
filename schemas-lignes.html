@@ -611,7 +611,7 @@ input[type=text]{width:100%}
 </main>
 
 <div class="zoom" id="zoom"><button class="cl" id="zoomCl" aria-label="Fermer">&times;</button><img id="zoomImg" alt=""></div>
-<input type="file" id="fileDoc" accept="application/pdf,image/*" hidden>
+<input type="file" id="fileDoc" accept="application/pdf,image/*" multiple hidden>
 <input type="file" id="filePhoto" accept="image/*" hidden>
 <input type="file" id="filePhotoCam" accept="image/*" capture="environment" hidden>
 <input type="file" id="fileDocCam" accept="image/*" capture="environment" hidden>
@@ -851,7 +851,11 @@ function renderDoc(ligne, mach, part){
     bar.className = "addbar";
     bar.innerHTML = '<button class="btn primary" id="btnDep">Ajouter le document</button>' +
                     '<button class="btn" id="btnDepCam">Prendre une photo</button>';
-    h.appendChild(bar);
+    var aide = document.createElement("div");
+    aide.className = "hint";
+    aide.style.marginTop = "6px";
+    aide.textContent = "Vous pouvez en choisir plusieurs d'un coup (Ctrl+A ou Maj dans la fenêtre). 20 Mo par fichier.";
+    h.appendChild(bar); h.appendChild(aide);
     $("btnDep").onclick = function(){ demanderDoc(ligne, mach, part, "", false); };
     $("btnDepCam").onclick = function(){ demanderDoc(ligne, mach, part, "", true); };
   }else if(!list.length){
@@ -1017,52 +1021,66 @@ function demanderDoc(ligne, mach, part, remplaceId, camera){
   var f = camera ? $("fileDocCam") : $("fileDoc"); f.value = ""; f.click();
 }
 async function docRecu(e){
-  var f = e.target.files && e.target.files[0];
-  if(!f || !DEPOT) return;
+  var files = Array.prototype.slice.call((e.target && e.target.files) || []);
+  if(!files.length || !DEPOT) return;
   var d = DEPOT; DEPOT = null;
-  var btn = $("btnRep") || $("btnDep");
-  try{
-    if(f.size > DOC_MAX) throw new Error("Fichier trop lourd : 20 Mo au maximum. Réduisez le PDF ou envoyez une photo.");
-    var mime = String(f.type || "").toLowerCase();
-    if(!(mime === "application/pdf" || mime.indexOf("image/") === 0)) throw new Error("Seuls les PDF et les photos sont acceptés.");
-    if(btn){ btn.disabled = true; btn.textContent = "Envoi…"; }
-    var apercu = "";
-    if(mime.indexOf("image/") === 0) apercu = await faireApercu(f);
-    var morceaux = Math.max(1, Math.ceil(f.size / TAILLE_MORCEAU));
-    var nom = String(f.name || "document").replace(/\.[A-Za-z0-9]{1,6}$/, "").slice(0, 100);
-    var j = await api("/v1/schemas", { method:"POST", body: JSON.stringify({
-      ligne:d.ligne, machine:d.mach.id, partie:d.part, nom:nom, mime:mime,
-      octets:f.size, morceaux:morceaux, apercu:apercu }) });
-    for(var i = 0; i < morceaux; i++){
-      var part = f.slice(i * TAILLE_MORCEAU, (i + 1) * TAILLE_MORCEAU);
-      var b64 = await blobBase64(part);
-      var essai = 0;
-      for(;;){
-        try{
-          await api("/v1/schemas/" + encodeURIComponent(j.id) + "/part", { method:"POST", body: JSON.stringify({ i:i, data:b64 }) });
-          break;
-        }catch(errPart){
-          essai++;
-          if(essai >= 3) throw new Error("envoi interrompu au morceau " + (i + 1) + " sur " + morceaux + ". Vérifiez la connexion et réessayez.");
-          if(btn) btn.textContent = "Nouvelle tentative " + (i + 1) + "/" + morceaux + "…";
-          await new Promise(function(r){ setTimeout(r, 1500 * essai); });
+  var btn = $("btnDep");
+  var total = files.length, faits = 0, echecs = [], remplaceFait = false;
+  for(var k = 0; k < total; k++){
+    var f = files[k];
+    var nomFichier = String(f.name || "document");
+    var j = null;
+    try{
+      if(btn){ btn.disabled = true; btn.textContent = "Envoi " + (k + 1) + " sur " + total + "…"; }
+      if(f.size > DOC_MAX) throw new Error("plus de 20 Mo");
+      var mime = String(f.type || "").toLowerCase();
+      if(!(mime === "application/pdf" || mime.indexOf("image/") === 0)) throw new Error("ce n'est ni un PDF ni une photo");
+      var apercu = "";
+      if(mime.indexOf("image/") === 0) apercu = await faireApercu(f);
+      var morceaux = Math.max(1, Math.ceil(f.size / TAILLE_MORCEAU));
+      var nom = nomFichier.replace(/\.[A-Za-z0-9]{1,6}$/, "").slice(0, 100);
+      j = await api("/v1/schemas", { method:"POST", body: JSON.stringify({
+        ligne:d.ligne, machine:d.mach.id, partie:d.part, nom:nom, mime:mime,
+        octets:f.size, morceaux:morceaux, apercu:apercu }) });
+      for(var i = 0; i < morceaux; i++){
+        var part = f.slice(i * TAILLE_MORCEAU, (i + 1) * TAILLE_MORCEAU);
+        var b64 = await blobBase64(part);
+        var essai = 0;
+        for(;;){
+          try{
+            await api("/v1/schemas/" + encodeURIComponent(j.id) + "/part", { method:"POST", body: JSON.stringify({ i:i, data:b64 }) });
+            break;
+          }catch(errPart){
+            essai++;
+            if(essai >= 3) throw new Error("envoi interrompu (connexion)");
+            if(btn) btn.textContent = "Envoi " + (k + 1) + " sur " + total + " · nouvelle tentative…";
+            await new Promise(function(r){ setTimeout(r, 1500 * essai); });
+          }
         }
       }
-      if(btn) btn.textContent = "Envoi " + (i + 1) + "/" + morceaux + "…";
+      faits++;
+      if(d.remplace && !remplaceFait){
+        remplaceFait = true;
+        try{ await api("/v1/schemas/" + encodeURIComponent(d.remplace), { method:"DELETE" }); }catch(e3){}
+      }
+    }catch(err){
+      /* ce fichier-la n'est pas garde : on efface sa fiche vide et on continue avec les autres */
+      if(j && j.id){ try{ await api("/v1/schemas/" + encodeURIComponent(j.id), { method:"DELETE" }); }catch(e2){} }
+      echecs.push(nomFichier + " — " + ((err && err.message) || "service injoignable"));
     }
-    if(d.remplace){ try{ await api("/v1/schemas/" + encodeURIComponent(d.remplace), { method:"DELETE" }); }catch(e3){} }
-    await charger();
-    ecran("machine", d.ligne, d.mach, d.part);
-    alert(d.remplace ? "Document remplacé. Il est maintenant visible sur tous les téléphones."
-                     : "Document ajouté. Il est maintenant visible sur tous les téléphones.");
-  }catch(err){
-    /* un envoi interrompu ne doit pas laisser une fiche vide dans le service */
-    if(j && j.id){ try{ await api("/v1/schemas/" + encodeURIComponent(j.id), { method:"DELETE" }); }catch(e2){} }
-    alert("Document non ajouté : " + ((err && err.message) || "service injoignable") + " Rien n'a été enregistré.");
-    await charger();
-    ecran("machine", d.ligne, d.mach, d.part);
   }
+  await charger();
+  ecran("machine", d.ligne, d.mach, d.part);
+  if(btn){ btn.disabled = false; btn.textContent = "Ajouter le document"; }
+  var msg = faits ? (faits + (faits > 1 ? " documents ajoutés" : " document ajouté") + ". Ils sont visibles sur tous les téléphones.")
+                  : "Aucun document ajouté.";
+  if(echecs.length){
+    msg += "\n\n" + echecs.length + (echecs.length > 1 ? " fichiers non ajoutés :" : " fichier non ajouté :") +
+           "\n• " + echecs.join("\n• ");
+  }
+  alert(msg);
 }
+
 $("fileDoc").onchange = docRecu;
 $("fileDocCam").onchange = docRecu;
 function blobBase64(b){
