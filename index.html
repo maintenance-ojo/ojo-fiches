@@ -2396,7 +2396,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "144";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "145";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "01/01/2027"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -14486,7 +14486,7 @@ if($("pnDate")) $("pnDate").onchange = () => { if(PROG_NEW) PROG_NEW.date = $("p
 const SCHEMAS = [
   { id:"lignes", titre:"Schémas L1 & L2",
     sous:"Machines des lignes 1 et 2 · électrique, mécanique, graissage",
-    url:"./schemas-lignes.html" },
+    url:"./schemas.html" },
   { id:"convoyeurs", titre:"Convoyeurs du pack",
     sous:"13 convoyeurs C1 à C13 · moteurs, réducteurs, photocellules",
     url:"./schema-convoyeurs.html" }
