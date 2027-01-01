@@ -713,12 +713,16 @@ async function apiBlob(chemin){
   var h = {};
   if(CODE) h.Authorization = "Bearer " + CODE;
   var r = await fetch(API_URL + chemin, { headers:h, cache:"no-store" });
-  if(!r.ok) throw new Error("document non chargé");
+  if(!r.ok){
+    var motif = "service " + r.status;
+    try{ var j = await r.json(); if(j && j.erreur) motif = j.erreur; }catch(e){}
+    throw new Error("document non chargé (" + motif + ")");
+  }
   return await r.blob();
 }
 
 /* ---------- données ---------- */
-var PAGE_V = 5;                    /* version de CETTE page, publiee dans schemas-version.json */
+var PAGE_V = 6;                    /* version de CETTE page, publiee dans schemas-version.json */
 async function verifierPage(){
   try{
     var r = await fetch("./schemas-version.json?t=" + Date.now(), { cache:"no-store" });
@@ -1097,7 +1101,7 @@ $("zoomCl").onclick = function(){ $("zoom").classList.remove("on"); $("zoomImg")
 $("zoom").onclick = function(e){ if(e.target.id === "zoom"){ $("zoom").classList.remove("on"); $("zoomImg").src = ""; } };
 
 /* ---------- ajout d'un document ---------- */
-var TAILLE_MORCEAU = 2.5 * 1024 * 1024;
+var TAILLE_MORCEAU = 2621439;   /* 3 x 873813 : chaque morceau fait un nombre entier de groupes base64, donc aucun remplissage au milieu */
 var DOC_MAX = 20 * 1024 * 1024;
 function demanderDoc(ligne, mach, part, remplaceId, camera){
   DEPOT = { ligne:ligne, mach:mach, part:part, remplace:remplaceId || "" };
@@ -1140,6 +1144,12 @@ async function docRecu(e){
             await new Promise(function(r){ setTimeout(r, 1500 * essai); });
           }
         }
+      }
+      /* controle : le service doit avoir garde exactement la taille du fichier */
+      var vf = null;
+      try{ vf = await api("/v1/schemas/" + encodeURIComponent(j.id) + "/verif"); }catch(eV){ vf = null; }
+      if(!vf || !vf.ok){
+        throw new Error("envoi incomplet : " + ((vf && vf.octetsReels) || 0) + " octets gardés sur " + f.size);
       }
       faits++;
       if(d.remplace && !remplaceFait){
