@@ -596,7 +596,10 @@ input[type=text]{width:100%}
     <input type="text" id="ptNom" placeholder="ex. Graisseur axe principal">
     <label class="lb">Photo du point</label>
     <div id="ptPhotoBox"></div>
-    <button class="btn" id="btnPtPhoto" style="margin-top:8px">Choisir une photo</button>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px">
+      <button class="btn" id="btnPtPhotoCam">Prendre une photo</button>
+      <button class="btn" id="btnPtPhoto">Choisir dans la galerie</button>
+    </div>
     <div class="hint">Une photo nette de l'endroit à graisser, prise sur la machine.</div>
     <button class="btn primary" id="btnPtSave" style="margin-top:14px">Enregistrer</button>
     <button class="btn" id="btnPtAnnuler" style="margin-top:8px">Annuler</button>
@@ -607,7 +610,9 @@ input[type=text]{width:100%}
 
 <div class="zoom" id="zoom"><button class="cl" id="zoomCl" aria-label="Fermer">&times;</button><img id="zoomImg" alt=""></div>
 <input type="file" id="fileDoc" accept="application/pdf,image/*" hidden>
-<input type="file" id="filePhoto" accept="image/*" capture="environment" hidden>
+<input type="file" id="filePhoto" accept="image/*" hidden>
+<input type="file" id="filePhotoCam" accept="image/*" capture="environment" hidden>
+<input type="file" id="fileDocCam" accept="image/*" capture="environment" hidden>
 
 <script>
 /* =====================================================================
@@ -846,6 +851,7 @@ function renderDoc(ligne, mach, part){
         '<button class="btn primary" id="btnOpen">Ouvrir</button>' +
         '<button class="btn" id="btnDl">Télécharger</button>' +
         (RESP ? '<button class="btn one" id="btnRep">Remplacer ce document</button>' : '') +
+        (RESP ? '<button class="btn one" id="btnCam">Prendre une photo</button>' : '') +
         (RESP ? '<button class="btn" id="btnDelDoc">Supprimer</button>' : '') +
       '</div>';
     h.appendChild(box);
@@ -853,14 +859,17 @@ function renderDoc(ligne, mach, part){
     $("btnDl").onclick = function(){ telechargerDoc(d); };
     if(RESP) $("btnRep").onclick = function(){ demanderDoc(ligne, mach, part, true); };
     if(RESP) $("btnDelDoc").onclick = function(){ supprimerDoc(ligne, mach, part, d); };
+    if(RESP) $("btnCam").onclick = function(){ demanderDoc(ligne, mach, part, true, true); };
   }else{
     var v = document.createElement("div"); v.className = "vide";
     v.innerHTML = '<div class="t">Aucun document ajouté</div><div class="s">' +
       (RESP ? "Une photo ou un PDF du " + esc(PART_NOM[part].toLowerCase()) + "."
             : "Le " + esc(PART_NOM[part].toLowerCase()) + " de cette machine sera ajouté ici dès qu'il sera disponible.") + '</div>' +
-      (RESP ? '<button class="btn primary" id="btnDep">Ajouter le document</button>' : '');
+      (RESP ? '<button class="btn primary" id="btnDep">Ajouter le document</button>' : '') +
+      (RESP ? '<button class="btn" id="btnDepCam" style="margin-top:8px">Prendre une photo</button>' : '');
     h.appendChild(v);
     if(RESP) $("btnDep").onclick = function(){ demanderDoc(ligne, mach, part, false); };
+    if(RESP) $("btnDepCam").onclick = function(){ demanderDoc(ligne, mach, part, false, true); };
   }
 }
 
@@ -980,11 +989,11 @@ $("zoom").onclick = function(e){ if(e.target.id === "zoom"){ $("zoom").classList
 /* ---------- ajout d'un document ---------- */
 var TAILLE_MORCEAU = 2.5 * 1024 * 1024;
 var DOC_MAX = 20 * 1024 * 1024;
-function demanderDoc(ligne, mach, part, remplace){
+function demanderDoc(ligne, mach, part, remplace, camera){
   DEPOT = { ligne:ligne, mach:mach, part:part, remplace:remplace };
-  var f = $("fileDoc"); f.value = ""; f.click();
+  var f = camera ? $("fileDocCam") : $("fileDoc"); f.value = ""; f.click();
 }
-$("fileDoc").onchange = async function(e){
+async function docRecu(e){
   var f = e.target.files && e.target.files[0];
   if(!f || !DEPOT) return;
   var d = DEPOT; DEPOT = null;
@@ -1014,7 +1023,9 @@ $("fileDoc").onchange = async function(e){
     alert("Document non ajouté : " + ((err && err.message) || "service injoignable"));
     ecran("machine", d.ligne, d.mach, d.part);
   }
-};
+}
+$("fileDoc").onchange = docRecu;
+$("fileDocCam").onchange = docRecu;
 function blobBase64(b){
   return new Promise(function(res, rej){
     var r = new FileReader();
@@ -1047,7 +1058,8 @@ function faireApercu(f){
 
 /* ---------- photos des points ---------- */
 $("btnPtPhoto").onclick = function(){ var f = $("filePhoto"); f.value = ""; f.click(); };
-$("filePhoto").onchange = async function(e){
+$("btnPtPhotoCam").onclick = function(){ var f = $("filePhotoCam"); f.value = ""; f.click(); };
+$("filePhotoCam").onchange = $("filePhoto").onchange = async function(e){
   var f = e.target.files && e.target.files[0];
   if(!f || !PTEDIT) return;
   try{
