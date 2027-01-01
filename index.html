@@ -2396,7 +2396,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "138";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "139";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "01/01/2027"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -6662,6 +6662,8 @@ async function verifierVersion(){
     const v = String(j && j.v || "");
     const vn = parseInt(v, 10), an = parseInt(String(APP_VER), 10);
     const bar = $("updBar");
+    if(bar && bar.dataset.v === v && !bar.hidden && !(vn > an)) return;
+    if(bar) bar.dataset.v = v;
     if(v && !isNaN(vn) && !isNaN(an) && vn > an){
       if(bar){
         bar.hidden = false;
@@ -6675,6 +6677,8 @@ async function verifierVersion(){
 }
 document.addEventListener("visibilitychange", () => { if(!document.hidden) verifierVersion(); });
 setTimeout(() => verifierVersion(), 3000);
+/* on redemande la version toutes les 60 secondes tant que l'app est ouverte */
+setInterval(() => { if(!document.hidden) verifierVersion(); }, 60 * 1000);
 function initHorsLigne(){
   if(!("serviceWorker" in navigator)) return;
   if(location.protocol !== "https:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") return;
@@ -6692,7 +6696,7 @@ function initHorsLigne(){
     document.addEventListener("visibilitychange", () => {
       if(!document.hidden) reg.update().catch(() => {});
     });
-    setInterval(() => { if(!document.hidden) reg.update().catch(() => {}); }, 60 * 60 * 1000);
+    setInterval(() => { if(!document.hidden) reg.update().catch(() => {}); }, 60 * 1000);
   }).catch(() => { SW_OK = false; });
 }
 $("btnUpd").onclick = () => forcerMaj();
@@ -7414,6 +7418,16 @@ function renderParVersion(){
 async function forcerMaj(){
   const b = $("btnParMaj");
   if(b){ b.disabled = true; b.textContent = "Mise à jour…"; }
+  /* une fiche en cours n'est jamais perdue : elle est gardée, et on demande avant de recharger */
+  try{ if(typeof saveDraft === "function") saveDraft(); }catch(e){}
+  try{
+    const f = (typeof F !== "undefined") ? F : null;
+    const enCours = !!(f && (((f.entries || []).length) || ((f.travaux || []).length)));
+    if(enCours && !confirm("Votre fiche en cours est gardée sur ce téléphone.\nRecharger maintenant pour prendre la nouvelle version ?")){
+      if(b){ b.disabled = false; b.textContent = "Forcer la mise à jour"; }
+      return;
+    }
+  }catch(e){}
   try{
     if("caches" in window){
       const ks = await caches.keys();
@@ -7421,6 +7435,8 @@ async function forcerMaj(){
     }
     if("serviceWorker" in navigator){
       const rs = await navigator.serviceWorker.getRegistrations();
+      /* le service worker en attente prend la main tout de suite */
+      for(const r of rs){ try{ if(r.waiting) r.waiting.postMessage({ type:"skip-waiting" }); }catch(e){} }
       await Promise.all(rs.map(r => r.unregister()));
     }
   }catch(e){}
