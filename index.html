@@ -474,6 +474,47 @@ input:focus, textarea:focus, select:focus{
 </head>
 
 <body>
+<script>
+/* FILET DE SECURITE — si l'application ne demarre pas (vieux telephone, cache abime),
+   on affiche une sortie de secours au lieu de laisser un ecran mort. */
+(function(){
+  var dejaMontre = false;
+  function reparer(){
+    (async function(){
+      try{ if("caches" in window){ var ks = await caches.keys(); await Promise.all(ks.map(function(k){ return caches.delete(k); })); } }catch(e){}
+      try{ if("serviceWorker" in navigator){ var rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(function(r){ return r.unregister(); })); } }catch(e){}
+      try{ localStorage.removeItem("ojo.maj.guard"); }catch(e){}
+      location.replace(location.pathname + "?r=" + Date.now());
+    })();
+  }
+  function montrer(txt){
+    try{
+      if(dejaMontre && !txt) return;
+      dejaMontre = true;
+      var d = document.getElementById("secours");
+      if(!d){
+        d = document.createElement("div"); d.id = "secours";
+        d.setAttribute("style","position:fixed;top:0;right:0;bottom:0;left:0;z-index:99999;background:#f4f7f4;color:#1c2b22;font-family:system-ui,-apple-system,sans-serif;padding:22px;overflow:auto");
+        d.innerHTML = '<div style="max-width:520px;margin:0 auto">' +
+          '<div style="font-weight:700;font-size:19px;margin-bottom:10px">L\'application n\'a pas pu d\u00e9marrer</div>' +
+          '<div id="secoursMsg" style="font-size:14px;line-height:1.45;margin-bottom:14px"></div>' +
+          '<button id="secoursRep" style="display:block;width:100%;padding:14px;border:0;border-radius:10px;background:#1f4a3a;color:#fff;font-size:16px;margin-bottom:10px">R\u00e9parer l\'application</button>' +
+          '<button id="secoursRech" style="display:block;width:100%;padding:14px;border:1px solid #cfe0d4;border-radius:10px;background:#fff;color:#1f4a3a;font-size:16px">Recharger</button>' +
+          '<div style="font-size:12.5px;color:#5b6b60;margin-top:14px;line-height:1.4">\u00ab R\u00e9parer \u00bb efface seulement le cache de l\'application sur ce t\u00e9l\u00e9phone. Les fiches enregistr\u00e9es et le code ne sont pas effac\u00e9s.</div>' +
+          '</div>';
+        document.body.appendChild(d);
+        document.getElementById("secoursRep").onclick = reparer;
+        document.getElementById("secoursRech").onclick = function(){ location.reload(); };
+      }
+      if(txt){ var m = document.getElementById("secoursMsg"); if(m) m.textContent = txt; }
+    }catch(e){}
+  }
+  window.__ojoSecours = montrer;
+  window.addEventListener("error", function(e){ if(!window.__OJO_PRET) montrer("Une erreur est survenue au d\u00e9marrage : " + ((e && e.message) || "inconnue") + "."); });
+  window.addEventListener("unhandledrejection", function(){ if(!window.__OJO_PRET) montrer("Une erreur est survenue au d\u00e9marrage."); });
+  setTimeout(function(){ if(!window.__OJO_PRET) montrer("L\'application met trop de temps \u00e0 d\u00e9marrer sur ce t\u00e9l\u00e9phone."); }, 15000);
+})();
+</script>
 
 <div id="envWarn" class="envwarn" hidden>
   <div class="et" id="envTitle">Ouvrir cette page dans Chrome</div>
@@ -2396,7 +2437,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "145";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "146";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "01/01/2027"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -7433,9 +7474,16 @@ function saisieEnCours(){
 /* la nouvelle version s'installe toute seule, une seule fois par version */
 function majAuto(v){
   const cle = "ojo.maj." + v;
-  try{ if(sessionStorage.getItem(cle)) return; }catch(e){}
+  try{ if(sessionStorage.getItem(cle)) return; }catch(e){ return; }   /* pas de memoire de session : jamais de rechargement automatique */
   if(saisieEnCours()) return;              /* on reprend la main des que la saisie est finie */
-  try{ sessionStorage.setItem(cle, "1"); }catch(e){}
+  /* garde-fou anti-boucle : un seul rechargement automatique par version et par demi-heure.
+     Si le stockage ne repond pas, on ne recharge pas tout seul (le bouton reste disponible). */
+  try{
+    let g = null; try{ g = JSON.parse(localStorage.getItem("ojo.maj.guard") || "null"); }catch(e){}
+    if(g && g.v === v && (Date.now() - (+g.at || 0)) < 30 * 60 * 1000) return;
+    localStorage.setItem("ojo.maj.guard", JSON.stringify({ v:v, at:Date.now() }));
+    sessionStorage.setItem(cle, "1");
+  }catch(e){ return; }
   forcerMaj(true);
 }
 async function forcerMaj(silencieux){
@@ -11671,7 +11719,11 @@ try{
     }catch(e){}
   }
   window.addEventListener("resize", () => { if(screen === "close" && F) resetSig(F.visa); });
-})();
+  window.__OJO_PRET = true;
+  try{ const sc = document.getElementById("secours"); if(sc) sc.parentNode.removeChild(sc); }catch(e){}
+})().catch(function(e){
+  try{ if(window.__ojoSecours) window.__ojoSecours("Le d\u00e9marrage a \u00e9chou\u00e9 : " + ((e && e.message) || "erreur inconnue") + "."); }catch(x){}
+});
 
 /* ============================================================
    ARRÊTS PRÉPARÉS PAR LE RESPONSABLE
