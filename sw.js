@@ -4,7 +4,7 @@
  v132 : entrée « Schémas L1 & L2 » dans l'application (schémas électrique, mécanique, graissage).
  v127 : le repli sur le cache ne concerne QUE la page de l'application. Les autres
  pages du site (schéma des convoyeurs, guides) ne sont jamais remplacées par l'app. */
-const VERSION = "ojo-v138";
+const VERSION = "ojo-v139";
 const CACHE = "ojo-fiches-" + VERSION;
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icone-192.png", "./icone-512.png", "./Guide_technicien_OJO.pdf", "./Guide_magasin_OJO.pdf"];
 
@@ -19,6 +19,12 @@ self.addEventListener("install", e => {
  }
  self.skipWaiting();
  })());
+});
+
+/* le bouton « Recharger » de l'application demande au service worker en attente
+   de prendre la main tout de suite, au lieu d'attendre la fermeture des onglets */
+self.addEventListener("message", e => {
+ if(e.data && e.data.type === "skip-waiting"){ try{ self.skipWaiting(); }catch(err){} }
 });
 
 self.addEventListener("activate", e => {
