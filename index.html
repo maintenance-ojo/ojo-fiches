@@ -2437,7 +2437,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "149";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "150";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "01/01/2027"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -9003,12 +9003,40 @@ async function dashChargerTechs(){
   dashRenderTech();
 }
 function dernierEnvoiTech(tech){
+  const k = String(tech || "").toLowerCase();
+  if(!k) return null;
   let t = 0;
+  /* les fiches de CE telephone */
   (FICHES || []).forEach(f => {
-    if(!f || String(f.tech || "").toLowerCase() !== String(tech || "").toLowerCase()) return;
+    if(!f || String(f.tech || "").toLowerCase() !== k) return;
     const x = Date.parse(f.envoye || f.cree || "") || 0;
     if(x > t) t = x;
   });
+  /* ET les fiches recues des autres telephones : sans ca, le tableau de bord disait
+     « aucune fiche recue » pour un technicien dont la fiche etait pourtant arrivee */
+  if(typeof pubFiches === "function"){
+    try{
+      pubFiches().forEach(o => {
+        const f = o && o.f;
+        if(!f) return;
+        const src = String((o && o.src) || f.tech || "").toLowerCase();
+        if(src !== k && String(f.tech || "").toLowerCase() !== k) return;
+        const x = Date.parse(f.envoye || f.cree || "") || 0;
+        if(x > t) t = x;
+      });
+    }catch(e){}
+  }
+  /* et la date de derniere mise a jour du fichier de ce technicien sur le service */
+  if(typeof pubDist === "function"){
+    try{
+      const d = pubDist() || {};
+      const o = (d.fichiers || {})[k + ".json"];
+      if(o){
+        const x = Date.parse(o.updated || "") || 0;
+        if(x > t) t = x;
+      }
+    }catch(e){}
+  }
   return t || null;
 }
 function dashRenderTech(){
@@ -12602,7 +12630,11 @@ function pubAfficher(){
   /* l'age de la lecture des fiches des autres telephones : une lecture figee se voit */
   if($("dashSrcCnt")){
     const at = (typeof pubDist === "function" && pubDist()) ? String(pubDist().at || "") : "";
-    $("dashSrcCnt").textContent = at ? ("· dernière lecture à " + syncHeure(at)) : "· pas encore lues";
+    let txt = at ? ("· dernière lecture à " + syncHeure(at)) : "· pas encore lues";
+    if(typeof PUB_ERR !== "undefined" && PUB_ERR){
+      txt += " · " + (/code/i.test(PUB_ERR) ? "session refusée : reconnectez-vous avec votre code" : ("lecture impossible : " + PUB_ERR));
+    }
+    $("dashSrcCnt").textContent = txt;
   }
   const t = pubPret();
   if($("pubTokenBox")) $("pubTokenBox").hidden = t || apiActif();
@@ -12905,6 +12937,7 @@ async function pubIndexer(){
     return put.ok;
   }catch(e){ return false; }
 }
+let PUB_ERR = "";      /* derniere erreur de lecture des fiches des autres telephones */
 async function pubCharger(silencieux, force){
   if(PUB_LECT && !force) return pubDist();
   PUB_LECT = true;
@@ -12928,6 +12961,7 @@ async function pubCharger(silencieux, force){
         }catch(e){}
       });
       PUB_DIST = { at:new Date().toISOString(), fichiers:fichiers };
+      PUB_ERR = "";
       try{ lsSet(K_PUB_CACHE, PUB_DIST); }catch(e){}
     } else {
       const c = lsGet(K_PUB_CACHE, null);
@@ -12937,7 +12971,8 @@ async function pubCharger(silencieux, force){
   }catch(e){
     const c = lsGet(K_PUB_CACHE, null);
     PUB_DIST = PUB_DIST || ((c && c.fichiers) ? c : { at:"", fichiers:{} });
-    if(!silencieux) toast("Fiches des autres téléphones : lecture impossible (" + ((e && e.message) || "réseau") + ").");
+    PUB_ERR = String((e && e.message) || "réseau");
+    if(!silencieux) toast("Fiches des autres téléphones : lecture impossible (" + PUB_ERR + ").");
   }finally{
     PUB_LECT = false;
     pubAfficher();
