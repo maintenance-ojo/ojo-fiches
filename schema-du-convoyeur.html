@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schéma du convoyeur — OJO INDUSTRIES</title>
+<style>
+  :root{
+    --green:#14563F; --green-dark:#0F4331; --green-soft:#EDF3EF; --green-line:#CFDDD5;
+    --ink:#1F2A26; --muted:#6E7A74; --line:#D7E0DA; --bg:#F4F6F5; --amber:#B26A00;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);
+    font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+    font-size:15px;line-height:1.45;-webkit-text-size-adjust:100%;
+    min-height:100vh;display:flex;flex-direction:column}
+
+  header.ojo{background:var(--green);color:#fff;padding:14px 18px;display:flex;
+    align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:12px}
+  .logo{width:38px;height:38px;border-radius:7px;background:#fff;color:var(--green);
+    display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;
+    letter-spacing:.5px;flex:0 0 auto}
+  .brand-name{font-size:17px;font-weight:700;letter-spacing:.4px}
+  .brand-sub{font-size:12.5px;color:#CFE0D8;margin-top:2px}
+  .ref{font-size:12.5px;color:#DDEAE4;text-align:right;line-height:1.5}
+  .ref b{color:#fff;font-weight:600}
+
+  .page{max-width:900px;margin:0 auto;padding:0 14px 30px;width:100%}
+  .headline{padding:24px 4px 16px}
+  h1{margin:0;font-size:clamp(21px,4.4vw,29px);color:var(--green);font-weight:700;letter-spacing:-.2px}
+  .sub{margin:7px 0 0;color:#54615B;font-size:14px}
+  .who{margin:4px 0 0;color:var(--muted);font-size:13px}
+
+  .list{display:flex;flex-direction:column;gap:12px;margin-top:6px}
+  a.pick{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--line);
+    border-radius:14px;padding:16px 16px;text-decoration:none;color:inherit;
+    box-shadow:0 1px 2px rgba(20,86,63,.05);transition:.15s;min-height:76px}
+  a.pick:hover,a.pick:focus-visible{border-color:var(--green-line);background:#FAFCFB;
+    box-shadow:0 2px 8px rgba(20,86,63,.08);outline:none}
+  .ic{width:46px;height:46px;border-radius:11px;background:var(--green-soft);color:var(--green);
+    display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;
+    letter-spacing:.4px;flex:0 0 auto}
+  .tx{min-width:0;flex:1 1 auto}
+  .t{font-size:16.5px;font-weight:700;color:var(--ink);line-height:1.25}
+  .s{font-size:12.8px;color:var(--muted);margin-top:3px}
+  .a{color:var(--green-line);font-size:24px;line-height:1;flex:0 0 auto;font-weight:700}
+
+  .note{margin-top:18px;font-size:12.5px;color:var(--muted);line-height:1.55}
+  .foot{margin-top:auto;padding:22px 4px 0;font-size:11.5px;color:#8A948F;
+    display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+
+  @media(max-width:560px){
+    header.ojo{padding:11px 14px}
+    .brand-name{font-size:15px}
+    .brand-sub{font-size:11px}
+    .logo{width:32px;height:32px;font-size:12px}
+    .ref{text-align:left;font-size:11.5px}
+    .page{padding:0 10px 24px}
+    .headline{padding:18px 4px 12px}
+    a.pick{padding:14px 13px;gap:11px;min-height:72px}
+    .ic{width:40px;height:40px;border-radius:10px;font-size:12px}
+    .t{font-size:15.5px}
+    .s{font-size:12px}
+  }
+</style>
+</head>
+<body>
+
+<header class="ojo">
+  <div class="brand">
+    <div class="logo">OJO</div>
+    <div>
+      <div class="brand-name">OJO INDUSTRIES – SETTAT</div>
+      <div class="brand-sub">Service Maintenance · Zone Industrielle SETTAPARK, Settat</div>
+    </div>
+  </div>
+  <div class="ref">
+    <div>Réf. <b>OJO-MTN-CNV-00</b></div>
+    <div>Version 1 – 01/01/2027 · fiches interactives</div>
+  </div>
+</header>
+
+<div class="page">
+  <div class="headline">
+    <h1>Schéma du convoyeur</h1>
+    <p class="sub">Choisissez le convoyeur : les moteurs se touchent sur le schéma</p>
+    <p class="who">Responsable maintenance : Jamal Elbouamri</p>
+  </div>
+
+  <div class="list">
+    <a class="pick" href="./schema-convoyeurs.html" data-page="schema-convoyeurs.html">
+      <div class="ic">PACK</div>
+      <div class="tx">
+        <div class="t">Convoyeur pack</div>
+        <div class="s">13 convoyeurs C1 à C13 · moteurs, réducteurs, photocellules</div>
+      </div>
+      <div class="a">&#8250;</div>
+    </a>
+    <a class="pick" href="./schema-convoyeur-bouteilles.html" data-page="schema-convoyeur-bouteilles.html">
+      <div class="ic">L2</div>
+      <div class="tx">
+        <div class="t">Convoyeur bouteilles L2</div>
+        <div class="s">29 moteurs et 2 capteurs · touchez un moteur : réf., adresse automate, disjoncteur</div>
+      </div>
+      <div class="a">&#8250;</div>
+    </a>
+  </div>
+
+  <div class="note">Touchez un moteur sur le schéma : sa fiche s'ouvre avec sa référence, son adresse automate,
+    son disjoncteur et son capteur. Les fiches se remplissent sur place et restent dans l'appareil ;
+    le bouton « Exporter en Excel » les sort pour les garder.</div>
+
+  <div class="foot">
+    <span>OJO INDUSTRIES – SETTAT · Service Maintenance</span>
+    <span>Schéma du convoyeur · pack et bouteilles L2</span>
+    <span>Version 1 – 01/01/2027</span>
+  </div>
+</div>
+
+<script>
+/* l'adresse porte la version de l'application : aucune page périmée ne peut rester en cache */
+(function(){
+  var v = "";
+  try{
+    var m = /[?&]v=([^&]+)/.exec(location.search || "");
+    if(m) v = m[1];
+  }catch(e){}
+  if(!v) return;
+  Array.prototype.forEach.call(document.querySelectorAll("a.pick"), function(a){
+    var p = a.getAttribute("data-page");
+    if(p) a.setAttribute("href", "./" + p + "?v=" + encodeURIComponent(v));
+  });
+})();
+</script>
+</body>
+</html>
