@@ -877,8 +877,8 @@ function renderPoints(ligne, mach){
   pts.forEach(function(p){
     var b = document.createElement("button");
     b.type = "button"; b.className = "pt";
-    var u = photoDe(p);
-    var th = u ? '<img class="th" data-ph="' + esc(p.id) + '" src="' + esc(u) + '" alt="">'
+    var u = p.photo ? photoDe(p) : "";
+    var th = p.photo ? '<img class="th" data-ph="' + esc(p.id) + '" src="' + esc(u) + '" alt="">'
                : '<span class="th vide">photo</span>';
     b.innerHTML = '<span class="num">' + esc(p.num || "—") + '</span>' +
       '<span class="bl"><b>' + esc(p.nom || "Point") + '</b><span class="sub">' +
