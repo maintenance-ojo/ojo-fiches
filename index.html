@@ -602,7 +602,7 @@ input:focus, textarea:focus, select:focus{
   </div>
 
   <div class="sec" id="secEnvoi">
-    <div class="h">Envoi au responsable</div>
+    <div class="h" id="pubTitre">Envoi au responsable</div>
     <div class="hint" id="homePubEtat" style="margin-bottom:8px">—</div>
     <button class="btn sm" id="btnHomePub" hidden>Envoyer mes fiches maintenant</button>
     <button class="btn sm" id="btnRecupFiches" style="margin-top:8px" hidden>Récupérer mes fiches</button>
@@ -2437,7 +2437,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "150";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "151";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "01/01/2027"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -12576,6 +12576,14 @@ function pubEtatTxt(){
   if(!pubPret()) return apiActif() ? "pas encore (le code personnel se saisit une fois)" : "pas encore (le jeton se colle une seule fois)";
   if(PUB.dernierEnvoiErr) return "en attente — " + PUB.dernierEnvoiErr;
   if(PUB.queue) return "en attente d'envoi";
+  /* en mode service, chaque fiche part toute seule : on dit ce qui reste a envoyer,
+     et la date affichee est celle de la derniere fiche envoyee, pas une date de synchro */
+  if(apiActif()){
+    const attente = (FICHES || []).filter(f => f && !f.imp && !f.envoye).length;
+    if(attente) return attente + (attente > 1 ? " fiches pas encore envoyées" : " fiche pas encore envoyée");
+    if(PUB.dernierEnvoi) return "tout est envoyé · dernière fiche le " + syncHeure(PUB.dernierEnvoi);
+    return "prêt";
+  }
   if(PUB.dernierEnvoi) return "à jour " + syncHeure(PUB.dernierEnvoi);
   return "prêt";
 }
@@ -12626,6 +12634,7 @@ function pubAfficher(){
   if($("btnHomePub")) $("btnHomePub").hidden = !pubPret();
   if($("btnRecupFiches")) $("btnRecupFiches").hidden = !(apiActif() && !!API.code);
   if(!$("pubEtat")) return;
+  if($("pubTitre")) $("pubTitre").textContent = apiActif() ? "Envoi au service" : "Envoi au responsable";
   $("pubEtat").textContent = "Fiches publiées : " + pubEtatTxt();
   /* l'age de la lecture des fiches des autres telephones : une lecture figee se voit */
   if($("dashSrcCnt")){
