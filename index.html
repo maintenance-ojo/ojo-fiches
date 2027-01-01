@@ -2437,7 +2437,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "152";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "153";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "01/01/2027"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -14603,7 +14603,10 @@ const SCHEMAS = [
     url:"./schemas.html" },
   { id:"convoyeurs", titre:"Convoyeurs du pack",
     sous:"13 convoyeurs C1 à C13 · moteurs, réducteurs, photocellules",
-    url:"./schema-convoyeurs.html" }
+    url:"./schema-convoyeurs.html" },
+  { id:"conv-bouteilles", titre:"Convoyeur bouteilles L2",
+    sous:"29 moteurs et 2 capteurs · touchez un moteur : réf., adresse automate, disjoncteur",
+    url:"./schema-convoyeur-bouteilles.html" }
 ];
 function schemasRender(){
   const host = $("schemasList");
