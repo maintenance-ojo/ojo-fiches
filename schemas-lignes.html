@@ -488,6 +488,8 @@ input:focus, textarea:focus, select:focus{
 .doc .acts .btn{min-height:46px; font-size:15px; justify-content:center}
 .doc .acts .one{grid-column:1 / -1}
 .doc .acts.deux{grid-template-columns:1fr 1fr}
+.addbar{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px}
+.addbar .btn{min-height:50px; justify-content:center; font-size:15px}
 .vide{border:1px dashed #c2cbc5; border-radius:10px; background:#fbfcfb; padding:20px 14px; text-align:center}
 .vide .t{font-size:15px; font-weight:700; color:var(--txt)}
 .vide .s{font-size:13px; color:var(--txt2); margin:5px 0 12px}
@@ -699,10 +701,12 @@ async function charger(){
     CHARGE = true; ERR = "";
   }catch(e){ ERR = String((e && e.message) || "service injoignable"); }
 }
-function docDe(ligne, mach, part){
-  var d = DOCS[ligne + "|" + mach + "|" + part];
-  return (d && d.pret) ? d : null;
+function docsDe(ligne, mach, part){
+  return Object.keys(DOCS).map(function(k){ return DOCS[k]; })
+    .filter(function(d){ return d && d.pret && d.ligne === ligne && d.machine === mach && d.partie === part; })
+    .sort(function(a, b){ return String(a.at || "").localeCompare(String(b.at || "")); });
 }
+function docDe(ligne, mach, part){ var l = docsDe(ligne, mach, part); return l.length ? l[0] : null; }
 function nbDocs(ligne, mach){
   var n = 0; PARTIES.forEach(function(p){ if(docDe(ligne, mach, p)) n++; }); return n;
 }
@@ -836,41 +840,48 @@ function renderMachine(ligne, mach, part){
 }
 
 function renderDoc(ligne, mach, part){
-  var d = docDe(ligne, mach.id, part);
-  $("mcPart").innerHTML = esc(PART_NOM[part]) + ' <span>' + (d ? "ajouté le " + dateFR(d.at) : "à ajouter") + '</span>';
+  var list = docsDe(ligne, mach, part);
+  $("mcPart").innerHTML = esc(PART_NOM[part]) + ' <span>' +
+    (list.length ? (list.length + (list.length > 1 ? " documents" : " document")) : "à ajouter") + '</span>';
   var h = $("mcDoc"); h.innerHTML = "";
-  if(d){
-    var isImg = String(d.mime || "").indexOf("image") === 0;
-    var apercu = d.apercu ? '<div class="im"><img data-ap="' + esc(d.id + "@" + d.v) + '" alt="Aperçu du schéma" src="' + esc(apercuDe(d)) + '"></div>' : "";
-    var bloc = (!d.apercu) ? '<div class="pd"><div class="ic">' + (isImg ? "IMG" : "PDF") + '</div><div class="tx">' + (isImg ? "Photo" : "Document PDF") + '</div></div>' : "";
-    var meta = (isImg ? "Photo" : "PDF") + ' &middot; ajouté le ' + dateFR(d.at) + (d.v > 1 ? ' &middot; version ' + d.v : "");
-    var box = document.createElement("div"); box.className = "doc";
-    box.innerHTML = apercu + bloc +
-      '<div class="meta"><b>' + esc(d.nom || PART_NOM[part]) + '</b><span>' + meta + '</span></div>' +
-      '<div class="acts' + (RESP ? '' : ' deux') + '">' +
-        '<button class="btn primary" id="btnOpen">Ouvrir</button>' +
-        '<button class="btn" id="btnDl">Télécharger</button>' +
-        (RESP ? '<button class="btn one" id="btnRep">Remplacer ce document</button>' : '') +
-        (RESP ? '<button class="btn one" id="btnCam">Prendre une photo</button>' : '') +
-        (RESP ? '<button class="btn" id="btnDelDoc">Supprimer</button>' : '') +
-      '</div>';
-    h.appendChild(box);
-    $("btnOpen").onclick = function(){ ouvrirDoc(d); };
-    $("btnDl").onclick = function(){ telechargerDoc(d); };
-    if(RESP) $("btnRep").onclick = function(){ demanderDoc(ligne, mach, part, true); };
-    if(RESP) $("btnDelDoc").onclick = function(){ supprimerDoc(ligne, mach, part, d); };
-    if(RESP) $("btnCam").onclick = function(){ demanderDoc(ligne, mach, part, true, true); };
-  }else{
+  list.forEach(function(d){ h.appendChild(carteDoc(ligne, mach, part, d)); });
+  if(RESP){
+    var bar = document.createElement("div");
+    bar.className = "addbar";
+    bar.innerHTML = '<button class="btn primary" id="btnDep">Ajouter le document</button>' +
+                    '<button class="btn" id="btnDepCam">Prendre une photo</button>';
+    h.appendChild(bar);
+    $("btnDep").onclick = function(){ demanderDoc(ligne, mach, part, "", false); };
+    $("btnDepCam").onclick = function(){ demanderDoc(ligne, mach, part, "", true); };
+  }else if(!list.length){
     var v = document.createElement("div"); v.className = "vide";
-    v.innerHTML = '<div class="t">Aucun document ajouté</div><div class="s">' +
-      (RESP ? "Une photo ou un PDF du " + esc(PART_NOM[part].toLowerCase()) + "."
-            : "Le " + esc(PART_NOM[part].toLowerCase()) + " de cette machine sera ajouté ici dès qu'il sera disponible.") + '</div>' +
-      (RESP ? '<button class="btn primary" id="btnDep">Ajouter le document</button>' : '') +
-      (RESP ? '<button class="btn" id="btnDepCam" style="margin-top:8px">Prendre une photo</button>' : '');
+    v.innerHTML = '<div class="t">Aucun document ajouté</div><div class="s">Le ' +
+      esc(PART_NOM[part].toLowerCase()) + " de cette machine sera ajouté ici dès qu'il sera disponible." + '</div>';
     h.appendChild(v);
-    if(RESP) $("btnDep").onclick = function(){ demanderDoc(ligne, mach, part, false); };
-    if(RESP) $("btnDepCam").onclick = function(){ demanderDoc(ligne, mach, part, false, true); };
   }
+}
+function carteDoc(ligne, mach, part, d){
+  var isImg = String(d.mime || "").indexOf("image") === 0;
+  var apercu = d.apercu ? '<div class="im"><img data-ap="' + esc(d.id + "@" + d.v) + '" alt="Aperçu du schéma" src="' + esc(apercuDe(d)) + '"></div>' : "";
+  var bloc = (!d.apercu) ? '<div class="pd"><div class="ic">' + (isImg ? "IMG" : "PDF") + '</div><div class="tx">' + (isImg ? "Photo" : "Document PDF") + '</div></div>' : "";
+  var meta = (isImg ? "Photo" : "PDF") + ' &middot; ajouté le ' + dateFR(d.at) + (d.v > 1 ? ' &middot; version ' + d.v : "");
+  var box = document.createElement("div"); box.className = "doc";
+  box.innerHTML = apercu + bloc +
+    '<div class="meta"><b>' + esc(d.nom || PART_NOM[part]) + '</b><span>' + meta + '</span></div>';
+  var acts = document.createElement("div");
+  acts.className = "acts" + (RESP ? "" : " deux");
+  acts.innerHTML = '<button class="btn primary">Ouvrir</button><button class="btn">Télécharger</button>' +
+    (RESP ? '<button class="btn one">Remplacer</button><button class="btn">Renommer</button><button class="btn">Supprimer</button>' : '');
+  box.appendChild(acts);
+  var bs = acts.querySelectorAll("button");
+  bs[0].onclick = function(){ ouvrirDoc(d); };
+  bs[1].onclick = function(){ telechargerDoc(d); };
+  if(RESP){
+    bs[2].onclick = function(){ demanderDoc(ligne, mach, part, d.id, false); };
+    bs[3].onclick = function(){ renommerDoc(ligne, mach, part, d); };
+    bs[4].onclick = function(){ supprimerDoc(ligne, mach, part, d); };
+  }
+  return box;
 }
 
 /* ---------- points de graissage ---------- */
@@ -958,6 +969,17 @@ async function ouvrirDoc(d){
     setTimeout(function(){ try{ document.body.removeChild(a); }catch(e){} }, 5000);
   }catch(e){ alert("Document non ouvert : " + ((e && e.message) || "service injoignable")); }
 }
+async function renommerDoc(ligne, mach, part, d){
+  var nom = prompt("Nom du document", d.nom || "");
+  if(nom === null) return;
+  nom = String(nom).trim();
+  if(!nom){ alert("Le nom ne peut pas être vide."); return; }
+  try{
+    await api("/v1/schemas/" + encodeURIComponent(d.id), { method:"PATCH", body: JSON.stringify({ nom:nom }) });
+  }catch(e){ alert("Nom non modifié : " + ((e && e.message) || "service injoignable")); return; }
+  await charger();
+  renderMachine(ligne, mach, part);
+}
 async function supprimerDoc(ligne, mach, part, d){
   var nom = d.nom || PART_NOM[part];
   if(!confirm("Supprimer « " + nom + " » ?\n\nLe document sera retiré pour tout le monde (tous les téléphones).")) return;
@@ -989,8 +1011,8 @@ $("zoom").onclick = function(e){ if(e.target.id === "zoom"){ $("zoom").classList
 /* ---------- ajout d'un document ---------- */
 var TAILLE_MORCEAU = 2.5 * 1024 * 1024;
 var DOC_MAX = 20 * 1024 * 1024;
-function demanderDoc(ligne, mach, part, remplace, camera){
-  DEPOT = { ligne:ligne, mach:mach, part:part, remplace:remplace };
+function demanderDoc(ligne, mach, part, remplaceId, camera){
+  DEPOT = { ligne:ligne, mach:mach, part:part, remplace:remplaceId || "" };
   var f = camera ? $("fileDocCam") : $("fileDoc"); f.value = ""; f.click();
 }
 async function docRecu(e){
@@ -1027,9 +1049,11 @@ async function docRecu(e){
       }
       if(btn) btn.textContent = "Envoi " + (i + 1) + "/" + morceaux + "…";
     }
+    if(d.remplace){ try{ await api("/v1/schemas/" + encodeURIComponent(d.remplace), { method:"DELETE" }); }catch(e3){} }
     await charger();
     ecran("machine", d.ligne, d.mach, d.part);
-    alert("Document ajouté. Il est maintenant visible sur tous les téléphones.");
+    alert(d.remplace ? "Document remplacé. Il est maintenant visible sur tous les téléphones."
+                     : "Document ajouté. Il est maintenant visible sur tous les téléphones.");
   }catch(err){
     /* un envoi interrompu ne doit pas laisser une fiche vide dans le service */
     if(j && j.id){ try{ await api("/v1/schemas/" + encodeURIComponent(j.id), { method:"DELETE" }); }catch(e2){} }
