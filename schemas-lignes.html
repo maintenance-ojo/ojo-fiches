@@ -846,11 +846,13 @@ function renderDoc(ligne, mach, part){
         '<button class="btn primary" id="btnOpen">Ouvrir</button>' +
         '<button class="btn" id="btnDl">Télécharger</button>' +
         (RESP ? '<button class="btn one" id="btnRep">Remplacer ce document</button>' : '') +
+        (RESP ? '<button class="btn" id="btnDelDoc">Supprimer</button>' : '') +
       '</div>';
     h.appendChild(box);
     $("btnOpen").onclick = function(){ ouvrirDoc(d); };
     $("btnDl").onclick = function(){ telechargerDoc(d); };
     if(RESP) $("btnRep").onclick = function(){ demanderDoc(ligne, mach, part, true); };
+    if(RESP) $("btnDelDoc").onclick = function(){ supprimerDoc(ligne, mach, part, d); };
   }else{
     var v = document.createElement("div"); v.className = "vide";
     v.innerHTML = '<div class="t">Aucun document ajouté</div><div class="s">' +
@@ -946,6 +948,22 @@ async function ouvrirDoc(d){
     document.body.appendChild(a); a.click();
     setTimeout(function(){ try{ document.body.removeChild(a); }catch(e){} }, 5000);
   }catch(e){ alert("Document non ouvert : " + ((e && e.message) || "service injoignable")); }
+}
+async function supprimerDoc(ligne, mach, part, d){
+  var nom = d.nom || PART_NOM[part];
+  if(!confirm("Supprimer « " + nom + " » ?\n\nLe document sera retiré pour tout le monde (tous les téléphones).")) return;
+  var b = $("btnDelDoc");
+  if(b){ b.disabled = true; b.textContent = "Suppression…"; }
+  try{
+    await api("/v1/schemas/" + encodeURIComponent(d.id), { method:"DELETE" });
+  }catch(e){
+    alert("Document non supprimé : " + ((e && e.message) || "service injoignable"));
+    if(b){ b.disabled = false; b.textContent = "Supprimer"; }
+    return;
+  }
+  delete DOCS[d.id];
+  await charger();
+  renderMachine(ligne, mach, part);
 }
 async function telechargerDoc(d){
   try{
