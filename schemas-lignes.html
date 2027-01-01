@@ -903,9 +903,9 @@ function renderPoint(ligne, mach, pt, nouveau){
   }
   if(!pt){ $("ptHead").textContent = "Point introuvable"; $("ptFormSec").hidden = true; return; }
   $("ptHead").innerHTML = 'Point ' + esc(pt.num || '') + ' <span>' + esc(mach.nom) + '</span>';
-  var u = photoDe(pt);
+  var u = pt.photo ? photoDe(pt) : "";
   var box = document.createElement("div"); box.className = "doc";
-  box.innerHTML = (u ? '<div class="im"><img data-ph="' + esc(pt.id) + '" src="' + esc(u) + '" alt="Photo du point" style="max-height:420px"></div>'
+  box.innerHTML = (pt.photo ? '<div class="im"><img data-ph="' + esc(pt.id) + '" src="' + esc(u) + '" alt="Photo du point" style="max-height:420px"></div>'
                      : '<div class="pd"><div class="ic">IMG</div><div class="tx">Pas encore de photo pour ce point.</div></div>') +
     '<div class="meta"><b>' + esc(pt.nom || "Point de graissage") + '</b><span>Point ' + esc(pt.num || "—") +
     (pt.par ? ' &middot; ' + esc(pt.par) : '') + (pt.at ? ' &middot; ' + dateFR(pt.at) : '') + '</span></div>' +
