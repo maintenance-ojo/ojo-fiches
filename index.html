@@ -1313,6 +1313,11 @@ input:focus, textarea:focus, select:focus{
         <button type="button" class="btn sm" id="btnCodeVoir" aria-label="Afficher ce qui est tapé">Afficher</button>
       </div>
       <div class="hint" style="margin-top:8px">Votre code actuel marche encore : tapez-le comme avant, il s'affiche en points. Après l'ouverture, choisissez votre mot de passe dans « Mon mot de passe ». Si le champ se remplit tout seul, effacez-le et tapez votre code.</div>
+      <label style="display:flex; gap:10px; align-items:flex-start; margin-top:14px; font-size:15px; color:var(--txt); cursor:pointer">
+        <input type="checkbox" id="codeStay" style="width:22px; height:22px; margin-top:1px; flex:0 0 auto">
+        <span>Rester déverrouillé sur ce PC</span>
+      </label>
+      <div class="hint" id="codeStayHint" style="margin-top:6px">Le PC reste déverrouillé pour les suppressions tant que vous n'avez pas appuyé sur « Verrouiller ». Les autres appareils ne sont pas concernés.</div>
       <button class="btn primary" id="btnCodeOk" style="margin-top:12px">Déverrouiller</button>
     </div>
 
@@ -1323,7 +1328,7 @@ input:focus, textarea:focus, select:focus{
       <button class="btn primary" id="btnMagOk" style="margin-top:10px">Ouvrir le magasin</button>
     </div>
 
-    <button class="btn" id="btnCodeLock" style="margin-top:10px" hidden>Refermer le mode responsable</button>
+    <button class="btn" id="btnCodeLock" style="margin-top:10px" hidden>Verrouiller</button>
     <button class="btn" id="btnParOuvrir" style="margin-top:10px" hidden>Paramètres de l'équipe<span class="arw">&#8250;</span></button>
     <a class="btn" id="btnGuideResp" href="./Guide_technicien_OJO.pdf" target="_blank" rel="noopener" style="margin-top:10px">Guide du technicien (PDF)<span class="arw">&#8250;</span></a>
     <a class="btn" id="btnGuideMagResp" href="./Guide_magasin_OJO.pdf" target="_blank" rel="noopener" style="margin-top:8px">Guide du magasin (PDF)<span class="arw">&#8250;</span></a>
@@ -2391,7 +2396,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "135";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "136";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "01/01/2027"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -6873,15 +6878,45 @@ function openCode(){
   if(stack[stack.length - 1] !== "code") stack.push("code");
   go("code", false);
 }
+const K_RESPPC = "ojo.resp.pc.v1";   /* PC laissé déverrouillé : ce choix ne vaut que pour cet appareil */
+const K_DEV = "ojo.dev.v1";
+function devId(){
+  let d = lsGet(K_DEV, null);
+  if(!d || typeof d !== "string"){ d = randHex(12); lsSet(K_DEV, d); }
+  return d;
+}
+function respMemGet(){
+  const m = lsGet(K_RESPPC, null);
+  if(!m || !m.dev) return null;
+  if(m.dev !== devId()) return null;      /* mémoire d'un autre appareil : ignorée */
+  return m;
+}
+function respMemSet(on){
+  if(on) lsSet(K_RESPPC, { dev:devId(), at:new Date().toISOString(), nom:(MOI && MOI.nom) || "" });
+  else lsDel(K_RESPPC);
+  if(typeof majRespLockTxt === "function") majRespLockTxt();
+}
+function majRespLockTxt(){
+  const m = respMemGet();
+  const l = $("codeFoot");
+  if(m && RESP && l){
+    l.innerHTML = "Ce PC reste déverrouillé pour les suppressions jusqu'à ce que vous appuyiez sur <b>Verrouiller</b>. " +
+      "Il ouvre les suppressions (fiche, photo, arrêt, travail), la correction d'une fiche déjà envoyée, la liste des travaux CIP et le tableau de bord." +
+      (m.nom ? "<br>Déverrouillé pour " + esc(m.nom) + "." : "");
+  }
+}
 function renderCode(){
   const has = !!CODE;
   $("codeSet").hidden = !(RESP || !has);
   $("codeAsk").hidden = RESP ? true : false;
   /* le code magasin reste toujours proposé : le responsable comme le magasinier peuvent ouvrir le registre PDR */
   if($("magAsk")) $("magAsk").hidden = false;
+  const mem = respMemGet();
+  if($("codeStay")) $("codeStay").checked = !!mem;
   $("codeTitle").textContent = RESP ? "Mode responsable activé" : "Mode responsable";
   $("codeIntro").textContent = RESP
-    ? "Les suppressions sont ouvertes : fiche, photo, tâche de la liste. Le mode se referme quand vous quittez cette page. Il agit seulement sur les fiches enregistrées dans ce téléphone."
+    ? (mem ? "Ce PC reste déverrouillé pour les suppressions jusqu'à « Verrouiller ». Il agit seulement sur les fiches enregistrées dans ce téléphone."
+           : "Les suppressions sont ouvertes : fiche, photo, tâche de la liste. Le mode se referme quand vous quittez cette page. Il agit seulement sur les fiches enregistrées dans ce téléphone.")
     : (has ? "Entrez votre code ou votre mot de passe pour ouvrir les suppressions. Les techniciens n'en ont pas besoin : ils ajoutent et corrigent sans code. Cela n'ouvre que ce téléphone."
            : "Aucun mot de passe défini. Choisissez-le ci-dessous : il ouvrira les suppressions (fiche, photo, tâche de la liste) et il reste dans ce téléphone.");
   $("btnCodeSave").textContent = RESP ? "Enregistrer le nouveau code" : "Enregistrer le code";
@@ -7034,10 +7069,11 @@ function closeCode(){
 $("btnResp").onclick = () => openCode();
 $("respChip").onclick = () => {
   RESP = false;
+  respMemSet(false);
   toast("Mode responsable refermé.");
   refreshLocked();
 };
-$("btnCodeLock").onclick = () => { RESP = false; toast("Mode responsable refermé."); closeCode(); };
+$("btnCodeLock").onclick = () => { RESP = false; respMemSet(false); toast("Mode responsable verrouillé."); closeCode(); };
 $("btnCodeSave").onclick = async () => {
   const a = $("codeNew").value.trim(), b = $("codeNew2").value.trim();
   if(!/^[0-9]{4,12}$/.test(a)){ toast("Le code doit faire de 4 à 12 chiffres."); $("codeNew").focus(); return; }
@@ -7080,7 +7116,9 @@ $("btnCodeOk").onclick = async () => {
       }
       API = { url:apiUrl(), code:v, tech:id.tech, nom:id.nom, role:"responsable", roles:id.roles };
       apiSave(); API_CACHE = { at:0, fichiers:null, err:"" };
-      RESP = true; updateRespChip();
+      RESP = true;
+      respMemSet(!!($("codeStay") && $("codeStay").checked));
+      updateRespChip();
       renderCode();
       toast("Mode responsable ouvert.");
       codeFrom = "list";
@@ -7107,6 +7145,7 @@ $("btnCodeOk").onclick = async () => {
     toast("Code incorrect."); $("codeIn").value = ""; $("codeIn").focus(); return;
   }
   RESP = true;
+  respMemSet(!!($("codeStay") && $("codeStay").checked));
   renderCode();
   toast("Mode responsable ouvert.");
   codeFrom = "list";                 /* on arrive sur le registre, pas sur un ecran qui ne bouge pas */
@@ -11549,6 +11588,7 @@ try{
     CODE = { s:CODE_SEED.s, a:CODE_SEED.a, h:CODE_SEED.h };
     lsSet(K_CODE, CODE);
   }
+  if(respMemGet()) RESP = true;          /* PC laissé déverrouillé (choix de ce poste seulement) */
   updateRespChip();
   try{ normaliserFiches(); }catch(e){}
   /* le code gardé dans le téléphone : on redemande ses rôles au service
