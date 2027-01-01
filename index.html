@@ -2391,7 +2391,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "134";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "135";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "01/01/2027"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -4785,6 +4785,23 @@ function logModif(txt){
   F.modifs = F.modifs || [];
   F.modifs.push({ at:new Date().toISOString(), by:quiTxt(), txt:txt });
   saveDraft();
+  try{ modifLog(F, txt); }catch(e){}
+}
+/* une correction laisse une ligne dans le journal du responsable (qui, quoi, quand) */
+function modifLog(f, txt){
+  if(!f || !f.id) return;
+  const e = { at:new Date().toISOString(), by:(MOI && MOI.nom) || "",
+              cle:supprCle(f), id:f.id, date:(f.date || ""), poste:(f.poste || ""),
+              mode:(f.mode || "arret"), techs:fTechs(f).slice(),
+              nArrets:(f.entries || []).length, nTravaux:(f.travaux || []).length,
+              duree:totalMin(f) || 0, trav:totalTrav(f) || 0,
+              quoi:"corrigée : " + String(txt || "").slice(0, 140),
+              imp:!!f.imp, impTech:(f.impTech || ""), pour:(f.pour || ""), par:(f.par || ""),
+              remis:"", remisAt:"" };
+  SUPPR.push(e);
+  if(SUPPR.length > 500) SUPPR = SUPPR.slice(-500);
+  lsSet(K_SUPPR, SUPPR);
+  journalEnvoyer([e]);
 }
 function entryDiff(o, n, i){
   const L = [];
@@ -5245,15 +5262,21 @@ function majPreviewEtat(f){
     if(f && f.imp){
       txt = "";                      /* fiche recue : la banniere au-dessus dit deja tout */
     } else if(!ok && estMon(f)){
-      txt = "Correction possible pendant 24 h après la fiche. Passé ce délai, seul le responsable peut la corriger.";
+      const fin = finFenetreModif(f);
+      txt = fin ? ("Fiche verrouillée depuis le <b>" + esc(atTxt(fin.toISOString())) + "</b> (12 h après l'envoi) : seul le responsable peut encore la corriger.")
+                : "Seul le responsable peut corriger cette fiche.";
     } else if(!ok){
       txt = "Cette fiche n'est pas la vôtre : seul son technicien, pendant 24 h, ou le responsable peut la corriger.";
+    } else if(!RESP && estMon(f) && f.envoye){
+      const fin = finFenetreModif(f);
+      txt = fin ? ("Vous pouvez encore corriger cette fiche jusqu'au <b>" + esc(atTxt(fin.toISOString())) + "</b> (12 h après l'envoi). Chaque correction est notée dans le journal.")
+                : "";
     } else if(corrigeApresEnvoi(f)){
       txt = "<b>Version corrigée.</b> Ce PDF remplace celui envoyé le <b>" + esc(atTxt(f.envoye)) + "</b>. " +
             "Il porte la mention « VERSION CORRIGÉE » et l'heure de la correction.";
     } else if(f.envoye){
       txt = "Fiche envoyée le <b>" + esc(atTxt(f.envoye)) + "</b>" + (f.envoyePar ? " par " + esc(f.envoyePar) : "") +
-            ". Correction possible pendant 24 h après la fiche : le nouveau PDF portera la mention « VERSION CORRIGÉE ».";
+            ". Correction possible pendant 12 h après la fiche : le nouveau PDF portera la mention « VERSION CORRIGÉE ».";
     }
     lk.hidden = !txt;
     if(txt) lk.innerHTML = txt;
@@ -5273,12 +5296,25 @@ function estMon(f){
   const n = (MOI && MOI.nom) ? MOI.nom : "";
   return !n || fTechs(f).indexOf(n) >= 0;
 }
+const FENETRE_MODIF_H = 12;   /* un technicien corrige sa fiche pendant 12 h apres l'envoi */
+function finFenetreModif(f){
+  if(!f) return null;
+  const ref = f.envoye || f.cree || "";
+  if(!ref) return null;                    /* jamais envoyée : pas de limite */
+  const t = Date.parse(ref);
+  if(isNaN(t)) return null;
+  return new Date(t + FENETRE_MODIF_H * 3600 * 1000);
+}
+function dansFenetre(f){
+  const fin = finFenetreModif(f);
+  return !fin || Date.now() <= fin.getTime();
+}
 function peutEditer(f){
   if(!f) return false;
   if(estDirecteur()) return false;      /* directeur : consultation seule */
   if(f.imp) return !!RESP;         /* fiche recue : seul le responsable la corrige, et la correction est signee */
   if(RESP) return true;
-  return estMon(f);   /* sa fiche, meme un autre jour : chaque changement est daté et gardé */
+  return estMon(f) && dansFenetre(f);   /* sa fiche, pendant 12 h après l'envoi */
 }
 function markEnvoye(f){
   if(!f || f.envoye) return;
@@ -5448,7 +5484,12 @@ function fallbackCopy(txt, done){
    ============================================================ */
 let FILTRE_TECH = "";          /* vue du responsable : les fiches d'un seul technicien */
 function techProprietaire(f){
-  if(f && f.imp) return (f.impTech || "Autre téléphone");
+  if(!f) return (MOI && MOI.nom) || "Ce téléphone";
+  const pour = String(f.pour || "").trim();
+  if(pour) return pour;                       /* fiche enregistrée pour un technicien */
+  const t = fTechs(f).filter(Boolean);        /* sinon le technicien écrit sur la fiche */
+  if(t.length) return String(t[0]);
+  if(f.imp) return (f.impTech || "Autre téléphone");
   return (MOI && MOI.nom) ? MOI.nom : "Ce téléphone";
 }
 function renderTechSel(){
@@ -5511,7 +5552,10 @@ function renderList(){
       const bDel = document.createElement("button"); bDel.className = "del"; bDel.textContent = "Suppr.";
       if(!FICHES.some(x => x && x.id === f.id)) bDel.style.display = "none";   /* fiche d'un autre telephone : on ne la supprime pas ici */
       bDel.onclick = () => {
-        if(!confirm("Supprimer définitivement la fiche " + f.id + " ?\nEnvoyez-la d'abord au responsable.\nLa suppression reste notée dans le journal.")) return;
+        const msg = RESP
+          ? ("Supprimer définitivement la fiche " + f.id + " ?\nEnvoyez-la d'abord au responsable.\nLa suppression reste notée dans le journal.")
+          : ("Supprimer définitivement votre fiche " + f.id + " ?\nElle disparaît de votre téléphone et du registre.\nLa suppression est notée dans le journal (qui, quand).");
+        if(!confirm(msg)) return;
         supprLog(f, "supprimée");
         FICHES = FICHES.filter(x => x.id !== f.id);
         (f.entries || []).forEach(purgePhotos);
@@ -5521,7 +5565,7 @@ function renderList(){
         renderList();
       };
       bar.appendChild(bOpen); bar.appendChild(bTxt);
-      if(RESP && !f.imp) bar.appendChild(bDel);   /* une fiche recue se supprime sur son telephone */
+      if((RESP || (estMon(f) && dansFenetre(f))) && !f.imp) bar.appendChild(bDel);   /* sa fiche pendant 12 h, sinon le responsable */
       if(RESP && f.imp){                          /* une fiche recue se retire de ce poste, sans la toucher */
         const bHide = document.createElement("button");
         bHide.textContent = "Retirer";
