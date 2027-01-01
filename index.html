@@ -2391,8 +2391,8 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "130";          /* affichee en pied d'accueil, a changer a chaque version */
-const APP_DATE = "31/12/2026"; /* date de la version, a changer a chaque version */
+const APP_VER = "131";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_DATE = "01/01/2027"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
 const OWNER_NOM = "Jamal";
@@ -14360,6 +14360,9 @@ if($("pnDate")) $("pnDate").onchange = () => { if(PROG_NEW) PROG_NEW.date = $("p
 /* ---------- Schémas de l'usine ----------
    Un seul endroit, une liste : on ajoute un schéma en ajoutant une ligne ici. */
 const SCHEMAS = [
+  { id:"lignes", titre:"Schémas L1 & L2",
+    sous:"Machines des lignes 1 et 2 · électrique, mécanique, graissage",
+    url:"./schemas-lignes.html" },
   { id:"convoyeurs", titre:"Convoyeurs du pack",
     sous:"13 convoyeurs C1 à C13 · moteurs, réducteurs, photocellules",
     url:"./schema-convoyeurs.html" }
@@ -14388,4 +14391,4 @@ schemasRender();
 </script>
 </body>
 </html>
-<!-- v129 deploy 31/12/2026 -->
+<!-- v131 deploy 01/01/2027 -->
