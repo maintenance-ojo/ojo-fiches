@@ -686,14 +686,17 @@ async function apiBlob(chemin){
 }
 
 /* ---------- données ---------- */
-var PAGE_V = 142;                  /* version de CETTE page ; l'app publie la sienne dans version.json */
+var PAGE_V = 3;                    /* version de CETTE page, publiee dans schemas-version.json */
 async function verifierPage(){
   try{
-    var r = await fetch("./version.json?t=" + Date.now(), { cache:"no-store" });
+    var r = await fetch("./schemas-version.json?t=" + Date.now(), { cache:"no-store" });
     if(!r.ok) return;
     var j = await r.json();
     var v = parseInt(j && j.v, 10);
-    if(v && v > PAGE_V) location.replace(location.pathname + "?v=" + Date.now() + (location.hash || ""));
+    if(!(v && v > PAGE_V)) return;
+    var cle = "ojo.schemas.maj." + v;
+    try{ if(sessionStorage.getItem(cle)) return; sessionStorage.setItem(cle, "1"); }catch(e){}
+    location.replace(location.pathname + "?v=" + Date.now() + (location.hash || ""));
   }catch(e){}
 }
 verifierPage();
