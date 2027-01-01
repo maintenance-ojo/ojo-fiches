@@ -3,9 +3,10 @@
  Cache ensuite : le technicien travaille sans connexion après la première ouverture.
  v132 : entrée « Schémas L1 & L2 » dans l'application (schémas électrique, mécanique, graissage).
  v153 : entrée « Convoyeur bouteilles L2 » (fiche par moteur : réf., adresse automate, disjoncteur).
+ v154 : une seule entrée « Schéma du convoyeur » (pack et bouteilles L2).
  v127 : le repli sur le cache ne concerne QUE la page de l'application. Les autres
  pages du site (schéma des convoyeurs, guides) ne sont jamais remplacées par l'app. */
-const VERSION = "ojo-v153";
+const VERSION = "ojo-v154";
 const CACHE = "ojo-fiches-" + VERSION;
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icone-192.png", "./icone-512.png", "./Guide_technicien_OJO.pdf", "./Guide_magasin_OJO.pdf"];
 
