@@ -2396,7 +2396,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "139";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "140";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "01/01/2027"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -6670,12 +6670,14 @@ async function verifierVersion(){
         bar.firstChild.textContent = "La version " + v + " est disponible (vous avez la " + APP_VER + "). Touchez pour mettre à jour. ";
       }
       if($("btnUpd")) $("btnUpd").onclick = () => forcerMaj();
+      majAuto(v);                            /* la mise a jour se fait d'elle-meme */
     }else if(bar){
       bar.hidden = true;          /* jamais de bandeau quand l'application est a jour */
     }
   }catch(e){}
 }
 document.addEventListener("visibilitychange", () => { if(!document.hidden) verifierVersion(); });
+verifierVersion();                        /* des l'ouverture */
 setTimeout(() => verifierVersion(), 3000);
 /* on redemande la version toutes les 60 secondes tant que l'app est ouverte */
 setInterval(() => { if(!document.hidden) verifierVersion(); }, 60 * 1000);
@@ -7415,7 +7417,26 @@ function renderParVersion(){
   l.innerHTML = "Version <b>" + esc(APP_VER) + "</b> — " + esc(APP_DATE) + "<br>" +
     '<span class="hint" style="display:inline">Application ' + esc(sw) + (src ? " · ouverture depuis : " + esc(src) : "") + "</span>";
 }
-async function forcerMaj(){
+/* une saisie en cours interdit le rechargement automatique */
+function saisieEnCours(){
+  try{
+    if(typeof F !== "undefined" && F && (((F.entries || []).length) || ((F.travaux || []).length))) return true;
+    if(typeof screen !== "undefined" && (screen === "entry" || screen === "travail" || screen === "fiche" || screen === "close")){
+      const a = document.activeElement;
+      if(a && (a.tagName === "TEXTAREA" || a.tagName === "INPUT") && String(a.value || "").trim()) return true;
+    }
+  }catch(e){}
+  return false;
+}
+/* la nouvelle version s'installe toute seule, une seule fois par version */
+function majAuto(v){
+  const cle = "ojo.maj." + v;
+  try{ if(sessionStorage.getItem(cle)) return; }catch(e){}
+  if(saisieEnCours()) return;              /* on reprend la main des que la saisie est finie */
+  try{ sessionStorage.setItem(cle, "1"); }catch(e){}
+  forcerMaj(true);
+}
+async function forcerMaj(silencieux){
   const b = $("btnParMaj");
   if(b){ b.disabled = true; b.textContent = "Mise à jour…"; }
   /* une fiche en cours n'est jamais perdue : elle est gardée, et on demande avant de recharger */
@@ -7423,10 +7444,11 @@ async function forcerMaj(){
   try{
     const f = (typeof F !== "undefined") ? F : null;
     const enCours = !!(f && (((f.entries || []).length) || ((f.travaux || []).length)));
-    if(enCours && !confirm("Votre fiche en cours est gardée sur ce téléphone.\nRecharger maintenant pour prendre la nouvelle version ?")){
+    if(enCours && !silencieux && !confirm("Votre fiche en cours est gardée sur ce téléphone.\nRecharger maintenant pour prendre la nouvelle version ?")){
       if(b){ b.disabled = false; b.textContent = "Forcer la mise à jour"; }
       return;
     }
+    if(enCours && silencieux){ if(b){ b.disabled = false; b.textContent = "Forcer la mise à jour"; } return; }
   }catch(e){}
   try{
     if("caches" in window){
