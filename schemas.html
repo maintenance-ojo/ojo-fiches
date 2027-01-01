@@ -565,6 +565,7 @@ input[type=text]{width:100%}
   <div class="sec">
     <div class="adv bad" id="mcErr" hidden></div>
     <div class="h" id="mcHead">Ligne</div>
+    <div class="hint" id="mcSrc" style="margin-top:-4px"></div>
     <div class="seg c3" id="mcTabs">
       <button type="button" data-p="elec">Électrique</button>
       <button type="button" data-p="mec">Mécanique</button>
@@ -722,7 +723,7 @@ async function apiBlob(chemin){
 }
 
 /* ---------- données ---------- */
-var PAGE_V = 6;                    /* version de CETTE page, publiee dans schemas-version.json */
+var PAGE_V = 7;                    /* version de CETTE page, publiee dans schemas-version.json */
 async function verifierPage(){
   try{
     var r = await fetch("./schemas-version.json?t=" + Date.now(), { cache:"no-store" });
@@ -906,6 +907,10 @@ function renderMachine(ligne, mach, part){
   }
   var n = nbDocs(ligne, mach.id);
   $("mcHead").innerHTML = esc(LIGNES[ligne].nom) + ' <span>' + n + ' / 3 parties renseignées</span>';
+  if($("mcSrc")){
+    $("mcSrc").textContent = "Page " + PAGE_V + " · " + Object.keys(DOCS).length + " document" + (Object.keys(DOCS).length > 1 ? "s" : "") +
+      " lu" + (Object.keys(DOCS).length > 1 ? "s" : "") + " du service" + (ERR ? (" · lecture impossible (" + ERR + ")") : "");
+  }
   document.querySelectorAll("#mcTabs button").forEach(function(b){ b.classList.toggle("on", b.dataset.p === part); });
 
   $("mcPtsSec").hidden = (part !== "grais");
