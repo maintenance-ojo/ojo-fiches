@@ -2437,7 +2437,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "147";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "148";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "01/01/2027"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -11595,7 +11595,7 @@ $("btnDash").onclick = async () => {
   dashRender();                 /* tout de suite, avec ce que ce telephone connait */
   go("dash");
   if(typeof pubCharger === "function"){
-    await pubCharger(true);     /* puis avec les fiches des autres telephones */
+    await pubCharger(true, true);   /* puis avec les fiches des autres telephones (lecture forcee) */
     if(screen === "dash") dashRender();
   }
 };
@@ -12903,30 +12903,40 @@ async function pubIndexer(){
 async function pubCharger(silencieux, force){
   if(PUB_LECT && !force) return pubDist();
   PUB_LECT = true;
-  await apiValSync();            /* validations du magasin et du responsable */
-  const liste = await pubListerFiches();
-  if(RESP && apiActif()) majNouvelles(API_CACHE.fichiers);
-  const noms = liste.ok ? liste.noms : null;
-  if(noms){
-    const fichiers = {};
-    const textes = await Promise.all(noms.map(nom => pubLireFichier(nom)));
-    noms.forEach((nom, i) => {
-      const t = textes[i];
-      if(!t) return;
-      try{
-        const j = JSON.parse(t);
-        if(j && Array.isArray(j.fiches)) fichiers[nom] = { tech:(j.tech || nom), updated:(j.updated || ""), fiches:j.fiches };
-      }catch(e){}
-    });
-    PUB_DIST = { at:new Date().toISOString(), fichiers:fichiers };
-    try{ lsSet(K_PUB_CACHE, PUB_DIST); }catch(e){}
-  } else {
+  /* quoi qu'il arrive, la lecture se termine et le verrou se libere : sinon une seule
+     erreur (code refuse, reseau) bloquait la lecture des fiches des autres telephones
+     pour toute la session, et les nouvelles fiches n'apparaissaient plus. */
+  try{
+    try{ await apiValSync(); }catch(e){ /* les validations ne bloquent pas la lecture des fiches */ }
+    const liste = await pubListerFiches();
+    if(RESP && apiActif()) majNouvelles(API_CACHE.fichiers);
+    const noms = liste.ok ? liste.noms : null;
+    if(noms){
+      const fichiers = {};
+      const textes = await Promise.all(noms.map(nom => pubLireFichier(nom)));
+      noms.forEach((nom, i) => {
+        const t = textes[i];
+        if(!t) return;
+        try{
+          const j = JSON.parse(t);
+          if(j && Array.isArray(j.fiches)) fichiers[nom] = { tech:(j.tech || nom), updated:(j.updated || ""), fiches:j.fiches };
+        }catch(e){}
+      });
+      PUB_DIST = { at:new Date().toISOString(), fichiers:fichiers };
+      try{ lsSet(K_PUB_CACHE, PUB_DIST); }catch(e){}
+    } else {
+      const c = lsGet(K_PUB_CACHE, null);
+      PUB_DIST = (c && c.fichiers) ? c : { at:"", fichiers:{} };
+      if(!silencieux) toast("Pas de réseau : fiches des autres téléphones gardées en mémoire.");
+    }
+  }catch(e){
     const c = lsGet(K_PUB_CACHE, null);
-    PUB_DIST = (c && c.fichiers) ? c : { at:"", fichiers:{} };
-    if(!silencieux) toast("Pas de réseau : fiches des autres téléphones gardées en mémoire.");
+    PUB_DIST = PUB_DIST || ((c && c.fichiers) ? c : { at:"", fichiers:{} });
+    if(!silencieux) toast("Fiches des autres téléphones : lecture impossible (" + ((e && e.message) || "réseau") + ").");
+  }finally{
+    PUB_LECT = false;
+    pubAfficher();
   }
-  PUB_LECT = false;
-  pubAfficher();
   return PUB_DIST;
 }
 /* lien de preparation : le responsable envoie ce lien a chaque telephone
@@ -13049,7 +13059,7 @@ $("btnPubToken").onclick = async () => {
 };
 if($("btnDashReload")) $("btnDashReload").onclick = async () => {
   DASH_TECHS = null; DASH_TECHS_ERR = "";
-  await pubCharger(false);
+  await pubCharger(false, true);
   dashRender();
   toast("Fiches relues.");
 };
