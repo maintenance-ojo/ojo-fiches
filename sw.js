@@ -1,9 +1,10 @@
 /* Service worker — Fiche de poste OJO Industriel Settat
  Réseau d'abord pour la page : une nouvelle version arrive dès qu'il y a du réseau.
  Cache ensuite : le technicien travaille sans connexion après la première ouverture.
+ v132 : entrée « Schémas L1 & L2 » dans l'application (schémas électrique, mécanique, graissage).
  v127 : le repli sur le cache ne concerne QUE la page de l'application. Les autres
  pages du site (schéma des convoyeurs, guides) ne sont jamais remplacées par l'app. */
-const VERSION = "ojo-v127";
+const VERSION = "ojo-v132";
 const CACHE = "ojo-fiches-" + VERSION;
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icone-192.png", "./icone-512.png", "./Guide_technicien_OJO.pdf", "./Guide_magasin_OJO.pdf"];
 
