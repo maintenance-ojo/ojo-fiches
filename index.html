@@ -2437,7 +2437,7 @@ let REMISE_ACTIVE = true;
    sinon le numero local, marque « provisoire » tant que la fiche n'est pas envoyee */
 function numFiche(f){ return (f && (f.numero || f.id)) || ""; }
 function numProvisoire(f){ return !!(f && !f.numero && /^FP-/.test(String(f.id || ""))); }   /* code fixe du service maintenance : identique sur toutes les fiches */
-const APP_VER = "148";          /* affichee en pied d'accueil, a changer a chaque version */
+const APP_VER = "149";          /* affichee en pied d'accueil, a changer a chaque version */
 const APP_DATE = "01/01/2027"; /* date de la version, a changer a chaque version */
 
 /* Le responsable : cle interne "Jamal" (fiches deja enregistrees), affichee autrement. */
@@ -12599,6 +12599,11 @@ function pubAfficher(){
   if($("btnRecupFiches")) $("btnRecupFiches").hidden = !(apiActif() && !!API.code);
   if(!$("pubEtat")) return;
   $("pubEtat").textContent = "Fiches publiées : " + pubEtatTxt();
+  /* l'age de la lecture des fiches des autres telephones : une lecture figee se voit */
+  if($("dashSrcCnt")){
+    const at = (typeof pubDist === "function" && pubDist()) ? String(pubDist().at || "") : "";
+    $("dashSrcCnt").textContent = at ? ("· dernière lecture à " + syncHeure(at)) : "· pas encore lues";
+  }
   const t = pubPret();
   if($("pubTokenBox")) $("pubTokenBox").hidden = t || apiActif();
   if($("pubTokenOk")) $("pubTokenOk").hidden = !t || apiActif();   /* en mode service, il n'y a pas de jeton GitHub */
